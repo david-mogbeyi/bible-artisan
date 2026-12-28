@@ -124,8 +124,8 @@ describe('StytchOtpProvider', () => {
       );
       const error = await expectContentFree(provider.send(EMAIL), ValidationError);
       expect({ message: error.message, fieldErrors: error.fieldErrors }).toStrictEqual({
-        message: 'This email address cannot receive a sign-in code',
-        fieldErrors: { email: ['This email address cannot receive a sign-in code'] },
+        message: 'This email address cannot receive a code',
+        fieldErrors: { email: ['This email address cannot receive a code'] },
       });
     },
   );

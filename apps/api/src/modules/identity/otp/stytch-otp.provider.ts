@@ -34,7 +34,7 @@ const UNUSABLE_EMAIL_ERRORS: ReadonlySet<string> = new Set([
   'inactive_email',
 ]);
 /** Fixed copy: never echoes the address (NFR-PRIV-001). */
-const UNUSABLE_EMAIL_MESSAGE = 'This email address cannot receive a sign-in code';
+const UNUSABLE_EMAIL_MESSAGE = 'This email address cannot receive a code';
 
 /**
  * Stytch refused our request for a reason retrying won't fix and the user can't act on: bad
