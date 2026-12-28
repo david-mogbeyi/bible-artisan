@@ -60,8 +60,8 @@ export function AiConsentSettings() {
   });
 
   return (
-    <section aria-labelledby="ai-settings-heading" className="flex flex-col gap-4">
-      <h2 id="ai-settings-heading" className="text-2xl">
+    <section aria-labelledby="ai-settings-heading" className="card flex flex-col gap-3 p-5">
+      <h2 id="ai-settings-heading" className="text-xl">
         AI features
       </h2>
       {consent.isPending ? <p>Loading your AI settings…</p> : null}
@@ -90,7 +90,7 @@ export function AiConsentSettings() {
           }
         />
       ) : null}
-      <p role="status" className="min-h-6">
+      <p role="status" className="empty:hidden">
         {notice}
       </p>
     </section>
