@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cursorSecret, httpAllowedOrigins, loadEnv } from './env';
+import { cursorSecret, httpAllowedOrigins, loadEnv, twoStepKey } from './env';
 
 describe('loadEnv', () => {
   it('splits CORS origins and applies defaults', () => {
@@ -165,6 +165,23 @@ describe('loadEnv: email OTP and session settings', () => {
       STYTCH_SECRET: 's',
     };
     expect(() => loadEnv(production)).toThrow(/WEB_APP_URL: must be the https address/);
+  });
+
+  it('has a two-step key in production only when one is set, and then of 32 bytes', () => {
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      OTP_PROVIDER: 'stytch',
+      STYTCH_PROJECT_ID: 'p',
+      STYTCH_SECRET: 's',
+    };
+    const key = Buffer.alloc(32, 7);
+    expect(twoStepKey(loadEnv(base))).toHaveLength(32);
+    expect(twoStepKey(loadEnv(production))).toBeNull();
+    expect(
+      twoStepKey(loadEnv({ ...production, TWO_STEP_KEY: key.toString('base64') })),
+    ).toStrictEqual(key);
+    expect(() => loadEnv({ ...base, TWO_STEP_KEY: 'c2hvcnQ=' })).toThrow(/TWO_STEP_KEY/);
   });
 
   it('allows non-Secure cookies only outside production', () => {

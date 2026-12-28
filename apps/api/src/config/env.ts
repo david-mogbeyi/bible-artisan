@@ -23,6 +23,11 @@ const booleanFlag = z.enum(['true', 'false']).transform((value) => value === 'tr
 /** The local web app; the HTTP API's CORS/CSRF allowlist when CORS_ALLOWED_ORIGINS is unset outside production. */
 const DEV_WEB_ORIGIN = 'http://localhost:3000';
 
+/** Seals two-step secrets in development and tests only (`twoStepKey`). */
+const DEV_TWO_STEP_KEY = createHash('sha256')
+  .update('bible-artisan development-only two-step key')
+  .digest();
+
 /** Standard base64 of exactly 32 bytes (`openssl rand -base64 32`). */
 const SECRET_32_BYTES = /^[A-Za-z0-9+/]{43}=$/;
 
@@ -65,6 +70,16 @@ const envSchema = z
     STYTCH_API_URL: z.url().default('https://test.stytch.com'),
     STYTCH_PROJECT_ID: z.string().min(1).optional(),
     STYTCH_SECRET: z.string().min(1).optional(),
+    /**
+     * Encrypts the secrets of two-step sign-in: 32 random bytes in base64. Production without it
+     * does not offer two-step sign-in; elsewhere a fixed key stands in. Losing or changing it leaves
+     * only recovery codes to those who had turned it on.
+     */
+    TWO_STEP_KEY: z
+      .string()
+      .regex(SECRET_32_BYTES, { message: 'must be 32 bytes, base64 (openssl rand -base64 32)' })
+      .transform((value) => Buffer.from(value, 'base64'))
+      .optional(),
     /**
      * Emails about the account (a changed password or email, a new sign-in, reminders):
      * `disabled` (default: none are sent and Settings does not offer them) or `resend`.
@@ -207,6 +222,15 @@ export function cursorSecret(env: Env): Buffer {
     );
   }
   return DEV_CURSOR_SECRET;
+}
+
+/**
+ * The key two-step sign-in seals its secrets with; null in production without TWO_STEP_KEY, where
+ * two-step sign-in is then not offered. Outside production a fixed key stands in.
+ */
+export function twoStepKey(env: Env): Buffer | null {
+  if (env.TWO_STEP_KEY !== undefined) return env.TWO_STEP_KEY;
+  return env.NODE_ENV === 'production' ? null : DEV_TWO_STEP_KEY;
 }
 
 /**
