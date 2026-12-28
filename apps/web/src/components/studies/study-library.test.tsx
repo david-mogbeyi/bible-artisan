@@ -109,7 +109,7 @@ describe('Study library', () => {
 
     const link = within(pinned).getByRole('link', { name: 'Conscience in Romans' });
     expect(link.getAttribute('href')).toBe(`/studies/${PINNED.id}`);
-    expect(within(pinned).getByText(/Pinned · Romans 9:1 · Last activity/)).toBeTruthy();
+    expect(textOf(link.parentElement)).toMatch(/Began at Romans 9:1 ?Pinned ?Last activity/);
     expect(within(pinned).getByRole('button', { name: 'Filter by tag Witness' })).toBeTruthy();
     expect(within(others).getByRole('link', { name: 'Grace alone' })).toBeTruthy();
     // Pinned group comes before the rest in document order.

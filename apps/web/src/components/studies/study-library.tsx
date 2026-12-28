@@ -12,18 +12,15 @@ import {
   USER_TEXT_INVALID_CHARACTERS,
 } from '@bible-artisan/contracts';
 import { keepPreviousData, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
 import Link from 'next/link';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
+import { StillBlock } from '@/components/scene/block';
+import { StudyCard } from './study-card';
 import { RequireAuth } from '@/components/require-auth';
 import { classifyError } from '@/lib/api-errors';
-import {
-  formatPurgeDate,
-  type LibraryRequest,
-  libraryQueryKey,
-  listStudies,
-  studyHref,
-} from '@/lib/studies';
+import { formatPurgeDate, type LibraryRequest, libraryQueryKey, listStudies } from '@/lib/studies';
 
 const LOAD_COPY: ProblemCopy = {
   notFound: "Couldn't load your studies.",
@@ -82,7 +79,6 @@ function resultsSummary(
 }
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 /**
  * `/studies` (BIB-21, FR-STUDY-004): the signed-in user's own studies, pinned first, searchable by
@@ -254,22 +250,20 @@ function StudyLibrary() {
   };
 
   return (
-    <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-12">
-      <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="text-3xl">Your studies</h1>
-        <nav aria-label="Library" className="flex flex-wrap gap-4">
-          <Link href="/studies/new" className="text-link underline">
-            New study
-          </Link>
-          <Link href="/" className="text-link underline">
-            Home
-          </Link>
-        </nav>
-      </div>
+    <main className="page">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <h1>Your studies</h1>
+        <Link href="/studies/new" className="btn btn-primary no-underline min-[1240px]:hidden">
+          <Plus aria-hidden="true" className="size-4" />
+          New study
+        </Link>
+      </header>
 
-      <div className="flex flex-col gap-3">
-        <form role="search" onSubmit={submit} className="flex flex-col gap-2" noValidate>
-          <label htmlFor={inputId}>Search titles, descriptions, tags and notes</label>
+      <div className="card flex flex-col gap-4 p-4">
+        <form role="search" onSubmit={submit} className="flex flex-col gap-1.5" noValidate>
+          <label htmlFor={inputId} className="text-[13px] font-semibold">
+            Search titles, descriptions, tags and notes
+          </label>
           <div className="flex flex-wrap gap-2">
             <input
               ref={searchRef}
@@ -281,7 +275,7 @@ function StudyLibrary() {
               aria-describedby={inputError ? errorId : undefined}
               autoComplete="off"
               maxLength={MAX_LIBRARY_QUERY_LENGTH}
-              className="min-w-0 flex-1 rounded border border-line bg-canvas px-3 py-2"
+              className="min-w-0 flex-1 basis-48"
             />
             <button type="submit" className="btn">
               Search
@@ -294,42 +288,50 @@ function StudyLibrary() {
             </p>
           ) : null}
         </form>
-        <div className="flex flex-wrap items-center gap-3">
-          <label htmlFor={stateId}>Show</label>
-          <select
-            id={stateId}
-            value={filters.state}
-            onChange={(event) => {
-              const state = event.target.value as LibraryState;
-              // A new listing starts at its first page: the cursor belongs to the query key.
-              setFilters((current) => ({ ...current, state }));
-              announceResults(SHOWING[state]);
-            }}
-            className="w-full"
-          >
-            {(Object.keys(STATE_LABELS) as LibraryState[]).map((state) => (
-              <option key={state} value={state}>
-                {STATE_LABELS[state]}
-              </option>
-            ))}
-          </select>
-          <label htmlFor={sortId}>Sort by</label>
-          <select
-            id={sortId}
-            value={filters.sort}
-            onChange={(event) => {
-              const sort = event.target.value as StudySort;
-              setFilters((current) => ({ ...current, sort }));
-              announceResults(`Sorted by ${SORT_LABELS[sort]}`);
-            }}
-            className="w-full"
-          >
-            {(Object.keys(SORT_LABELS) as StudySort[]).map((sort) => (
-              <option key={sort} value={sort}>
-                {SORT_LABELS[sort]}
-              </option>
-            ))}
-          </select>
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+          <div className="flex items-center gap-2">
+            <label htmlFor={stateId} className="text-[13px] font-semibold">
+              Show
+            </label>
+            <select
+              id={stateId}
+              value={filters.state}
+              onChange={(event) => {
+                const state = event.target.value as LibraryState;
+                // A new listing starts at its first page: the cursor belongs to the query key.
+                setFilters((current) => ({ ...current, state }));
+                announceResults(SHOWING[state]);
+              }}
+              className="w-auto"
+            >
+              {(Object.keys(STATE_LABELS) as LibraryState[]).map((state) => (
+                <option key={state} value={state}>
+                  {STATE_LABELS[state]}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="flex items-center gap-2">
+            <label htmlFor={sortId} className="text-[13px] font-semibold">
+              Sort by
+            </label>
+            <select
+              id={sortId}
+              value={filters.sort}
+              onChange={(event) => {
+                const sort = event.target.value as StudySort;
+                setFilters((current) => ({ ...current, sort }));
+                announceResults(`Sorted by ${SORT_LABELS[sort]}`);
+              }}
+              className="w-auto"
+            >
+              {(Object.keys(SORT_LABELS) as StudySort[]).map((sort) => (
+                <option key={sort} value={sort}>
+                  {SORT_LABELS[sort]}
+                </option>
+              ))}
+            </select>
+          </div>
           {filters.tag ? (
             <p className="flex items-center gap-2">
               <span>Tag: {filters.tag.name}</span>
@@ -387,9 +389,10 @@ function StudyLibrary() {
                 </button>
               </div>
             ) : filters.state === 'active' ? (
-              <div className="flex flex-col items-start gap-2">
+              <div className="card flex flex-col items-center gap-3 p-8 text-center">
+                <StillBlock type="question" className="w-40" />
                 <p>{EMPTY_COPY.active}</p>
-                <Link href="/studies/new" className="text-link underline">
+                <Link href="/studies/new" className="btn btn-primary no-underline">
                   Start a new study
                 </Link>
               </div>
@@ -435,11 +438,7 @@ function StudyLibrary() {
         <div aria-busy="true" className="flex flex-col gap-3">
           <p className="text-muted">Loading your studies…</p>
           {[0, 1, 2].map((n) => (
-            <div
-              key={n}
-              aria-hidden="true"
-              className="h-16 rounded border border-line opacity-40"
-            />
+            <div key={n} aria-hidden="true" className="card h-28 opacity-50" />
           ))}
         </div>
       )}
@@ -459,24 +458,12 @@ function StudyGroup({
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-2xl">
+      <h2 id={headingId} className="text-xl">
         {heading}
       </h2>
-      <ul className="flex flex-col gap-3">
+      <ul className="grid gap-3 md:grid-cols-2">
         {items.map((item) => (
-          <li key={item.id} className="flex flex-col gap-1 rounded border border-line px-4 py-3">
-            <Link
-              href={studyHref(item.id)}
-              data-study-id={item.id}
-              className="break-words text-lg text-link underline"
-            >
-              {item.title}
-            </Link>
-            <p className="text-muted">
-              {item.pinned ? 'Pinned · ' : ''}
-              {item.startingReference ? `${item.startingReference.label} · ` : ''}
-              Last activity {dateFormat.format(new Date(item.lastActivityAt))}
-            </p>
+          <StudyCard key={item.id} study={item}>
             {item.purgeAt !== null ? (
               <p>Deleted permanently on {formatPurgeDate(item.purgeAt)}</p>
             ) : null}
@@ -490,7 +477,7 @@ function StudyGroup({
                       type="button"
                       aria-label={`Filter by tag ${tag.name}`}
                       onClick={() => onTag(tag)}
-                      className="rounded-full border border-line px-2 py-0.5 text-sm"
+                      className="chip cursor-pointer hover:border-ink"
                     >
                       {tag.name}
                     </button>
@@ -498,7 +485,7 @@ function StudyGroup({
                 ))}
               </ul>
             ) : null}
-          </li>
+          </StudyCard>
         ))}
       </ul>
     </section>

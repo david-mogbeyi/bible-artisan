@@ -4,7 +4,8 @@ import { useQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useId } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
-import { type LibraryRequest, libraryQueryKey, listStudies, studyHref } from '@/lib/studies';
+import { type LibraryRequest, libraryQueryKey, listStudies } from '@/lib/studies';
+import { StudyCard } from './study-card';
 
 const COPY: ProblemCopy = {
   notFound: "Couldn't load your recent studies.",
@@ -45,17 +46,9 @@ export function RecentStudies() {
         items.length === 0 ? (
           <p className="well text-muted">No studies yet.</p>
         ) : (
-          <ul className="grid gap-3 sm:grid-cols-3">
+          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {items.map((item) => (
-              <li key={item.id} className="card flex flex-col gap-1 p-4">
-                <Link
-                  href={studyHref(item.id)}
-                  className="break-words font-semibold text-ink no-underline hover:underline"
-                >
-                  {item.title}
-                </Link>
-                {item.pinned ? <span className="text-sm text-muted">Pinned</span> : null}
-              </li>
+              <StudyCard key={item.id} study={item} />
             ))}
           </ul>
         )
