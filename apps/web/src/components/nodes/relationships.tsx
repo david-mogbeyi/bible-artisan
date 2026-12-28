@@ -35,6 +35,7 @@ import {
   updateEdge,
 } from '@/lib/edges';
 import { invalidateNodeChange, nodeOptionText } from '@/lib/nodes';
+import { useUnsavedWork } from '@/lib/save-status';
 import { edgeKey, useUndoRecorder } from '@/lib/undo';
 import { TextAreaField } from './node-fields';
 import { RelationshipSuggestions } from './relationship-suggestions';
@@ -346,7 +347,7 @@ function RelationshipItem({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={onShow} className="underline">
+        <button type="button" onClick={onShow} className="link">
           Show <span className="sr-only">{otherLabel}</span>
         </button>
         {editable && mode === 'view' ? (
@@ -431,6 +432,7 @@ function EditRelationship({
   const request = useFrozenRequest((body: UpdateEdgeRequest, key: string) =>
     updateEdge(studyId, edge.id, body, key),
   );
+  useUnsavedWork(type !== base.type || note !== (base.note ?? ''));
 
   useEffect(() => {
     first.current?.focus();

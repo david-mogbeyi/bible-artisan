@@ -311,7 +311,7 @@ export function SkippedRelationships({
         ))}
       </ul>
       <div>
-        <button type="button" onClick={onDismiss} className="underline">
+        <button type="button" onClick={onDismiss} className="link">
           {SKIPPED_EDGES_COPY.dismiss}
         </button>
       </div>

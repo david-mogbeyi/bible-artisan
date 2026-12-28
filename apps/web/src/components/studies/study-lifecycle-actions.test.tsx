@@ -131,8 +131,8 @@ async function renderStudy(study: object) {
   reads.push(jsonResponse(200, study));
   const rendered = renderWithQuery(<StudyPage />);
   await screen.findByRole('heading', { level: 1, name: ACTIVE.title });
-  // Archive and Move to trash live on the side panel's Study tab.
-  fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+  // Archive and Move to trash live on the side panel's Details tab.
+  fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
   return rendered;
 }
 

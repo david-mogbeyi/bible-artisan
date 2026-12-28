@@ -131,18 +131,15 @@ export function OfflineSync({ accountId }: { accountId: string }) {
   return (
     <section
       aria-label="Offline edits"
-      className="fixed inset-x-4 bottom-4 z-50 flex max-w-md flex-col gap-2 rounded border bg-canvas p-3 text-sm shadow sm:right-auto"
+      // Beside the spine, never over it: Sign out is at its foot, and in the menu on a phone.
+      className="fixed inset-x-4 bottom-4 z-30 flex max-w-md flex-col gap-2 rounded border bg-canvas p-3 text-sm shadow sm:right-auto min-[900px]:left-[112px] min-[1240px]:left-[280px]"
     >
       <div role="status" aria-live="polite" className="flex flex-col gap-1">
         {waiting > 0 ? <p>{OFFLINE_SYNC_COPY.waiting(waiting)}</p> : null}
         {failed.length > 0 ? <p>{OFFLINE_SYNC_COPY.failed(failed.length)}</p> : null}
       </div>
       <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={() => downloadDrafts(entryDrafts(entries))}
-          className="text-link underline"
-        >
+        <button type="button" onClick={() => downloadDrafts(entryDrafts(entries))} className="link">
           {OFFLINE_SYNC_COPY.download}
         </button>
         {failed.length > 0 ? (
@@ -153,7 +150,7 @@ export function OfflineSync({ accountId }: { accountId: string }) {
                 void dropFailedEntry(entry.id);
               }
             }}
-            className="text-link underline"
+            className="link"
           >
             {OFFLINE_SYNC_COPY.discard}
           </button>

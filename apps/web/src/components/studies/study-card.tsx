@@ -18,7 +18,7 @@ export function StudyCard({ study, children }: { study: StudyListItem; children?
         <Link
           href={studyHref(study.id)}
           data-study-id={study.id}
-          className="text-[17px] leading-snug font-extrabold break-words text-ink no-underline hover:underline"
+          className="font-display text-[18px] leading-snug font-bold break-words text-ink no-underline hover:underline"
         >
           {study.title}
         </Link>

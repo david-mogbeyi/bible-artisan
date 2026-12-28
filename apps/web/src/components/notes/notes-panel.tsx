@@ -278,7 +278,7 @@ export function NotesPanel({
         }}
         aria-pressed={openId === note.id}
         onClick={() => void openNote(note.id)}
-        className="text-left underline aria-pressed:font-semibold"
+        className="link text-left font-medium aria-pressed:font-bold"
       >
         {note.preview || 'Empty note'}
       </button>
@@ -303,7 +303,7 @@ export function NotesPanel({
               id={ids.target}
               value={attachTo}
               onChange={(event) => setTarget(event.target.value)}
-              className="w-full"
+              className="w-56"
             >
               <option value="study">This study</option>
               {(nodes.data?.items ?? []).map((node) => (
@@ -328,11 +328,11 @@ export function NotesPanel({
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <p>{createProblem.text}</p>
           {createProblem.retry ? (
-            <button type="button" onClick={() => void create(true)} className="underline">
+            <button type="button" onClick={() => void create(true)} className="link">
               Retry
             </button>
           ) : (
-            <button type="button" onClick={() => void onReload()} className="underline">
+            <button type="button" onClick={() => void onReload()} className="link">
               Reload
             </button>
           )}
@@ -343,7 +343,7 @@ export function NotesPanel({
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <p>{NOTES_COPY.loadFailed}</p>
           {classifyError(live.error).kind !== 'not_found' ? (
-            <button type="button" onClick={() => void live.refetch()} className="underline">
+            <button type="button" onClick={() => void live.refetch()} className="link">
               Retry
             </button>
           ) : null}
@@ -399,7 +399,7 @@ export function NotesPanel({
                 studyId={study.id}
                 deletedNodeIds={open.data.deletedMentionNodeIds}
               />
-              <button type="button" onClick={closeNote} className="self-start underline">
+              <button type="button" onClick={closeNote} className="link self-start">
                 Close note
               </button>
             </div>
@@ -418,7 +418,7 @@ export function NotesPanel({
           aria-expanded={showTrash}
           aria-controls={ids.trash}
           onClick={() => setShowTrash((value) => !value)}
-          className="self-start text-link underline"
+          className="link self-start"
         >
           Note trash
         </button>
@@ -443,7 +443,7 @@ export function NotesPanel({
                         type="button"
                         onClick={() => void restore(note)}
                         aria-label={`Restore note: ${note.preview || 'Empty note'}`}
-                        className="underline"
+                        className="link"
                       >
                         Restore
                       </button>

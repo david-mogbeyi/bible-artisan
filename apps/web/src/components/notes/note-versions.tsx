@@ -48,7 +48,7 @@ export function NoteVersions({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((value) => !value)}
-        className="self-start text-link underline"
+        className="link self-start"
       >
         Versions
       </button>
@@ -57,7 +57,7 @@ export function NoteVersions({
           {versions.isError ? (
             <p role="alert">
               Couldn&apos;t load the versions.{' '}
-              <button type="button" onClick={() => void versions.refetch()} className="underline">
+              <button type="button" onClick={() => void versions.refetch()} className="link">
                 Retry
               </button>
             </p>
@@ -71,7 +71,7 @@ export function NoteVersions({
                     type="button"
                     aria-pressed={selected === item.id}
                     onClick={() => setSelected(item.id)}
-                    className="text-left underline aria-pressed:font-semibold"
+                    className="link text-left font-medium aria-pressed:font-bold"
                   >
                     Version {item.versionNumber}, {formatNoteTime(item.createdAt)}
                   </button>

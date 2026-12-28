@@ -120,7 +120,7 @@ function StudyView({ studyId }: { studyId: string }) {
         ) : (
           <ProblemAlert error={study.error} copy={LOAD_COPY} onRetry={() => void study.refetch()} />
         )}
-        <Link href="/" className="text-link underline">
+        <Link href="/" className="link">
           Go home
         </Link>
       </main>
@@ -199,6 +199,12 @@ function StudyDetails({
   useUnsavedWork(unsavedEdits || unsavedNote);
   const panel = { idBase, selected: tab };
   const openItems = useCallback(() => setOpenedTab('items'), []);
+  // "Add item" over the scene opens the Items tab on its form (a new number per press).
+  const [addRequest, setAddRequest] = useState(0);
+  const openAddItem = useCallback(() => {
+    setOpenedTab('items');
+    setAddRequest((count) => count + 1);
+  }, []);
   const openStep = useCallback(() => setOpenedTab('step'), []);
   const showStep = useCallback(
     () => setOpenedTab((open) => (READING_TABS.has(open ?? tab) ? 'step' : open)),
@@ -240,7 +246,7 @@ function StudyDetails({
           <div className="study-sheet card">
             <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2 px-1">
               <div className="min-w-0 flex-1 basis-72">
-                <h1 className="text-[clamp(1.5rem,2.4vw,1.875rem)] break-words">{study.title}</h1>
+                <h1 className="text-[clamp(1.5rem,2.2vw,1.875rem)] break-words">{study.title}</h1>
                 {question && question.trim() !== study.title.trim() ? (
                   <p className="mt-1 line-clamp-2 break-words text-muted">{question}</p>
                 ) : study.startingReference ? (
@@ -249,10 +255,10 @@ function StudyDetails({
                   </p>
                 ) : null}
               </div>
-              <ul aria-label="About this study" className="flex flex-wrap gap-2">
-                <li className="tag !bg-node-scripture-soft">{lifecycle}</li>
+              <ul aria-label="About this study" className="flex flex-wrap gap-1.5 pt-1">
+                <li className="tag !bg-node-conclusion-soft">{lifecycle}</li>
                 {steps.length > 0 ? (
-                  <li className="tag !bg-note">
+                  <li className="tag">
                     {steps.length.toLocaleString('en-US')} {steps.length === 1 ? 'step' : 'steps'}
                   </li>
                 ) : null}
@@ -280,6 +286,7 @@ function StudyDetails({
               steps={steps}
               // BIB-63: undo / redo recent graph and content changes, there when the graph is empty
               // or shown as List View too.
+              onAdd={openAddItem}
               tools={<UndoControls studyId={study.id} editable={study.lifecycle === 'active'} />}
             />
             <StudyPath steps={steps} loading={stepsLoading} onChoose={showStep} />
@@ -335,6 +342,7 @@ function StudyDetails({
                     onReload={onReload}
                     initialNodeId={nodeParam}
                     restoredNodeId={restoredNodeId}
+                    addRequest={addRequest}
                   />
                 </div>
               </WorkspacePanel>

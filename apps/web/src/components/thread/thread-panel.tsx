@@ -194,7 +194,7 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
           <Link
             href={`/studies/${encodeURIComponent(study.id)}?node=${encodeURIComponent(target.id)}`}
             onClick={(event) => showNode(event, target.id)}
-            className="text-link underline"
+            className="link"
           >
             Show in study
           </Link>
@@ -209,7 +209,7 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
           aria-expanded={open}
           aria-controls={detailsId}
           onClick={() => setOpen((value) => !value)}
-          className="text-link underline"
+          className="link"
         >
           {open
             ? 'Hide details'

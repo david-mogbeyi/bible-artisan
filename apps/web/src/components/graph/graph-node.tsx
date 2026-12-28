@@ -21,7 +21,7 @@ const compactSelector = (state: { transform: [number, number, number] }) =>
  * snapshot), its selection or the 50% zoom line changes. A picture stands on a block coloured by
  * type, with a label under it that says everything in text: type, status or kind, the item's own
  * words, whose it is when it isn't the reader's, "Duplicate", "Branch root" and a collapsed root's
- * "+N hidden" (BIB-60). The selected item has a leaf label with a tick, a heavier outline and the
+ * "+N hidden" (BIB-60). The selected item has a navy label with a tick, a heavier outline and the
  * word itself. Below 50% zoom the label grows and drops the extras (PRD section 12). On an editable
  * study at full width, two handles start a drag-to-connect (BIB-29) while the item is pointed at or
  * selected: a pointer shortcut whose keyboard path is "Connect…". They are never in the tab order.
@@ -35,7 +35,7 @@ function GraphNodeComponent({ data, selected, isConnectable }: NodeProps<GraphFl
     () => Math.abs(Date.now() - Date.parse(summary.createdAt)) < JUST_ADDED_MS,
   );
   const handle = isConnectable
-    ? '!size-4 !border-2 !border-ink !bg-raise opacity-0 transition-opacity group-hover/item:opacity-100 group-data-[selected]/item:opacity-100'
+    ? '!size-4 !border-2 !border-accent !bg-raise opacity-0 transition-opacity group-hover/item:opacity-100 group-data-[selected]/item:opacity-100'
     : '!pointer-events-none opacity-0';
   const handleTop = BASE.y - depth / 2;
   return (
@@ -60,14 +60,20 @@ function GraphNodeComponent({ data, selected, isConnectable }: NodeProps<GraphFl
         style={{ top: BASE.y + 70 }}
       >
         <div
-          className={`scene-label flex max-w-full flex-col items-center rounded-[18px] border-[2.5px] border-ink px-3.5 pt-1.5 pb-2 text-center text-ink ${
-            selected ? 'bg-leaf' : 'bg-raise'
+          className={`scene-label flex max-w-full flex-col items-center rounded-[16px] border-2 px-3.5 pt-1.5 pb-2 text-center ${
+            selected
+              ? 'border-accent-hover bg-accent text-white'
+              : 'border-line-strong bg-raise text-ink'
           }`}
         >
-          <p className="flex items-center gap-1 text-[13px] leading-tight font-semibold text-muted">
+          <p
+            className={`flex items-center gap-1 text-[13px] leading-tight font-semibold ${
+              selected ? 'text-white' : 'text-muted'
+            }`}
+          >
             {selected ? (
               <>
-                <Check aria-hidden="true" className="size-3 text-ink" strokeWidth={4} />
+                <Check aria-hidden="true" className="size-3" strokeWidth={4} />
                 <span className="sr-only">Selected</span>
               </>
             ) : null}
