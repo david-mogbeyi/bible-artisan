@@ -292,6 +292,12 @@ export function NodesSection({
     openId !== null && openId !== selectedId && detailUnsaved && selectionSource !== 'list';
   if (openId !== selectedId && !held) setOpenId(selectedId);
   const shownId = held ? openId : selectedId;
+  // "Change to…" here and on the Step tab waits for this edit, which would be left without a node.
+  const unsavedNodeId = detailUnsaved ? shownId : null;
+  useEffect(() => {
+    graphView.getState().setUnsavedNode(unsavedNodeId);
+    return () => graphView.getState().setUnsavedNode(null);
+  }, [graphView, unsavedNodeId]);
   const labelOf = (nodeId: string) => items.find((node) => node.id === nodeId)?.label ?? null;
 
   return (

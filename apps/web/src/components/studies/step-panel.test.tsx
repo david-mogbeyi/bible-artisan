@@ -213,6 +213,25 @@ describe('StepPanel and StudyPath', () => {
     ]);
   });
 
+  it('says a node is gone and keeps the typed words until the dialog is closed', async () => {
+    await open();
+    fireEvent.click(await within(panel()).findByRole('button', { name: 'Change to…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Change this observation to…' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Thought' }));
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Text' }), {
+      target: { value: 'My own words' },
+    });
+    replies.push(jsonResponse(404, envelope('NOT_FOUND')));
+    graph = { ...graph, nodes: [byId(Q), byId(S)], edges: [] };
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change to thought' }));
+    expect(await within(dialog).findByText('This node is no longer in the study.')).toBeTruthy();
+    expect(within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Text' }).value).toBe(
+      'My own words',
+    );
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    expect(await within(panel()).findByText('Step 2 of 2')).toBeTruthy();
+  });
+
   it('moves with Back and Next, stopping at each end, and with a choice on the path', async () => {
     await open();
     const back = () =>

@@ -26,6 +26,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { deletionImpact } from '@/lib/deletion-impact';
 import { edgeSentence, thisNode } from '@/lib/edges';
 import { fetchGraph, graphQueryKey, invalidateGraph } from '@/lib/graph';
+import { useGraphView } from '@/lib/graph-store';
 import {
   convertNode,
   endSentence,
@@ -57,6 +58,7 @@ import {
 /** Fixed copy for "Change to…": types and counts, and node names the user already sees. */
 export const CHANGE_TYPE_COPY = {
   open: 'Change to…',
+  unsaved: 'Save or cancel your edit to this node first (Nodes tab), then change its type.',
   unresolved: 'Resolve the passage first.',
   tooLong: (type: StudyNodeType) =>
     `${withArticle(type, true)} holds at most ${MAX_QUESTION_LENGTH.toLocaleString('en-US')} characters. Shorten it here; the full text stays with the original.`,
@@ -177,6 +179,11 @@ export function ChangeTypeButton(props: ChangeTypeProps) {
    */
   const [draft, setDraft] = useState<{ start: number; node: NodeResponse } | null>(null);
   const record = useUndoRecorder();
+  const queryClient = useQueryClient();
+  const unsaved = useGraphView((s) => s.unsavedNodeId === node.id);
+  const [refused, setRefused] = useState(false);
+  /** The node turned out to be gone. The lists catch up on closing, which can unmount this. */
+  const gone = useRef(false);
   const request = useFrozenRequest((body: ConvertNodeRequest, key: string) =>
     convertNode(study.id, node.id, body, key),
   );
@@ -189,6 +196,10 @@ export function ChangeTypeButton(props: ChangeTypeProps) {
     dialogRef.current?.close();
     setDraft(null);
     openerRef.current?.focus();
+    if (!gone.current) return;
+    gone.current = false;
+    void queryClient.invalidateQueries({ queryKey: nodesQueryKey(study.id) });
+    void invalidateGraph(queryClient, study.id);
   }
 
   return (
@@ -198,6 +209,8 @@ export function ChangeTypeButton(props: ChangeTypeProps) {
         type="button"
         aria-haspopup="dialog"
         onClick={() => {
+          setRefused(unsaved);
+          if (unsaved) return;
           start(node);
           dialogRef.current?.showModal();
         }}
@@ -205,6 +218,7 @@ export function ChangeTypeButton(props: ChangeTypeProps) {
       >
         {CHANGE_TYPE_COPY.open}
       </button>
+      {refused && unsaved ? <ProblemLine problem={{ text: CHANGE_TYPE_COPY.unsaved }} /> : null}
       <dialog
         ref={dialogRef}
         aria-labelledby={titleId}
@@ -229,6 +243,9 @@ export function ChangeTypeButton(props: ChangeTypeProps) {
             node={draft.node}
             request={request}
             onCancel={close}
+            onGone={() => {
+              gone.current = true;
+            }}
             onDone={(result) => {
               dialogRef.current?.close();
               setDraft(null);
@@ -262,17 +279,18 @@ function ChangeTypeForm({
   label,
   request,
   onCancel,
+  onGone,
   onDone,
   onLocked,
   onReload,
 }: ChangeTypeProps & {
   request: ReturnType<typeof useFrozenRequest<ConvertNodeRequest, ConvertNodeResponse>>;
   onCancel: () => void;
+  onGone: () => void;
   onDone: (result: ConvertNodeResponse) => void;
   onReload: () => void;
 }) {
   const id = useId();
-  const queryClient = useQueryClient();
   const words = wordsOf(node);
   const [type, setType] = useState<StudyNodeType | null>(null);
   const [text, setText] = useState(words ?? '');
@@ -366,8 +384,7 @@ function ChangeTypeForm({
     else if (statusOf(error) === 409) setProblem({ text: CHANGE_TYPE_COPY.conflict, reload: true });
     else if (statusOf(error) === 404) {
       setProblem({ text: CHANGE_TYPE_COPY.gone });
-      void queryClient.invalidateQueries({ queryKey: nodesQueryKey(study.id) });
-      void invalidateGraph(queryClient, study.id);
+      onGone();
     } else if (codeOf(error) === NODE_LIMIT_EXCEEDED) {
       setProblem({ text: CHANGE_TYPE_COPY.nodeLimit });
     } else if (codeOf(error) === EDGE_LIMIT_EXCEEDED) {

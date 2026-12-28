@@ -426,6 +426,27 @@ describe('Change to…', () => {
     });
   });
 
+  it('waits for an unsaved edit of the node, so the words are never left without one', async () => {
+    text = 'It is a witness';
+    nodes = [summary(OLD, 'conclusion', text)];
+    renderWithQuery(<NodesSection study={STUDY} onReload={() => Promise.resolve()} />);
+    const listed = await screen.findByRole('list');
+    fireEvent.click(within(listed).getAllByRole('button')[0] as HTMLElement);
+    const detail = await screen.findByRole('region', { name: 'Conclusion' });
+    fireEvent.click(within(detail).getByRole('button', { name: 'Revise statement' }));
+    const statement = within(detail).getByRole('textbox', { name: 'Statement' });
+    fireEvent.change(statement, { target: { value: 'It is a faithful witness' } });
+    const open = within(detail).getByRole('button', { name: CHANGE_TYPE_COPY.open });
+    fireEvent.click(open);
+    expect(within(detail).getByRole('alert').textContent).toBe(CHANGE_TYPE_COPY.unsaved);
+    expect(screen.queryByRole('dialog', { name: /^Change this/ })).toBeNull();
+    // Once nothing is unsaved the message goes and the dialog opens.
+    fireEvent.change(statement, { target: { value: text } });
+    await waitFor(() => expect(screen.queryByText(CHANGE_TYPE_COPY.unsaved)).toBeNull());
+    fireEvent.click(open);
+    expect(screen.getByRole('dialog', { name: 'Change this conclusion to…' })).toBeTruthy();
+  });
+
   it('is not offered in a read-only study', async () => {
     renderWithQuery(
       <NodesSection
