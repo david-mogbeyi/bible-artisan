@@ -11,6 +11,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chapter, OTHER_TRANSLATION, TRANSLATION } from '@/test/bible-fixtures';
 import { NODE_ADD_COPY } from '@/lib/add-node';
+import { hasUnsavedWork } from '@/lib/save-status';
 import { studyQueryKey } from '@/lib/studies';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
 import { BibleReader } from './bible-reader';
@@ -235,11 +236,18 @@ describe('highlights in the reader (BIB-24)', () => {
     fireEvent.change(within(form).getByLabelText('Label (optional)'), {
       target: { value: '  Seven ' },
     });
-    fireEvent.click(within(form).getByRole('button', { name: 'Save highlight' }));
+    // Closed, the form keeps the label, which still counts as unsaved.
+    fireEvent.click(screen.getByRole('button', { name: 'Highlight' }));
+    expect(screen.queryByRole('form', { name: 'Highlight this selection' })).toBeNull();
+    expect(hasUnsavedWork()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Highlight' }));
+    expect(hasUnsavedWork()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Save highlight' }));
 
     await waitFor(() =>
       expect(textOf(screen.getByRole('status'))).toContain('Blue highlight saved on Psalms 3:3.'),
     );
+    expect(hasUnsavedWork()).toBe(false);
     const post = requests.find((r) => r.route === `POST /studies/${STUDY_ID}/annotations`);
     expect(post).toStrictEqual({
       route: `POST /studies/${STUDY_ID}/annotations`,

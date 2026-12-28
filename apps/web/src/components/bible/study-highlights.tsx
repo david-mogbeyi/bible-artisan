@@ -242,8 +242,6 @@ function HighlightFields({
   onLabel: (label: string) => void;
 }) {
   const id = useId();
-  const [initial] = useState(label);
-  useUnsavedWork(label !== initial);
   const length = Array.from(label.trim()).length;
   return (
     <>
@@ -317,6 +315,8 @@ export function CapturedActions({
   const [open, setOpen] = useState(false);
   const [color, setColor] = useState<HighlightColor>('yellow');
   const [label, setLabel] = useState('');
+  // Kept when the form closes, so it counts then too.
+  useUnsavedWork(label.trim() !== '');
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<unknown>(null);
   const [noted, setNoted] = useState(false);
@@ -538,6 +538,7 @@ function HighlightItem({
   const [editing, setEditing] = useState(false);
   const [color, setColor] = useState<HighlightColor>(item.colorToken);
   const [label, setLabel] = useState(item.label ?? '');
+  useUnsavedWork(editing && label !== (item.label ?? ''));
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<{ error: unknown; retry: () => void } | null>(null);
   const editRef = useRef<HTMLButtonElement>(null);
