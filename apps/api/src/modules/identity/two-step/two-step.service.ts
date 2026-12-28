@@ -82,8 +82,8 @@ export class TwoStepService {
     const setUp = await UserTwoStep.findByPk(userId);
     if (!setUp) throw new TwoStepError('TWO_STEP_NOT_STARTED');
     if (setUp.enabledAt) throw new TwoStepError('TWO_STEP_ALREADY_ON');
-    await countAttempt(this.db, 'user_two_step', userId, TWO_STEP_MAX_ATTEMPTS);
     const secret = this.requireBox().open(setUp.secretSealed, userId);
+    await countAttempt(this.db, 'user_two_step', userId, TWO_STEP_MAX_ATTEMPTS);
     const step = matchingStep(secret, tidy(code), new Date());
     if (step === null) throw new TwoStepError('TWO_STEP_INVALID');
     return this.db.transaction(async (transaction) => {
@@ -131,9 +131,13 @@ export class TwoStepService {
     const twoStep = await UserTwoStep.findByPk(userId);
     if (!twoStep?.enabledAt) throw new TwoStepError('TWO_STEP_NOT_STARTED');
     const code = tidy(typed);
+    // Opened before the try is counted: a missing key must not use up the tries that a recovery
+    // code needs.
+    const secret = /^\d{6}$/.test(code)
+      ? this.requireBox().open(twoStep.secretSealed, userId)
+      : null;
     await countAttempt(this.db, 'user_two_step', userId, TWO_STEP_MAX_ATTEMPTS);
-    if (/^\d{6}$/.test(code)) {
-      const secret = this.requireBox().open(twoStep.secretSealed, userId);
+    if (secret) {
       const step = matchingStep(secret, code, new Date());
       // The comparison in SQL decides between two requests with the same code.
       const taken =
