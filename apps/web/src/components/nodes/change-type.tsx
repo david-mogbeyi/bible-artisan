@@ -35,6 +35,8 @@ import {
   nodesQueryKey,
   notAboutNodes,
 } from '@/lib/nodes';
+import { useUnsavedWork } from '@/lib/save-status';
+import { pictureSrc } from '@/lib/scene';
 import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { nodeConvertRevisions, useUndoRecorder } from '@/lib/undo';
 import {
@@ -231,7 +233,7 @@ export function ChangeTypeButton(props: ChangeTypeProps) {
           event.preventDefault();
           close();
         }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-ink bg-surface p-6 shadow-popover text-ink backdrop:bg-black/40"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-6 shadow-popover text-ink backdrop:bg-binding/50"
       >
         <h2 id={titleId} className="text-xl">
           Change this {noun(node.type)} to…
@@ -308,6 +310,12 @@ function ChangeTypeForm({
     queryFn: () => fetchGraph(study.id),
   });
   const types = STUDY_NODE_TYPES.filter((option) => option !== node.type);
+  const { kind: _kind, ...sourceTexts } = source;
+  useUnsavedWork(
+    text !== (words ?? '') ||
+      ![words?.trim() ?? '', ''].includes(field.text.trim()) ||
+      Object.values(sourceTexts).some((t) => t.trim() !== ''),
+  );
 
   useEffect(() => {
     firstType.current?.focus();
@@ -415,9 +423,9 @@ function ChangeTypeForm({
       <p className="break-words">{nodeOptionText({ ...node, label })}</p>
       <fieldset className="flex flex-col gap-2">
         <legend className="font-medium">New type</legend>
-        <div className="flex flex-wrap gap-4">
+        <div className="grid grid-cols-2 gap-2">
           {types.map((option, index) => (
-            <label key={option} className="flex items-center gap-2">
+            <label key={option} className="pick">
               <input
                 ref={index === 0 ? firstType : undefined}
                 type="radio"
@@ -426,6 +434,8 @@ function ChangeTypeForm({
                 checked={type === option}
                 onChange={() => choose(option)}
               />
+              {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
+              <img src={pictureSrc(option)} alt="" width={28} height={28} className="-my-1" />
               {NODE_TYPE_NAMES[option]}
             </label>
           ))}
