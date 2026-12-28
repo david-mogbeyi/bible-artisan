@@ -27,7 +27,7 @@ values themselves live in `apps/web/src/app/globals.css` (`@theme`); this page s
 | `canvas`, `sheet`, `surface`, `raise` | page, inset groups, cards, buttons and fields           |
 | `line`, `line-strong`                 | separators (decorative), control edges (at least 3:1)   |
 | `ink`, `muted`                        | text, secondary text                                    |
-| `accent`, `accent-hover`              | primary action (under white text) and the current thing |
+| `accent`, `accent-hover`              | primary action (under `on-accent`), the current thing   |
 | `current`, `accent-soft`              | a chosen thing that keeps its ink text, passed steps    |
 | `binding*`, `on-binding*`             | the spine, and text on it                               |
 | `gilt`                                | your place, and New study                               |
@@ -38,6 +38,12 @@ values themselves live in `apps/web/src/app/globals.css` (`@theme`); this page s
 
 Text keeps 4.5:1 on whatever is behind it, and control edges 3:1. `contrast-tokens.test.ts` checks the
 pairs in use; a new pair is added there.
+
+**Dark** is a choice in Settings, kept in the browser (`lib/theme.ts`); light is what a new reader sees. It
+is the same tokens with other values, in the `data-theme='dark'` block of `globals.css`, so a screen that
+names no color of its own needs nothing more. A new token needs a value there too. `accent` turns pale, so
+text on it is `on-accent`, never white; text on `gilt` is `on-gilt`. Blocks, folders and pictures are objects
+and keep their colors, so nothing written in `ink` sits straight on one.
 
 ## Type
 
