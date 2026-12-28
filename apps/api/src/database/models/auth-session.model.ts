@@ -39,4 +39,8 @@ export class AuthSession extends Model {
 
   @Column({ field: 'revoked_at', type: DataType.DATE, allowNull: true })
   declare revokedAt: Date | null;
+
+  /** What Settings calls the device, e.g. "Chrome on Mac"; null when it did not say. */
+  @Column({ field: 'device_label', type: DataType.TEXT, allowNull: true })
+  declare deviceLabel: string | null;
 }

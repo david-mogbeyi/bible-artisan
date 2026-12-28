@@ -70,7 +70,7 @@ const KEY_REUSED = envelope({
 });
 const TARGET_NOT_FOUND = envelope({
   code: 'NOTE_TARGET_NOT_FOUND',
-  message: 'That item is not part of this study',
+  message: 'That node is not part of this study',
 });
 const NOTE_UNCHANGED = envelope({
   code: 'NOTE_UNCHANGED',

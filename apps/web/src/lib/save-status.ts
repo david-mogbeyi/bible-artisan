@@ -90,6 +90,12 @@ export function useUnsavedWork(holds: boolean): void {
   }, [holds, id]);
 }
 
+/** Whether leaving now could lose work: unsent, on its way, or refused and still held by its saver. */
+export function hasUnsavedWork(): boolean {
+  const says = [...reported.values()];
+  return inFlight > 0 || unsaved.size > 0 || says.includes('saving') || says.includes('failed');
+}
+
 /** For tests: forgets everything seen so far. */
 export function resetSaveStatus(): void {
   inFlight = 0;

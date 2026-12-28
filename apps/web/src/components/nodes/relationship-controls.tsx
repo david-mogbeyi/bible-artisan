@@ -21,7 +21,7 @@ import { classifyError, isRetryable } from '@/lib/api-errors';
 /** The server's relationship rules, said next to "Relationship". */
 export const EDGE_RULE_COPY = {
   targetNotQuestion: 'This relationship must point to a question.',
-  exists: 'These items already have a relationship of that type.',
+  exists: 'These nodes already have a relationship of that type.',
 } as const;
 
 const MORE_EDGE_TYPES = EDGE_TYPES.filter(
@@ -170,12 +170,12 @@ export function ProblemLine({
     <div role="alert" className="flex flex-wrap items-center gap-3">
       <p>{problem.text}</p>
       {problem.retry && onRetry ? (
-        <button type="button" onClick={onRetry} className="underline">
+        <button type="button" onClick={onRetry} className="link">
           Retry
         </button>
       ) : null}
       {problem.reload && onReload ? (
-        <button type="button" onClick={onReload} className="underline">
+        <button type="button" onClick={onReload} className="link">
           Reload
         </button>
       ) : null}

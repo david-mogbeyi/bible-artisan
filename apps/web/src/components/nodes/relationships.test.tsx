@@ -5,6 +5,7 @@ import { CONNECT_COPY } from '@/components/graph/connect-dialog';
 import { studyQueryKey } from '@/lib/studies';
 import { expectNoA11yViolations } from '@/test/axe';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
+import { hasUnsavedWork } from '@/lib/save-status';
 import { EDGE_RULE_COPY } from './relationship-controls';
 import { RELATIONSHIPS_COPY, Relationships } from './relationships';
 
@@ -135,7 +136,7 @@ function renderFor(nodeId: string, { editable = true } = {}) {
     onShowNode: vi.fn(),
   };
   const self = NODES.find((n) => n.id === nodeId);
-  if (!self) throw new Error('unknown item');
+  if (!self) throw new Error('unknown node');
   const rendered = renderWithQuery(
     <Relationships
       studyId={STUDY_ID}
@@ -419,7 +420,9 @@ describe('Relationships', () => {
     expect(offered).toHaveLength(13);
     expect(offered).not.toContain('Related to');
     expect(offered).not.toContain('Parallels');
+    expect(hasUnsavedWork()).toBe(false);
     fireEvent.change(type, { target: { value: 'qualifies' } });
+    expect(hasUnsavedWork()).toBe(true);
     expect(
       within(form).getByText('This observation qualifies Conclusion: Conscience testifies'),
     ).toBeTruthy();

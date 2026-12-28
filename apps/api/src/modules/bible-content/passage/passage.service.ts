@@ -9,6 +9,7 @@ import { Op } from 'sequelize';
 import { BibleEdition } from '../../../database/models/bible-edition.model';
 import { BibleSuperscription } from '../../../database/models/bible-superscription.model';
 import { BibleVerse } from '../../../database/models/bible-verse.model';
+import { ENGWEBP_RELEASE } from '../corpus/engwebp-release';
 import type { BookIndex, IndexBook } from '../reference/book-index';
 import { ReferenceService } from '../reference/reference.service';
 
@@ -26,13 +27,16 @@ export class PassageService {
 
   async translations(): Promise<BibleTranslationsResponse> {
     const editions = await BibleEdition.findAll({
-      attributes: ['id'],
+      attributes: ['id', 'code'],
       where: { activatedAt: { [Op.ne]: null } },
       order: [
         ['name', 'ASC'],
         ['activatedAt', 'ASC'],
       ],
     });
+    // The World English Bible is what everything opens with until the user chooses another.
+    const isDefault = (edition: BibleEdition): boolean => edition.code === ENGWEBP_RELEASE.code;
+    editions.sort((a, b) => Number(isDefault(b)) - Number(isDefault(a)));
     const translations = await Promise.all(
       editions.map(async ({ id }) => {
         const { attribution, code, language, index } = await this.references.activeEdition(id);

@@ -48,12 +48,12 @@ export const NODE_ACTION_COPY = {
   unmark: "Remove 'Established by me'",
   marked: 'Marked as established by me.',
   unmarked: "'Established by me' removed.",
-  markConflict: 'This item changed somewhere else. Reload to see it.',
+  markConflict: 'This node changed somewhere else. Reload to see it.',
   markUnknown: "Couldn't confirm the change was saved. Retry won't save it twice.",
   markFailed: "Couldn't save the change.",
   editClears: "Saving changes clears 'Established by me'. You can mark it again after saving.",
   savedCleared: "Saved. 'Established by me' was cleared.",
-  duplicateGone: 'This item is no longer in the study.',
+  duplicateGone: 'This node is no longer in the study.',
 } as const;
 
 /** "Duplicated Conclusion. The copy has no relationships. It starts Tentative, …" */
@@ -308,7 +308,7 @@ export function ScriptureCopyButton({
 }
 
 /**
- * "Delete item…" (BIB-31) in node detail: the dialog that says what it affects, then what went wrong
+ * "Delete node…" (BIB-31) in node detail: the dialog that says what it affects, then what went wrong
  * beside the button, if anything did.
  */
 export function DeleteNodeButton({
@@ -353,7 +353,7 @@ export function DeleteNodeButton({
         }}
         className={buttonClass}
       >
-        Delete item…
+        Delete node…
       </button>
       {problem ? <ProblemLine problem={problem} /> : null}
       {open ? (

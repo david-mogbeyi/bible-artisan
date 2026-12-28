@@ -46,6 +46,8 @@ import { StudyTag } from '../src/database/models/study-tag.model';
 import { Study } from '../src/database/models/study.model';
 import { Tag } from '../src/database/models/tag.model';
 import { UserPassword } from '../src/database/models/user-password.model';
+import { UserRecoveryCode } from '../src/database/models/user-recovery-code.model';
+import { UserTwoStep } from '../src/database/models/user-two-step.model';
 import { User } from '../src/database/models/user.model';
 import { THOUGHT } from './support/nodes';
 
@@ -109,7 +111,13 @@ describe('Sequelize models against the real schema', () => {
       normalizedEmail: user.normalizedEmail,
       authSubject: null,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
+      readingSize: 'standard',
+      defaultEditionId: null,
+      signInEmails: true,
+      reminderEmails: false,
+      lastReminderAt: null,
+      preferencesRevision: 1,
       aiEnabled: false,
       aiConsentVersion: null,
       aiConsentedAt: null,
@@ -1401,6 +1409,30 @@ describe('Sequelize models against the real schema', () => {
     expect(await UserPassword.count({ where: { userId: user.id } })).toBe(0);
   });
 
+  it('creates a UserTwoStep and a UserRecoveryCode, refuses unsealed secrets and unhashed codes, and loses both with their user', async () => {
+    const user = await createUser();
+    const sealed = { userId: user.id, secretSealed: 'v1.aXY.dGFn.ZGF0YQ' };
+    await expect(
+      UserTwoStep.create({ ...sealed, secretSealed: 'GEZDGNBVGY3TQOJQ' }),
+    ).rejects.toMatchObject({ parent: { constraint: 'user_two_step_secret_sealed_check' } });
+    await UserTwoStep.create(sealed);
+    const found = await UserTwoStep.findByPk(user.id, { rejectOnEmpty: true });
+    expect(found.get({ plain: true })).toStrictEqual({
+      ...sealed,
+      enabledAt: null,
+      lastUsedStep: 0,
+      failedAttempts: 0,
+      attemptsSince: expect.any(Date),
+    });
+    await expect(
+      UserRecoveryCode.create({ userId: user.id, codeHash: 'abcd-efgh-ijkl' }),
+    ).rejects.toMatchObject({ parent: { constraint: 'user_recovery_code_hash_check' } });
+    await UserRecoveryCode.create({ userId: user.id, codeHash: 'a'.repeat(64) });
+    await user.destroy();
+    expect(await UserTwoStep.count({ where: { userId: user.id } })).toBe(0);
+    expect(await UserRecoveryCode.count({ where: { userId: user.id } })).toBe(0);
+  });
+
   it('refuses to store anything but a hash as a UserPassword (CHECK)', async () => {
     const user = await createUser();
     await expect(
@@ -1453,6 +1485,7 @@ describe('Sequelize models against the real schema', () => {
       lastSeenAt: expect.any(Date),
       expiresAt,
       revokedAt: null,
+      deviceLabel: null,
     });
     await expect(
       AuthSession.create({ userId: user.id, tokenHash: 'a'.repeat(64), expiresAt }),

@@ -32,20 +32,20 @@ import { studyQueryKey } from '@/lib/studies';
 import { edgeKey, useUndoRecorder } from '@/lib/undo';
 
 export const CONNECT_COPY = {
-  title: 'Connect items',
-  chooseNode: 'Choose an item',
+  title: 'Connect nodes',
+  chooseNode: 'Choose a node',
   chooseType: 'Choose a relationship',
-  needFrom: 'Choose the item the relationship starts from.',
+  needFrom: 'Choose the node the relationship starts from.',
   needType: 'Choose a relationship.',
-  needTo: 'Choose the item the relationship points to.',
-  sameNode: 'Choose two different items.',
-  noOther: 'Add another item first.',
+  needTo: 'Choose the node the relationship points to.',
+  sameNode: 'Choose two different nodes.',
+  noOther: 'Add another node first.',
   added: 'Relationship added.',
   existing:
-    "These items already have this relationship. Your note wasn't added; edit the relationship to change its note.",
+    "These nodes already have this relationship. Your note wasn't added; edit the relationship to change its note.",
   conflict:
     'The study changed somewhere else, so the relationship was not added. Press Connect again.',
-  gone: 'That item is no longer in this study.',
+  gone: 'That node is no longer in this study.',
   limit: 'This study holds the most relationships it can (6,000), so this one was not added.',
   unknownAdd: "Couldn't confirm the relationship was added. Retry won't add it twice.",
   failedAdd: "Couldn't add the relationship.",
@@ -210,7 +210,7 @@ export function ConnectDialog({
       if (edge.outcome === 'created') {
         record(
           {
-            label: 'Connect items',
+            label: 'Connect nodes',
             action: { op: 'removeEdge', edgeId: edge.id },
           },
           { [edgeKey(edge.id)]: edge.revision },
@@ -251,7 +251,7 @@ export function ConnectDialog({
         cancel();
       }}
       onClose={closedNatively}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-ink bg-surface p-6 shadow-popover text-ink backdrop:bg-black/40"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-6 shadow-popover text-ink backdrop:bg-binding/50"
     >
       <h2 id={titleId} className="text-xl">
         {CONNECT_COPY.title}

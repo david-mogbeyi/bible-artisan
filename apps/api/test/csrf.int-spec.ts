@@ -168,7 +168,7 @@ describe('cross-site mutation protection', () => {
         id: user.id,
         email: user.normalizedEmail,
         displayName: null,
-        timezone: 'UTC',
+        timezone: null,
       });
     });
   });

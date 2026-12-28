@@ -39,7 +39,19 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { SceneDefs } from '@/components/scene/block';
-import { Maximize, Minus, Pause, Play, Plus, ScanSearch } from 'lucide-react';
+import {
+  Crosshair,
+  LayoutGrid,
+  Link2,
+  List,
+  Maximize,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  ScanSearch,
+  Workflow,
+} from 'lucide-react';
 import { OpenPassageContext } from '@/components/bible/passage-link';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { useAddFrom } from '@/components/nodes/use-add-from';
@@ -95,27 +107,27 @@ import { type LayoutSaveStatus, usePositionSaver } from './use-position-saver';
 
 export const GRAPH_COPY = {
   loading: 'Loading the graph…',
-  empty: 'No items yet. Add a passage or question in the Items tab.',
+  empty: 'No nodes yet. Add a passage or question in the Nodes tab.',
   readOnly: "Read-only study: the layout can't be changed.",
-  narrow: 'Moving items needs a wider screen. Everything is also in the Items tab.',
+  narrow: 'Moving nodes needs a wider screen. Everything is also in the Nodes tab.',
   instructions:
-    'Tab moves between items. Enter opens an item. Arrow keys move the selected item. Delete asks before deleting the item. Shift+F10 or a right-click opens its quick actions. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Items tab.',
+    'Tab moves between nodes. Enter opens a node. Arrow keys move the selected node. Delete asks before deleting the node. Shift+F10 or a right-click opens its quick actions. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Nodes tab.',
   /** Read-only (archived, trashed or narrow): nothing about moving; the reason is described too. */
   readOnlyInstructions:
-    'Tab moves between items. Enter opens an item. Shift+F10 or a right-click opens its quick actions. Escape clears the selection. Shift+click adds to the selection. Items cannot be moved here. Everything here is also in the Items tab.',
+    'Tab moves between nodes. Enter opens a node. Shift+F10 or a right-click opens its quick actions. Escape clears the selection. Shift+click adds to the selection. Nodes cannot be moved here. Everything here is also in the Nodes tab.',
   refreshFailed: "Couldn't refresh the graph. It may be out of date.",
-  arrangeLimit: `Arrange works on up to ${MAX_ARRANGE_NODES} items.`,
+  arrangeLimit: `Arrange works on up to ${MAX_ARRANGE_NODES} nodes.`,
   applied: 'Arrangement applied.',
   undone: 'Arrangement undone.',
   tidy: 'Tidy up',
-  revealed: 'Filters that were hiding this item are off.',
+  revealed: 'Filters that were hiding this node are off.',
   tidyPreview: 'Previewing a tidier layout. Nothing is saved until you apply it.',
   play: 'Play my study',
   showEverything: 'Show everything',
   replayDone: 'That was your study. Everything is shown again.',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
-  selectToConnect: 'Select one or two items to connect.',
+  selectToConnect: 'Select one or two nodes to connect.',
   arrangeInList: 'Switch to Graph to preview an arrangement.',
   drawFailed: "The graph couldn't be drawn.",
   skipCanvas: 'Skip the canvas',
@@ -127,7 +139,7 @@ export const GRAPH_COPY = {
   menuConnect: 'Connect to…',
   menuFocus: "Show only what's linked",
   menuDelete: 'Delete…',
-  deleteOne: 'Items are deleted one at a time. Select only the one to delete.',
+  deleteOne: 'Nodes are deleted one at a time. Select only the one to delete.',
 } as const;
 
 /**
@@ -136,22 +148,22 @@ export const GRAPH_COPY = {
  */
 function canvasAriaLabels(movable: boolean): Partial<AriaLabelConfig> {
   const node = movable
-    ? 'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.'
-    : 'Enter or Space selects this item and opens it in the Items tab. Shift+F10 opens its quick actions. Escape clears the selection.';
+    ? 'Enter or Space selects this node and opens it in the Nodes tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.'
+    : 'Enter or Space selects this node and opens it in the Nodes tab. Shift+F10 opens its quick actions. Escape clears the selection.';
   return {
     'node.a11yDescription.default': node,
     'node.a11yDescription.keyboardDisabled': node,
     'node.a11yDescription.ariaLiveMessage': ({ direction }) => `Moved ${direction}.`,
     'edge.a11yDescription.default':
-      'A relationship. Change or remove it from either item in the Items tab.',
+      'A relationship. Change or remove it from either node in the Nodes tab.',
     'minimap.ariaLabel': 'Graph overview',
   };
 }
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "Couldn't load the graph. The Items tab still has everything.",
-  refused: "Couldn't load the graph. The Items tab still has everything.",
-  unavailable: "Couldn't load the graph. The Items tab still has everything.",
+  notFound: "Couldn't load the graph. The Nodes tab still has everything.",
+  refused: "Couldn't load the graph. The Nodes tab still has everything.",
+  unavailable: "Couldn't load the graph. The Nodes tab still has everything.",
 };
 
 const NO_STEPS: readonly StudyStep[] = [];
@@ -213,6 +225,7 @@ export function GraphSection({
   openedNodeId = null,
   steps = NO_STEPS,
   tools = null,
+  onAdd,
 }: {
   study: StudyResponse;
   /** Re-reads the study (the locked alert's Reload). */
@@ -225,6 +238,8 @@ export function GraphSection({
   steps?: readonly StudyStep[];
   /** Undo and redo: beside the canvas's own tools, and there when the canvas isn't. */
   tools?: ReactNode;
+  /** Opens the form that adds an item (it lives beside the scene, in the Items tab). */
+  onAdd?: () => void;
 }) {
   const headingId = useId();
   const graph = useQuery({
@@ -232,7 +247,11 @@ export function GraphSection({
     queryFn: () => fetchGraph(study.id),
   });
   return (
-    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col gap-2">
+    <section
+      aria-labelledby={headingId}
+      // The scene never shrinks into the path under it: in a short window the sheet scrolls.
+      className="flex min-h-0 flex-1 flex-col gap-2 has-[.scene-stage]:min-h-fit"
+    >
       <h2 id={headingId} className="sr-only">
         Graph
       </h2>
@@ -242,7 +261,7 @@ export function GraphSection({
           {graph.isError ? (
             <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
               <p>{GRAPH_COPY.refreshFailed}</p>
-              <button type="button" onClick={() => void graph.refetch()} className="underline">
+              <button type="button" onClick={() => void graph.refetch()} className="link">
                 Retry
               </button>
             </div>
@@ -254,6 +273,12 @@ export function GraphSection({
                 {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
                 <img src="/scene/book.webp" alt="" width={180} height={180} />
                 <p className="font-semibold">{GRAPH_COPY.empty}</p>
+                {onAdd && study.lifecycle === 'active' ? (
+                  <button type="button" onClick={onAdd} className="btn btn-primary mt-2">
+                    <Plus aria-hidden="true" className="size-4" />
+                    Add node
+                  </button>
+                ) : null}
               </div>
             </>
           ) : (
@@ -266,6 +291,7 @@ export function GraphSection({
                 openedNodeId={openedNodeId}
                 steps={steps}
                 tools={tools}
+                onAdd={onAdd}
               />
             </ReactFlowProvider>
           )}
@@ -315,6 +341,7 @@ function GraphCanvas({
   openedNodeId,
   steps,
   tools,
+  onAdd,
 }: {
   study: StudyResponse;
   graph: GraphResponse;
@@ -323,6 +350,7 @@ function GraphCanvas({
   openedNodeId: string | null | undefined;
   steps: readonly StudyStep[];
   tools: ReactNode;
+  onAdd: (() => void) | undefined;
 }) {
   const store = useGraphViewStore();
   const flow = useReactFlow();
@@ -1039,9 +1067,12 @@ function GraphCanvas({
 
   const playable = steps.length > 1;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2" onKeyDown={onKeyDown}>
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-2 has-[.scene-stage]:min-h-fit"
+      onKeyDown={onKeyDown}
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="View" className="flex items-center gap-1.5">
+        <div role="group" aria-label="View" className="segmented">
           {(['graph', 'list'] as const).map((mode) => (
             <button
               key={mode}
@@ -1050,6 +1081,11 @@ function GraphCanvas({
               onClick={() => switchView(mode)}
               className="btn btn-sm"
             >
+              {mode === 'graph' ? (
+                <Workflow aria-hidden="true" className="size-4" />
+              ) : (
+                <List aria-hidden="true" className="size-4" />
+              )}
               {mode === 'graph' ? 'Graph' : 'List'}
             </button>
           ))}
@@ -1058,7 +1094,7 @@ function GraphCanvas({
         <div
           role="toolbar"
           aria-label="Graph tools"
-          className="flex flex-wrap items-center gap-1.5 min-[900px]:ml-auto"
+          className="graph-tools flex flex-wrap items-center gap-1.5 min-[900px]:ml-auto"
         >
           {focus ? (
             <>
@@ -1084,12 +1120,13 @@ function GraphCanvas({
             <button
               type="button"
               disabled={selectedNodeIds.length !== 1}
-              title="Show only what is linked to the selected item"
+              title="Show only what is linked to the selected node"
               onClick={() =>
                 primary && store.getState().setFocus({ nodeId: primary, depth: FOCUS_DEPTH })
               }
               className="btn btn-sm"
             >
+              <Crosshair aria-hidden="true" className="size-4" />
               Focus
             </button>
           )}
@@ -1109,6 +1146,7 @@ function GraphCanvas({
                 }
                 className="btn btn-sm"
               >
+                <Link2 aria-hidden="true" className="size-4" />
                 Connect…
               </button>
               {connectReason ? (
@@ -1127,6 +1165,7 @@ function GraphCanvas({
               onClick={startTidy}
               className="btn btn-sm"
             >
+              <LayoutGrid aria-hidden="true" className="size-4" />
               {GRAPH_COPY.tidy}
             </button>
           ) : null}
@@ -1134,7 +1173,7 @@ function GraphCanvas({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                aria-label="Back to previously selected item"
+                aria-label="Back to previously selected node"
                 disabled={!canGoBack}
                 onClick={() => goHistory(-1)}
                 className="btn btn-sm"
@@ -1143,7 +1182,7 @@ function GraphCanvas({
               </button>
               <button
                 type="button"
-                aria-label="Forward to next selected item"
+                aria-label="Forward to next selected node"
                 disabled={!canGoForward}
                 onClick={() => goHistory(1)}
                 className="btn btn-sm"
@@ -1205,6 +1244,12 @@ function GraphCanvas({
               }}
             />
           </Popover>
+          {editable && onAdd ? (
+            <button type="button" onClick={onAdd} className="btn btn-sm btn-primary">
+              <Plus aria-hidden="true" className="size-4" />
+              Add node
+            </button>
+          ) : null}
         </div>
       </div>
       <p role="status" aria-live="polite" className="sr-only">
@@ -1228,7 +1273,7 @@ function GraphCanvas({
           <button
             type="button"
             onClick={() => store.getState().setSoloBranch(null)}
-            className="underline"
+            className="link"
           >
             Show all
           </button>
@@ -1236,7 +1281,7 @@ function GraphCanvas({
         {largeNotice ? (
           <>
             <p>
-              This study has {graph.nodes.length.toLocaleString('en-US')} items. Showing a focused
+              This study has {graph.nodes.length.toLocaleString('en-US')} nodes. Showing a focused
               view.
             </p>
             <button
@@ -1245,7 +1290,7 @@ function GraphCanvas({
                 store.getState().setFocus(null);
                 setLargeNotice(false);
               }}
-              className="underline"
+              className="link"
             >
               Show all
             </button>
@@ -1271,7 +1316,7 @@ function GraphCanvas({
         >
           <p id={readOnlyId}>{GRAPH_COPY.locked}</p>
           {onReload ? (
-            <button type="button" onClick={() => void onReload()} className="underline">
+            <button type="button" onClick={() => void onReload()} className="link">
               Reload
             </button>
           ) : null}
@@ -1287,8 +1332,8 @@ function GraphCanvas({
             {preview.tidy
               ? GRAPH_COPY.tidyPreview
               : preview.label
-                ? `Previewing arrangement of ${preview.label} (${preview.ids.length.toLocaleString('en-US')} items).`
-                : `Previewing arrangement of ${preview.ids.length.toLocaleString('en-US')} selected items.`}
+                ? `Previewing arrangement of ${preview.label} (${preview.ids.length.toLocaleString('en-US')} nodes).`
+                : `Previewing arrangement of ${preview.ids.length.toLocaleString('en-US')} selected nodes.`}
           </p>
           <button
             type="button"
@@ -1307,12 +1352,7 @@ function GraphCanvas({
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <p role="status">{arrangeMessage}</p>
           {lastArrangement && movable ? (
-            <button
-              type="button"
-              ref={undoArrangeButton}
-              onClick={undoArrange}
-              className="underline"
-            >
+            <button type="button" ref={undoArrangeButton} onClick={undoArrange} className="link">
               Undo arrangement
             </button>
           ) : null}
@@ -1349,7 +1389,7 @@ function GraphCanvas({
               {replay ? null : (
                 <ul
                   aria-label="In this study"
-                  className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap gap-x-4 gap-y-0.5 rounded-control border border-ink bg-raise px-3 py-1.5 text-[13px] font-semibold shadow-press max-[899px]:hidden"
+                  className="pointer-events-none max-w-[calc(100%-12.5rem)] absolute top-3 left-3 z-10 flex flex-wrap gap-x-4 gap-y-0.5 scene-float px-3.5 py-1.5 text-[13.5px] font-semibold max-[1099px]:hidden"
                 >
                   {counts.map((text) => (
                     <li key={text}>{text}</li>
@@ -1362,8 +1402,8 @@ function GraphCanvas({
                   aria-label={GRAPH_COPY.play}
                   className="absolute top-3 right-3 z-10 flex flex-wrap items-center justify-end gap-2"
                 >
-                  <p className="rounded-control border border-ink bg-raise px-3 py-1.5 text-[13px] font-semibold shadow-press">
-                    Step {replayIndex + 1} of {steps.length}. Later items are hidden.
+                  <p className="scene-float px-3 py-1.5 text-[13.5px] font-semibold">
+                    Step {replayIndex + 1} of {steps.length}. Later nodes are hidden.
                   </p>
                   <button
                     type="button"
@@ -1392,7 +1432,7 @@ function GraphCanvas({
                     setAnnouncement('');
                     store.getState().setReplay({ index: 0, playing: true });
                   }}
-                  className="btn btn-primary absolute top-3 right-3 z-10"
+                  className="btn absolute top-3 right-3 z-10 !shadow-popover"
                 >
                   <Play aria-hidden="true" className="size-3.5 fill-current" />
                   {GRAPH_COPY.play}
@@ -1569,7 +1609,7 @@ function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
     <div
       role="toolbar"
       aria-label="Zoom"
-      className="absolute right-3 bottom-3 z-10 flex items-center rounded-control border border-ink bg-raise p-0.5 shadow-press"
+      className="absolute right-3 bottom-3 z-10 scene-float flex items-center p-0.5"
     >
       <button
         type="button"
@@ -1618,14 +1658,14 @@ function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
 /** What the blocks mean, in pictures and words. */
 function SceneKey() {
   return (
-    <details className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-control border border-ink bg-raise shadow-press max-[899px]:hidden">
+    <details className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] scene-float max-[899px]:hidden">
       <summary className="cursor-pointer px-3 py-1.5 text-[13px] font-semibold">Key</summary>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-1 px-3 pb-2.5 text-[13px]">
         {STUDY_NODE_TYPES.map((type) => (
           <li key={type} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="grid size-7 shrink-0 place-items-center rounded-md border border-ink"
+              className="grid size-7 shrink-0 place-items-center rounded-lg"
               style={{ background: BLOCK_STYLE[type].top }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
@@ -1662,7 +1702,7 @@ function LayoutIndicator({
           : status.state === 'conflict'
             ? "Couldn't save the layout: it changed in another tab."
             : status.state === 'removed'
-              ? 'Some moved items were removed elsewhere.'
+              ? 'Some moved nodes were removed elsewhere.'
               : '';
   return (
     <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -1674,12 +1714,12 @@ function LayoutIndicator({
         {text}
       </p>
       {status.state === 'failed' ? (
-        <button type="button" onClick={onRetry} className="underline">
+        <button type="button" onClick={onRetry} className="link">
           Retry
         </button>
       ) : null}
       {status.state === 'conflict' ? (
-        <button type="button" onClick={onReload} className="underline">
+        <button type="button" onClick={onReload} className="link">
           Reload
         </button>
       ) : null}

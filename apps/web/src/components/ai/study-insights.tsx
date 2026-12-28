@@ -88,7 +88,7 @@ function InsightsPanel({ id, studyId, active }: { id: string; studyId: string; a
   const nodes = useQuery({ queryKey: nodesQueryKey(studyId), queryFn: () => listNodes(studyId) });
   const labelOf = (nodeId: string): string => {
     const found = nodes.data?.items.find((node: NodeSummary) => node.id === nodeId);
-    return found ? nodeOptionText(found) : 'another item in this study';
+    return found ? nodeOptionText(found) : 'another node in this study';
   };
   return (
     <section
@@ -212,7 +212,7 @@ function InsightSection({
         <p role="alert">
           {problem}{' '}
           {problem === INSIGHTS_COPY.consent ? (
-            <Link href="/settings" className="underline">
+            <Link href="/settings" className="link">
               Open Settings
             </Link>
           ) : null}
@@ -374,12 +374,7 @@ function InsightItem({
           </button>
         ) : null}
         {active ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => reject.mutate()}
-            className="underline disabled:opacity-60"
-          >
+          <button type="button" disabled={busy} onClick={() => reject.mutate()} className="link">
             {INSIGHTS_COPY.dismiss} <span className="sr-only">{title}</span>
           </button>
         ) : null}

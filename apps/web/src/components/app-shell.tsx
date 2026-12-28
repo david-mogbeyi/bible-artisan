@@ -3,20 +3,25 @@
 import type { MeResponse } from '@bible-artisan/contracts';
 import { useQuery } from '@tanstack/react-query';
 import {
+  BookOpen,
   Check,
   CircleAlert,
+  FolderOpen,
   HelpCircle,
+  House,
   Loader,
   Menu,
   Pencil,
   Plus,
   Search,
+  Settings,
   X,
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { StudyFolder } from '@/components/scene/study-folder';
+import { SignOut } from '@/components/sign-out';
 import { showItem } from '@/lib/show-item';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { studyNodeHref } from '@/lib/nodes';
@@ -35,10 +40,17 @@ function useCurrentPath(): string | null {
   }
 }
 
+/** The places, in order. `match` says how the current page belongs to one, for `aria-current`. */
 const NAV = [
-  { href: '/studies', label: 'Studies', match: (p: string) => p === '/studies' },
-  { href: '/bible', label: 'Bible', match: (p: string) => p.startsWith('/bible') },
-  { href: '/settings', label: 'Settings', match: (p: string) => p.startsWith('/settings') },
+  { href: '/', label: 'Home', icon: House, match: (p: string) => p === '/' },
+  { href: '/studies', label: 'Studies', icon: FolderOpen, match: (p: string) => p === '/studies' },
+  { href: '/bible', label: 'Bible', icon: BookOpen, match: (p: string) => p.startsWith('/bible') },
+  {
+    href: '/settings',
+    label: 'Settings',
+    icon: Settings,
+    match: (p: string) => p.startsWith('/settings'),
+  },
 ] as const;
 
 /** From here on there is room for the list of studies beside the page. */
@@ -62,10 +74,10 @@ function Wordmark() {
   return (
     <Link
       href="/"
-      className="flex shrink-0 items-center gap-2 text-[17px] font-extrabold tracking-tight text-ink no-underline"
+      className="flex shrink-0 items-center gap-2.5 rounded-control font-display text-[19px] font-bold tracking-tight text-on-binding no-underline min-[900px]:max-[1239px]:flex-col min-[900px]:max-[1239px]:gap-1 min-[900px]:max-[1239px]:text-center min-[900px]:max-[1239px]:text-[14px] min-[900px]:max-[1239px]:leading-tight"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
-      <img src="/scene/cairn.webp" alt="" width={36} height={36} className="-my-1" />
+      <img src="/scene/cairn.webp" alt="" width={40} height={40} className="-my-1" />
       Bible Artisan
     </Link>
   );
@@ -73,14 +85,18 @@ function Wordmark() {
 
 function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = useCurrentPath() ?? '';
-  return NAV.map(({ href, label, match }) => (
+  return NAV.map(({ href, label, icon: Icon, match }) => (
     <li key={href}>
       <Link
         href={href}
         onClick={onNavigate}
-        aria-current={match(pathname) ? 'page' : undefined}
-        className="block rounded-control px-2.5 py-1.5 font-semibold text-ink no-underline hover:bg-subtle aria-[current=page]:bg-leaf"
+        // Inside a study, Studies is the place you are in but not the page itself.
+        aria-current={
+          match(pathname) ? 'page' : href !== '/' && pathname.startsWith(href) ? 'true' : undefined
+        }
+        className="place"
       >
+        <Icon aria-hidden="true" className="size-5 shrink-0" />
         {label}
       </Link>
     </li>
@@ -101,21 +117,21 @@ function SaveIndicator() {
   const { text, icon: Icon } = SAVE_TEXT[status];
   return (
     <p
-      className={`flex items-center gap-1.5 text-[13px] font-semibold ${
-        status === 'failed' ? 'text-danger' : 'text-muted'
+      className={`shell-save flex items-center gap-2 rounded-control px-3 py-1.5 text-[13.5px] font-semibold max-[899px]:ml-auto max-[479px]:px-1.5 ${
+        status === 'failed' ? 'bg-danger-soft text-danger' : 'text-on-binding-muted'
       }`}
     >
       <Icon aria-hidden="true" className="size-4" />
-      <span className="max-sm:sr-only">{text}</span>
+      <span className="max-[479px]:sr-only">{text}</span>
     </p>
   );
 }
 
 /**
- * The signed-in frame around every page (docs/design/design-system.md): a top bar with the way
- * home, a way into the Bible, the main places and whether work is saved; on wide screens the user's
- * studies beside the page. Below 900 px the places are behind Menu. Pages keep their own <main>;
- * the skip link jumps to it.
+ * The signed-in frame around every page (docs/design/design-system.md): one navy spine on the left
+ * with everything you can go to (New study, the places, on wide screens your studies), whether work
+ * is saved, and Sign out. Below 900 px it is a bar across the top with the places behind Menu. Pages keep
+ * their own <main>; the skip link jumps to it.
  */
 export function AppShell({ me, children }: { me: MeResponse; children: ReactNode }) {
   const pathname = useCurrentPath();
@@ -123,35 +139,33 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn !== null && openOn === (pathname ?? '');
   const menuId = useId();
+  const menuButton = useRef<HTMLButtonElement>(null);
   const sidebar = useSidebar();
 
   return (
-    <div className="flex min-h-dvh flex-col">
+    <div className="shell">
       <a
         href="#main"
-        className="sr-only z-50 rounded-control border border-ink bg-raise px-3 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
+        className="sr-only z-50 rounded-control border border-line-strong bg-raise px-3 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
       >
         Skip to content
       </a>
-      <header className="sticky top-0 z-40 flex h-[var(--shell-header-height)] items-center gap-3 border-b border-line bg-canvas px-4">
-        <Wordmark />
-        <Link
-          href="/bible"
-          className="mx-auto flex h-9 w-full max-w-md items-center gap-2 rounded-control border border-line-strong bg-raise px-3 text-muted no-underline hover:border-ink max-[899px]:hidden"
-        >
-          <Search aria-hidden="true" className="size-4" />
-          Find a verse or a word
-        </Link>
-        <div className="ml-auto flex items-center gap-3">
+      <div
+        className="shell-spine"
+        onKeyDown={(event) => {
+          if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
+          event.preventDefault();
+          setOpenOn(null);
+          menuButton.current?.focus();
+        }}
+      >
+        <header className="shell-bar">
+          <Wordmark />
           <SaveIndicator />
-          <nav aria-label="Main" className="max-[899px]:hidden">
-            <ul className="flex items-center gap-1">
-              <NavLinks />
-            </ul>
-          </nav>
           <button
             type="button"
-            className="btn btn-sm min-[900px]:hidden"
+            ref={menuButton}
+            className="btn btn-sm !border-binding-line !bg-binding-raise !text-on-binding max-[899px]:last:ml-auto max-[899px]:[.shell-save+&]:ml-0 min-[900px]:!hidden"
             aria-expanded={open}
             aria-controls={menuId}
             onClick={() => setOpenOn(open ? null : (pathname ?? ''))}
@@ -163,30 +177,71 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
             )}
             Menu
           </button>
-        </div>
-      </header>
-      {open ? (
-        <nav
-          id={menuId}
-          aria-label="Menu"
-          className="flex flex-col gap-3 border-b border-line bg-surface px-4 py-3 min-[900px]:hidden"
-        >
-          <ul className="flex flex-col gap-0.5">
-            <NavLinks onNavigate={() => setOpenOn(null)} />
-          </ul>
-          <Link href="/studies/new" className="btn btn-primary no-underline">
-            <Plus aria-hidden="true" className="size-4" />
-            New study
+        </header>
+        <div className="shell-places">
+          <NewStudyLink />
+          <Link
+            href="/bible"
+            className="flex h-10 items-center gap-2.5 rounded-control border border-binding-line bg-black/15 px-3 text-[14.5px] text-on-binding-muted no-underline transition-colors hover:border-on-binding-muted hover:text-on-binding max-[1239px]:hidden"
+          >
+            <Search aria-hidden="true" className="size-4" />
+            Find a verse or a word
           </Link>
-        </nav>
-      ) : null}
-      <div className="flex flex-1">
-        {sidebar ? <StudiesSidebar email={me.email} pathname={pathname ?? ''} /> : null}
-        <div id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
-          {children}
+          <nav aria-label="Main">
+            <ul className="flex flex-col gap-1">
+              <NavLinks />
+            </ul>
+          </nav>
         </div>
+        {sidebar ? <StudiesSidebar pathname={pathname ?? ''} /> : null}
+        <div className="shell-account border-t border-binding-line pt-3 max-[899px]:hidden">
+          <p
+            className="mb-1 text-on-binding-muted min-[1240px]:truncate min-[1240px]:px-3 min-[1240px]:text-[13px]"
+            title={me.email}
+          >
+            {me.displayName ?? me.email}
+          </p>
+          <SignOut accountId={me.id} />
+        </div>
+        {open ? (
+          <nav
+            id={menuId}
+            aria-label="Menu"
+            className="flex flex-col gap-3 border-t border-binding-line px-3 py-3 min-[900px]:hidden"
+          >
+            <ul className="flex flex-col gap-1">
+              <NavLinks onNavigate={() => setOpenOn(null)} />
+            </ul>
+            <NewStudyLink />
+            <div className="border-t border-binding-line pt-3">
+              <p className="px-3 pb-1 text-[13px] break-words text-on-binding-muted">
+                {me.displayName ?? me.email}
+              </p>
+              <SignOut accountId={me.id} />
+            </div>
+          </nav>
+        ) : null}
+      </div>
+      {/* An open menu stays over the top of the page, so it closes once the keyboard is in the page.
+          Not on a click, which would move the page from under the pointer. */}
+      <div
+        id="main"
+        tabIndex={-1}
+        onKeyUp={() => setOpenOn(null)}
+        className="min-w-0 flex-1 outline-none"
+      >
+        {children}
       </div>
     </div>
+  );
+}
+
+function NewStudyLink() {
+  return (
+    <Link href="/studies/new" className="shell-new btn btn-gilt no-underline">
+      <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.5} />
+      New study
+    </Link>
   );
 }
 
@@ -194,7 +249,7 @@ const SIDEBAR_STUDIES: LibraryRequest = { sort: 'recent', limit: 12 };
 const STUDY_PATH = /^\/studies\/([0-9a-f-]{36})$/i;
 
 /** "My studies": the latest ones (pinned first), with the open study's questions under it. */
-function StudiesSidebar({ email, pathname }: { email: string; pathname: string }) {
+function StudiesSidebar({ pathname }: { pathname: string }) {
   const headingId = useId();
   const openId = STUDY_PATH.exec(pathname)?.[1]?.toLowerCase() ?? null;
   const studies = useQuery({
@@ -205,20 +260,19 @@ function StudiesSidebar({ email, pathname }: { email: string; pathname: string }
   return (
     <aside
       aria-labelledby={headingId}
-      className="sticky top-[var(--shell-header-height)] flex h-[calc(100dvh-var(--shell-header-height))] w-[256px] shrink-0 flex-col gap-3 overflow-y-auto py-4 pr-1 pl-4"
+      className="shell-studies flex flex-col gap-1.5 border-t border-binding-line pt-3.5"
     >
-      <h2 id={headingId} className="text-sm !font-bold !tracking-normal">
-        <Link href="/studies" className="text-ink no-underline hover:underline">
-          My studies
-        </Link>
+      <h2
+        id={headingId}
+        className="px-3 !font-sans text-[13px] !font-semibold !tracking-normal text-on-binding-muted"
+      >
+        My studies
       </h2>
-      <Link href="/studies/new" className="btn btn-primary no-underline">
-        <Plus aria-hidden="true" className="size-4" />
-        New study
-      </Link>
-      {studies.isError ? <p className="text-[13px] text-muted">Couldn&apos;t load them.</p> : null}
+      {studies.isError ? (
+        <p className="px-3 text-[13.5px] text-on-binding-muted">Couldn&apos;t load them.</p>
+      ) : null}
       {studies.data && items.length === 0 ? (
-        <p className="text-[13px] text-muted">None yet.</p>
+        <p className="px-3 text-[13.5px] text-on-binding-muted">None yet.</p>
       ) : null}
       <ul className="flex flex-col gap-0.5">
         {items.map((item) => {
@@ -228,7 +282,7 @@ function StudiesSidebar({ email, pathname }: { email: string; pathname: string }
               <Link
                 href={studyHref(item.id)}
                 aria-current={current ? 'page' : undefined}
-                className="flex items-start gap-2.5 rounded-control px-2 py-1.5 leading-snug text-ink no-underline hover:bg-subtle aria-[current=page]:font-bold"
+                className="place !items-start !py-2 !text-[14.5px] !font-medium aria-[current=page]:!font-bold"
               >
                 <StudyFolder studyId={item.id} />
                 <span className="line-clamp-2 min-w-0 break-words">{item.title}</span>
@@ -239,13 +293,10 @@ function StudiesSidebar({ email, pathname }: { email: string; pathname: string }
         })}
       </ul>
       {studies.data?.nextCursor ? (
-        <Link href="/studies" className="px-2 text-[13px] text-link">
+        <Link href="/studies" className="rounded-control px-3 py-1.5 text-[13.5px] text-on-binding">
           All studies
         </Link>
       ) : null}
-      <p className="mt-auto truncate text-xs text-muted" title={email}>
-        {email}
-      </p>
     </aside>
   );
 }
@@ -255,7 +306,7 @@ function OpenQuestions({ studyId }: { studyId: string }) {
   const questions = (graph.data?.nodes ?? []).filter((node) => node.type === 'question');
   if (questions.length === 0) return null;
   return (
-    <ul aria-label="Questions" className="mt-0.5 mb-1.5 ml-[18px] border-l border-line-strong pl-2">
+    <ul aria-label="Questions" className="mt-1 mb-2 ml-[23px] border-l border-binding-line pl-2">
       {questions.slice(0, 8).map((question) => (
         <li key={question.id}>
           <Link
@@ -264,7 +315,7 @@ function OpenQuestions({ studyId }: { studyId: string }) {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               if (showItem(studyId, question.id)) event.preventDefault();
             }}
-            className="flex items-start gap-2 rounded-control px-1.5 py-1 text-[13px] leading-snug text-ink no-underline hover:bg-subtle"
+            className="flex items-start gap-2 rounded-control px-2 py-1.5 text-[13.5px] leading-snug text-on-binding-muted no-underline transition-colors hover:bg-white/10 hover:text-on-binding"
           >
             <HelpCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span className="line-clamp-2 min-w-0 break-words">{question.label}</span>

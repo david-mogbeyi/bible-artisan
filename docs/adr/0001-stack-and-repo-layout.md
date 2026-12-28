@@ -135,7 +135,7 @@ return mutations.execute(ownerId, mutation, {
 - The process logger is Nest's own `ConsoleLogger` (`createAppLogger`). In production it writes one JSON object per line (`json: true`, `flattenParams: true`), and it applies the previously unused `LOG_LEVEL`. The API and the worker both use it. There is no pino/winston, log shipper, or APM (rule 9): the platform collects stdout.
 - `test/log-redaction.int-spec.ts` runs the production logger and captures stdout, stderr, and `console.*`. It sends sentinel strings in the path, params, query, headers, cookies, Origin, Idempotency-Key, correlation header, and bodies, on success and failure paths for matched, unmatched, and pre-routing-rejected requests. It asserts that no sentinel appears anywhere in the output and that each request produced exactly the expected allowlisted line. If a later ticket adds a log call, it must log only opaque IDs, counts, latency, status, and error class, and it should extend that test when it handles new private input.
 
-**Probes.** `GET /v1/health/live` never touches the database, so a database outage doesn't get healthy API processes restarted. `GET /v1/health` is readiness. It returns 200 `{status:'ok', database:'up', migrations:'current'}` only when PostgreSQL answers and every migration file shipped with the build (`shippedMigrationNames()`, the same list the migrator runs) is recorded in `SequelizeMeta` (`META_TABLE`, also shared with the migrator). Otherwise it returns 503 with `status:'unavailable'`, so the platform marks the deployment unhealthy. A failed migration rolls back its own record, so it shows as `pending`. The check is one read-only statement with no transaction (`count(*) ... WHERE name = ANY($shipped)`; a missing table, SQLSTATE 42P01, also means `pending`), and it never goes through Umzug's storage, which runs `CREATE TABLE IF NOT EXISTS`. It runs on its own short-lived pg client, never the request pool: a pool saturated by slow requests must not make a healthy database look down, and a hung database must not park probe connections in request slots. The documented budget is 2 s (`READINESS_BUDGET_MS`) including the response; the check's own deadline is 1.5 s (`READINESS_TIMEOUT_MS`), applied as pg's connect timeout, a server-side `statement_timeout`, pg's query timeout, and an in-process deadline. Because the route is public, `ReadinessProbe` is single-flight (concurrent probes share one check) and caches the result for 1 s (`READINESS_CACHE_MS`), so a flood costs at most one database check per second. The 503 carries this `HealthResponse`, not the error envelope. It is a status report for the platform rather than an API error, and the envelope's `code`/`message` would hide which check failed; the web app's status line reads that body on 503 and shows which check failed. The bodies carry check states only (the old `version` field is gone): no hosts, connection strings, or error text. A `readiness_failed` warn line, once per check rather than per probe, records the states, the failure's class name, and its SQLSTATE/errno code. The API process also reads the migrations directory at startup, so a build deployed without it fails to start rather than reporting itself ready.
+**Probes.** `GET /v1/health/live` never touches the database, so a database outage doesn't get healthy API processes restarted. `GET /v1/health` is readiness. It returns 200 `{status:'ok', database:'up', migrations:'current'}` only when PostgreSQL answers and every migration file shipped with the build (`shippedMigrationNames()`, the same list the migrator runs) is recorded in `SequelizeMeta` (`META_TABLE`, also shared with the migrator). Otherwise it returns 503 with `status:'unavailable'`, so the platform marks the deployment unhealthy. A failed migration rolls back its own record, so it shows as `pending`. The check is one read-only statement with no transaction (`count(*) ... WHERE name = ANY($shipped)`; a missing table, SQLSTATE 42P01, also means `pending`), and it never goes through Umzug's storage, which runs `CREATE TABLE IF NOT EXISTS`. It runs on its own short-lived pg client, never the request pool: a pool saturated by slow requests must not make a healthy database look down, and a hung database must not park probe connections in request slots. The documented budget is 2 s (`READINESS_BUDGET_MS`) including the response; the check's own deadline is 1.5 s (`READINESS_TIMEOUT_MS`), applied as pg's connect timeout, a server-side `statement_timeout`, pg's query timeout, and an in-process deadline. Because the route is public, `ReadinessProbe` is single-flight (concurrent probes share one check) and caches the result for 1 s (`READINESS_CACHE_MS`), so a flood costs at most one database check per second. The 503 carries this `HealthResponse`, not the error envelope. It is a status report for the platform rather than an API error, and the envelope's `code`/`message` would hide which check failed. The bodies carry check states only (the old `version` field is gone): no hosts, connection strings, or error text. A `readiness_failed` warn line, once per check rather than per probe, records the states, the failure's class name, and its SQLSTATE/errno code. The API process also reads the migrations directory at startup, so a build deployed without it fails to start rather than reporting itself ready.
 
 **Pool timeouts.** `createDatabase` sets pg's `connectionTimeoutMillis` (5 s) and the session settings `statement_timeout` (30 s) and `idle_in_transaction_session_timeout` (60 s), sent as startup parameters (`DATABASE_TIMEOUTS`). Without a connect timeout, connects to a server that accepts TCP but never answers stay counted against the pool forever, and the pool stays locked up after the database recovers. 5 s is well under the 10 s acquire timeout; 30 s is far above any interactive mutation; 60 s idle-in-transaction ends sessions that hold locks for a stuck request. Each migration runs `SET LOCAL statement_timeout = 0` in its own transaction, so long DDL or backfills are not cut off; a future long-running job does the same.
 
@@ -833,6 +833,87 @@ The user asked for an ordinary email and password sign-in. This replaces "Avoid 
 **Accounts from before.** They have no `user_password` row. Sign-up refuses them (otherwise knowing the email would be enough to take the account) and sign-in says to use "Forgot password?", which sets their first password and keeps the account and its studies.
 
 **Before a public launch:** limit sign-ins, sign-ups and codes per client address, which needs the hosting decision; there is no such limit today. It is also what stops someone from keeping an owner out on purpose, as above.
+
+## Addendum (2026-12-28): account settings
+
+The user asked for the usual account settings: changing the password and the email, and seeing and signing out devices.
+
+- **`GET /v1/me/security`** says whether the email was ever confirmed, whether the account has a password, and where it is signed in. `user.auth_subject`, set whenever an emailed code proves the address, is the record of a confirmed email, so there is no second flag to keep in step.
+- **`PUT /v1/me/password`** needs the current password and signs out every other device. The device asking keeps its session, so work in its other tabs is not interrupted. An account without a password, or a user who forgot it, uses the emailed-code reset.
+- **`POST /v1/me/email/start`, then `PUT /v1/me/email`.** Both need the password. The second asks again because `POST /v1/auth/otp/start` is public: a code alone proves only that someone owns the new address, not that they own this account. The email changes only once the code comes back.
+- **`POST /v1/me/email/confirm`** takes a code sent to the account's own email. Sign-up still does not require it. A mistyped email could otherwise never be found out until the owner needed a reset or a deletion, which both go to that address.
+- **`DELETE /v1/me/devices` and `/v1/me/devices/{deviceId}`** end sessions. `auth_session.device_label` is a name built from a fixed list ("Chrome on Mac"); the User-Agent is not stored.
+- A wrong password on any of these counts towards the same limit as signing in.
+
+**Preferences.** `GET` and `PUT /v1/me/preferences` hold the display name, time zone, Scripture text size and the translation the Bible opens in. They are columns on `user`, one per choice, saved together under `preferences_revision`. A null time zone means the browser's, so times stay right when the user travels; the `UTC` every account used to be given meant nothing was chosen, and became null. The web app asks for them alongside the session and waits for both, so no page opens in one translation or size and then changes. If they can't be loaded it opens with the defaults.
+
+## Addendum (2026-12-28): changing a node's type
+
+PRD section 12 keeps types fixed: "conversion creates a new node with a derived-from link". "Change to…" does that in one request, `POST /v1/studies/:studyId/nodes/:nodeId/convert` with the node's revision, the new type and its content, and `keepOriginal`.
+
+**Replacing (`keepOriginal: false`).** The original is deleted as `DELETE` does. Its relationships, node notes and canvas place move to the new node, which also joins its branches. Relationships that must point to a question do not move to another type; the response names them and the web app says so before and after. The derived-from link is stored deleted with the original, so restoring the original shows it. The removal comes first, so a study at its node or relationship cap can still change a type.
+
+**Keeping (`keepOriginal: true`).** The original is untouched and the new node is linked to it as derived from it. The web app suggests this whenever the new node does not carry the original's words, so nothing written is hidden by default.
+
+**What does not carry over.** The new node starts with its type's first status, without "Established by me" and without earlier versions. A main question that is changed leaves the study without one. Mentions in notes keep naming the original. Text that came from AI keeps its AI origin.
+
+**Events.** One created event, with `convertedFromNodeId`, `convertedFromType` and counts beside its own keys, so the thread says "Changed a thought into…".
+
+**Undo.** `POST …/restore` takes `inPlaceOf: { nodeId, expectedRevision }`: that node is deleted, and its notes and the relationships and branches it gained since the change move to the restored one, in the same transaction. A relationship the restored node can't have stays deleted with the other and is named in `replaced.unmovedEdges`. It does not set the main question again.
+
+**Relationships of deleted nodes.** One that was removed with a node deleted earlier gets a copy on the new node, deleted with that same node, so restoring that node connects it to whichever of the two is live.
+
+**Schema.** `study_edge_suggestion_key` counts live edges only, because an accepted AI relationship that moves is a new edge from the same suggestion. `down` is refused once such copies exist, unless `ALLOW_STUDY_DATA_DROP=1`, which removes them.
+
+**Words.** The app calls these "nodes", at the user's request; it said "items" before. The design system says so.
+
+## Addendum (2026-12-28): a second translation, the American Standard Version
+
+The user asked for a choice of translation. The American Standard Version (1901) is in the public domain and comes from the same publisher as the WEB, in the same format, so the same pinned import holds it.
+
+- Artifact: `https://ebible.org/Scriptures/eng-asv_usfm.zip`, downloaded 2026-12-28 and committed byte-identical at `apps/api/corpus/eng-asv/`. 2,875,840 bytes, SHA-256 `63ca0576725ac651e2d5cb0d3d048e9cabb82864d539e79540fbbbcb85d293de`. Release id `2026-12-25`, the generation date in its `copr.htm`.
+- License, verbatim from `copr.htm`: "The American Standard Version of the Holy Bible is in the Public Domain. Copy freely." Permitted uses are the WEB's.
+- **Outstanding, as for the WEB:** human confirmation of launch territories, which PRD section 38 asks for before a public release or an added translation (`launchTerritoriesConfirmed: false`).
+
+**How its values were derived.** A separate parser produced every count and checksum in `asv-release.ts`. Its text was compared with eBible's verse-per-line rendering of the same generation: all 31,102 verses agree. That rendering differs only in putting Psalm titles in verse 1, leaving out the Psalm 119 stanza headings, and marking supplied words with square brackets.
+
+**What this edition does its own way.** The parser still refuses any marker it was not told about.
+
+- Words the translators supplied (`\add`, italic in print) are kept as plain words.
+- The Psalm 119 stanza headings are `\qc` lines, so this release names `\qc` as a superscription marker.
+- Habakkuk ends with a `\d` line that no verse follows. It is the end of 3:19, as in the WEB and in eBible's rendering. `closingLineOf` names that one verse; anywhere else such a line is still refused.
+- Sixteen verses are numbered but empty, because the revisers left them out.
+
+**Search.** The edition prints `Cæsar`, `Jaïrus` and `Nicolaüs`. The search vector and the tokenizer both read those letters as `ae`, `i` and `u`, so either spelling finds either; the text shown is as printed. The generated column was rebuilt for this, and the WEB's vectors are unchanged.
+
+**References.** "Is." and "Am." are this edition's abbreviations. With a chapter they name the book. Alone they stay words to search for, as they are in the WEB.
+
+**Default.** `GET /v1/bible/translations` lists the WEB first, and what comes first is what opens until the user chooses otherwise in Settings. Readiness still requires only the WEB: without the ASV the app works and does not offer it. `pnpm corpus:import` imports both and re-checks the stored checksum of each, so a deployment must run it.
+
+## Addendum (2026-12-28): emails about the account
+
+The app emails the user when their password or email changes, when someone signs in on a new device, and, if they ask for it, once a week while their studies wait. **It is off until an email service is configured** (`EMAIL_PROVIDER=resend` with `RESEND_API_KEY`, `EMAIL_FROM` and `WEB_APP_URL`, for the API and the worker). Until then nothing is queued and Settings does not offer the choices. Sign-in codes still go through the OTP provider.
+
+- **Outbox.** `notification_email` rows are written in the transaction of the change they tell about, so a change that rolls back tells nobody. The worker claims due rows with `SKIP LOCKED`, sends them, and deletes them. A refused email is retried for 23 hours, inside the 24 hours that Resend remembers an `Idempotency-Key` (the row's id), then dropped.
+- **Who gets them.** Only an address the user has confirmed (`user.auth_subject`). Signing up does not ask for that, so an unconfirmed address could be a stranger's. An email change is told to the address the account leaves.
+- **What they say.** Never a study's title or content, because email is not private. Logs carry ids, kinds, counts and statuses, never an address.
+- **Choices.** `sign_in_emails` (on) and `reminder_emails` (off) are preferences. Notices of a changed password or email cannot be turned off, since they are how an owner learns of a takeover.
+- **New device** means a device label this account has no session for, so a second "Chrome on Mac" is not noticed.
+- **Reminders** stop after five weeks without any work.
+
+## Addendum (2026-12-28): two-step sign-in
+
+Optional. With it on, signing in takes the password and a code from an authenticator app (TOTP, RFC 6238: SHA-1, 6 digits, 30 seconds, one step of clock drift either way), or one of ten recovery codes. It uses `node:crypto`; the web app draws the QR code itself with `uqr` (MIT, no dependencies), so the secret goes to no other service.
+
+- **Routes.** `POST /v1/me/two-step/start` (password) gives a new secret; `PUT /v1/me/two-step` (first code) turns it on and answers with the recovery codes, the only time they are readable. `DELETE /v1/me/two-step` and `POST /v1/me/two-step/recovery-codes` need the password and a code. `POST /v1/auth/password/sign-in` takes the code as an optional field: the right password without one is 422 `TWO_STEP_REQUIRED`, and the web app sends both again with the code. No half-signed-in state is kept.
+- **Turning it on signs out every other device.** They got in with the password alone. A sign-in and turning it on both lock the user's row, so none slips in between.
+- **The secret** has to be read back, so it is encrypted, not hashed: AES-256-GCM under `TWO_STEP_KEY`, bound to the user's id. **Production without `TWO_STEP_KEY` does not offer two-step sign-in.** Losing or replacing the key leaves people who had it on with their recovery codes only.
+- **A code works once.** `last_used_step` only moves forward, in one conditional update. A recovery code has 60 random bits, is stored as a SHA-256 hash and is deleted when used.
+- **Guessing.** Five codes in 15 minutes for an account, then 429, on every route that takes a code. The count is separate from the password's, because the right password clears that one and the guesser has it.
+- **An emailed code does not get round it.** Choosing a new password with one saves the password and ends the sessions, but opens none (204) unless that device was already signed in to the account.
+- **Only with a confirmed email.** Signing up does not prove an email, and its owner must be able to take back an account someone else opened with it by choosing a new password. Two-step sign-in would stop them.
+- **Losing both** the phone and the recovery codes locks the owner out, on purpose. An operator who is sure who is asking can delete their `user_two_step` row.
+- Turning it on or off is emailed, like a changed password.
 
 ## Notes
 

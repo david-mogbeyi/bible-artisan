@@ -37,20 +37,20 @@ import {
 
 /** Fixed copy for deleting and restoring nodes (BIB-31): types and labels, never other text. */
 export const DELETED_NODES_COPY = {
-  disclosure: 'Deleted items',
-  loading: 'Loading deleted items…',
-  empty: 'No deleted items.',
-  conflict: 'This deleted item changed. Try again.',
+  disclosure: 'Deleted nodes',
+  loading: 'Loading deleted nodes…',
+  empty: 'No deleted nodes.',
+  conflict: 'This deleted node changed. Try again.',
   notDeleted: 'It was already restored.',
-  limit: 'This study holds the most items it can (2,000), so the item was not restored.',
-  unknown: "Couldn't confirm the item was restored. Retry won't restore it twice.",
-  failed: "Couldn't restore the item.",
+  limit: 'This study holds the most nodes it can (2,000), so the node was not restored.',
+  unknown: "Couldn't confirm the node was restored. Retry won't restore it twice.",
+  failed: "Couldn't restore the node.",
 } as const;
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This study's deleted items aren't available.",
-  refused: "Couldn't load the deleted items.",
-  unavailable: "Couldn't load the deleted items.",
+  notFound: "This study's deleted nodes aren't available.",
+  refused: "Couldn't load the deleted nodes.",
+  unavailable: "Couldn't load the deleted nodes.",
 };
 
 const count = (n: number, one: string, many: string) =>
@@ -59,14 +59,14 @@ const count = (n: number, one: string, many: string) =>
 /** Fixed copy for relationships a node restore skipped, restored one by one afterwards. */
 export const SKIPPED_EDGES_COPY = {
   heading: "Relationships that weren't restored",
-  endpointDeleted: 'Comes back when you restore the other item.',
+  endpointDeleted: 'Comes back when you restore the other node.',
   duplicate:
     'The same relationship already exists, so this one stayed deleted. Remove that one first if you want this one back (for example, to keep its note).',
   limit: `The study was at its relationship limit (${MAX_EDGES_PER_STUDY.toLocaleString('en-US')}). Remove a relationship you don't need, then restore this one.`,
   restored: 'Relationship restored.',
   stillDuplicate: 'The same relationship still exists. Remove it first.',
   stillLimit: 'The study is still at its relationship limit. Remove a relationship first.',
-  endpointGone: 'One of these items is deleted now. Restore it first.',
+  endpointGone: 'One of these nodes is deleted now. Restore it first.',
   conflict: 'This relationship changed since. Reload the page to see it.',
   unknown: "Couldn't confirm the relationship was restored. Retry won't restore it twice.",
   failed: "Couldn't restore the relationship.",
@@ -74,7 +74,7 @@ export const SKIPPED_EDGES_COPY = {
 } as const;
 
 const SKIP_REASONS: Record<SkippedEdgeReason, string> = {
-  endpoint_deleted: 'the other item is deleted (they come back when you restore it)',
+  endpoint_deleted: 'the other node is deleted (they come back when you restore it)',
   duplicate: 'the same relationship already exists',
   limit: "the study's relationship limit was reached",
 };
@@ -311,7 +311,7 @@ export function SkippedRelationships({
         ))}
       </ul>
       <div>
-        <button type="button" onClick={onDismiss} className="underline">
+        <button type="button" onClick={onDismiss} className="link">
           {SKIPPED_EDGES_COPY.dismiss}
         </button>
       </div>
@@ -340,7 +340,7 @@ function SkippedRelationship({
   const request = useFrozenRequest((body: { expectedRevision: number }, key: string) =>
     restoreEdge(studyId, edge.edgeId, body, key),
   );
-  const name = (id: string) => nameOf(id) ?? 'a deleted item';
+  const name = (id: string) => nameOf(id) ?? 'a deleted node';
   const sentence = edgeSentence(name(edge.sourceNodeId), edge.type, name(edge.targetNodeId));
   const why =
     edge.reason === 'endpoint_deleted'

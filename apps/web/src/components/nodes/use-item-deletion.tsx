@@ -13,7 +13,7 @@ import { deletedText } from './deleted-nodes';
 export const ITEM_DELETION_COPY = {
   undo: 'Choose Undo to bring it back.',
   locked:
-    'This study was archived or moved to the trash somewhere else, so the item was not deleted.',
+    'This study was archived or moved to the trash somewhere else, so the node was not deleted.',
 } as const;
 
 interface Asking {

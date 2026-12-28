@@ -33,7 +33,7 @@ const byId = (id: string) => NODES.find((n) => n.id === id);
 const canvas = () => screen.getByRole('group', { name: 'Study graph' });
 const item = (id: string) =>
   canvas().querySelector<HTMLElement>(`.react-flow__node[data-id="${id}"]`) as HTMLElement;
-const dialog = () => screen.getByRole('dialog', { name: 'Delete this item?' });
+const dialog = () => screen.getByRole('dialog', { name: 'Delete this node?' });
 
 function Selected() {
   return <output data-testid="selected">{useGraphView((s) => s.selectedNodeIds).join()}</output>;

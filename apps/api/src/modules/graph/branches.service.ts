@@ -11,6 +11,7 @@ import {
   type StudyNodeType,
   updateBranchMembersRequestSchema,
 } from '@bible-artisan/contracts';
+import { Op } from 'sequelize';
 import { BranchRuleError, NotFoundError } from '../../common/errors/domain-errors';
 import type { MutationRequestInfo } from '../../common/mutation/mutation-request';
 import { MutationResult, MutationService } from '../../common/mutation/mutation.service';
@@ -100,6 +101,45 @@ export async function changeBranchMembers(
     });
   }
   return { addedNodeIds, removedNodeIds };
+}
+
+/**
+ * Adds a node to every branch another node starts or belongs to (a node changed to another type
+ * stays in its branches), one `branch_members_changed` each. A root stays the root.
+ */
+export async function joinBranchesOf(
+  m: StudyMutation,
+  nodeId: string,
+  joiningNodeId: string,
+): Promise<void> {
+  const scope = { studyId: m.studyId, ownerId: m.ownerId };
+  const memberships = await StudyBranchMember.findAll({
+    where: { ...scope, nodeId },
+    attributes: ['branchId'],
+  });
+  const branches = await StudyBranch.findAll({
+    where: {
+      ...scope,
+      [Op.or]: [{ rootNodeId: nodeId }, { id: memberships.map((row) => row.branchId) }],
+    },
+    order: [
+      ['createdAt', 'ASC'],
+      ['id', 'ASC'],
+    ],
+  });
+  for (const branch of branches) {
+    const change = await changeBranchMembers(m, branch, { add: [joiningNodeId] });
+    if (change.addedNodeIds.length === 0) continue;
+    await m.updateWithExpectedRevision(StudyBranch, {
+      id: branch.id,
+      expectedRevision: branch.revision,
+      values: {},
+    });
+    await m.appendEvent({
+      eventType: BRANCH_EVENTS.membersChanged,
+      payload: { branchId: branch.id, ...change },
+    });
+  }
 }
 
 /**

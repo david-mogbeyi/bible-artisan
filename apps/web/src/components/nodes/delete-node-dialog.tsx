@@ -22,11 +22,11 @@ import {
 
 /** Fixed copy for a deletion that didn't go through. */
 export const DELETE_COPY = {
-  unsaved: 'You have unsaved changes to it in the Items tab. They will be lost.',
-  conflict: 'This item changed somewhere else. Review it, then delete again.',
-  gone: 'This item was already deleted.',
-  unknown: "Couldn't confirm the item was deleted. Retry won't delete it twice.",
-  failed: "Couldn't delete the item.",
+  unsaved: 'You have unsaved changes to it in the Nodes tab. They will be lost.',
+  conflict: 'This node changed somewhere else. Review it, then delete again.',
+  gone: 'This node was already deleted.',
+  unknown: "Couldn't confirm the node was deleted. Retry won't delete it twice.",
+  failed: "Couldn't delete the node.",
 } as const;
 
 /** How the dialog ended. Everything but `deleted` left the item where it was. */
@@ -154,10 +154,10 @@ export function DeleteNodeDialog({
         cancel();
       }}
       onClose={closedByBrowser}
-      className="m-auto max-w-md rounded-card border border-ink bg-surface p-6 shadow-popover text-ink backdrop:bg-black/40"
+      className="m-auto max-w-md rounded-card border border-line bg-surface p-6 shadow-popover text-ink backdrop:bg-binding/50"
     >
       <h2 id={titleId} className="text-xl">
-        Delete this item?
+        Delete this node?
       </h2>
       <div id={textId} className="mt-2 flex flex-col gap-2">
         <p className="break-words">
@@ -166,14 +166,14 @@ export function DeleteNodeDialog({
         {!impact ? (
           <p>
             {graph.isError
-              ? "Couldn't check what else this affects. The item and its relationships will still be restorable."
+              ? "Couldn't check what else this affects. The node and its relationships will still be restorable."
               : 'Checking what this affects…'}
           </p>
         ) : null}
         {impact ? <ImpactText impact={impact} /> : null}
         {unsavedEdit ? <p>{DELETE_COPY.unsaved}</p> : null}
         <p>
-          Notes attached to it stay, under Orphaned notes. You can restore it from Deleted items.
+          Notes attached to it stay, under Orphaned notes. You can restore it from Deleted nodes.
         </p>
       </div>
       {problem ? (

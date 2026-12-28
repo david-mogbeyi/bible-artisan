@@ -25,6 +25,7 @@ import {
   RateLimitedError,
   RevisionConflictError,
   RevisionMissingError,
+  TwoStepError,
   UnauthenticatedError,
   ValidationError,
 } from '../errors/domain-errors';
@@ -166,6 +167,11 @@ describe('AllExceptionsFilter', () => {
 
   it.each([
     [new InvalidCredentialsError(), 'INVALID_CREDENTIALS', 'The email or password is not correct'],
+    [
+      new TwoStepError('TWO_STEP_REQUIRED'),
+      'TWO_STEP_REQUIRED',
+      'Enter a code from your authenticator app',
+    ],
     [new EmailTakenError(), 'EMAIL_TAKEN', 'An account with this email already exists'],
   ])('maps %s to 422 with a fixed message', (error, code, message) => {
     expect(run(error)).toStrictEqual({

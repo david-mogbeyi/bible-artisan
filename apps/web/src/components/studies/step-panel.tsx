@@ -3,6 +3,7 @@
 import {
   type Annotation,
   type BiblePassageResponse,
+  type ConvertNodeResponse,
   type EdgeType,
   type GraphResponse,
   MAX_QUESTION_LENGTH,
@@ -15,7 +16,7 @@ import {
   type StudyResponse,
 } from '@bible-artisan/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, HelpCircle, Plus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, HelpCircle, Pencil, Plus } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Attribution, usePassage } from '@/components/bible/bible-reader';
 import { type CodePointRange, codePointRuns } from '@/components/bible/code-point-runs';
@@ -25,6 +26,7 @@ import {
   highlightRanges,
   useChapterHighlights,
 } from '@/components/bible/study-highlights';
+import { ChangeTypeButton, convertedText, useNodeConverted } from '@/components/nodes/change-type';
 import { ProblemLine } from '@/components/nodes/relationship-controls';
 import { useAddFrom } from '@/components/nodes/use-add-from';
 import { useItemDeletion } from '@/components/nodes/use-item-deletion';
@@ -62,7 +64,7 @@ export const STEP_COPY = {
   notLinked:
     'The question was added, but it could not be linked to this step. You can connect them from the scene.',
   pictureFailed: "The picture wasn't changed. Try again.",
-  loadFailed: "Couldn't load this item.",
+  loadFailed: "Couldn't load this node.",
 } as const;
 
 /** A passage longer than this many verses is cut short here; the reader has all of it. */
@@ -104,6 +106,10 @@ export function StepPanel({
   const panel = useRef<HTMLElement>(null);
   const deletion = useItemDeletion({ study, focusAfter: () => panel.current?.focus() });
   const addFrom = useAddFrom({ study, focusAfter: () => panel.current?.focus() });
+  const refreshConverted = useNodeConverted(study.id);
+  /** What "Change to…" did, shown while the node it made is the current one. */
+  const [changed, setChanged] = useState<{ nodeId: string; text: string } | null>(null);
+  const changedText = changed && changed.nodeId === step?.nodeId ? changed.text : null;
   const go = (to: number) => {
     const target = steps[to];
     if (target) store.getState().goToStep(target.id, target.nodeId);
@@ -119,11 +125,12 @@ export function StepPanel({
       >
         <p role="status" className="sr-only">
           {step
-            ? `Step ${index + 1} of ${steps.length}: ${stepName(step)}, ${step.node.label}`
+            ? `${changedText ? `${changedText} ` : ''}Step ${index + 1} of ${steps.length}: ${stepName(step)}, ${step.node.label}`
             : ''}
         </p>
         {deletion.message}
         {addFrom.message}
+        {changedText ? <p className="text-sm break-words">{changedText}</p> : null}
         {step ? (
           <>
             <StepContent
@@ -143,6 +150,15 @@ export function StepPanel({
                 editable && !replaying ? (opener) => addFrom.open(step.node, opener) : null
               }
               onDelete={editable && !replaying ? (opener) => deletion.ask(step.node, opener) : null}
+              onConverted={(result, label) => {
+                setChanged({
+                  nodeId: result.id,
+                  text: convertedText(result, label, graph.data?.nodes ?? []),
+                });
+                panel.current?.focus();
+                store.getState().select([result.id], 'graph');
+                refreshConverted(result);
+              }}
             />
             <div className="flex gap-2.5">
               <button
@@ -210,6 +226,7 @@ function StepContent({
   onOpenNote,
   onAddFrom,
   onDelete,
+  onConverted,
 }: {
   study: StudyResponse;
   graph: GraphResponse | null;
@@ -225,7 +242,9 @@ function StepContent({
   onAddFrom: ((opener: HTMLElement) => void) | null;
   /** Asks before deleting the item; null when it can't be deleted here. */
   onDelete: ((opener: HTMLElement) => void) | null;
+  onConverted: (result: ConvertNodeResponse, label: string) => void;
 }) {
+  const queryClient = useQueryClient();
   const { node } = step;
   const detail = useQuery({
     queryKey: nodeQueryKey(study.id, node.id),
@@ -257,7 +276,7 @@ function StepContent({
       {detail.isError ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           {STEP_COPY.loadFailed}
-          <button type="button" onClick={() => void detail.refetch()} className="underline">
+          <button type="button" onClick={() => void detail.refetch()} className="link">
             Retry
           </button>
         </p>
@@ -280,10 +299,12 @@ function StepContent({
       <div className="flex flex-wrap gap-2">
         {referenceId ? (
           <button type="button" onClick={() => onRead(referenceId)} className="btn btn-sm">
+            <BookOpen aria-hidden="true" className="size-4" />
             Read the chapter
           </button>
         ) : null}
         <button type="button" onClick={() => onOpenItem(node.id)} className="btn btn-sm">
+          {editable ? <Pencil aria-hidden="true" className="size-4" /> : null}
           {editable ? 'Open and edit' : 'Open'}
           <span className="sr-only"> {node.label}</span>
         </button>
@@ -298,6 +319,19 @@ function StepContent({
             Add from here…
             <span className="sr-only"> {node.label}</span>
           </button>
+        ) : null}
+        {editable && data ? (
+          <ChangeTypeButton
+            study={study}
+            node={data}
+            label={node.label}
+            onConverted={onConverted}
+            // Archived or trashed somewhere else: the refreshed study turns this panel read-only.
+            onLocked={() =>
+              void queryClient.invalidateQueries({ queryKey: studyQueryKey(study.id), exact: true })
+            }
+            refetch={() => detail.refetch()}
+          />
         ) : null}
         {onDelete ? (
           <button
@@ -388,7 +422,7 @@ function PassageCard({ study, referenceId }: { study: StudyResponse; referenceId
     return (
       <p role="alert" className="flex flex-wrap items-center gap-2 text-sm">
         Couldn&apos;t load the passage.
-        <button type="button" onClick={() => void passage.refetch()} className="underline">
+        <button type="button" onClick={() => void passage.refetch()} className="link">
           Retry
         </button>
       </p>
@@ -492,7 +526,7 @@ function StepNotes({
           <button
             type="button"
             onClick={() => onOpenNote(note.id)}
-            className="mt-1 text-[13px] text-link underline"
+            className="link mt-1 text-[13px]"
           >
             Open this note
           </button>
@@ -598,7 +632,7 @@ function PictureChooser({
               title={name}
               aria-disabled={busy}
               onClick={() => void choose(picture)}
-              className="grid aspect-square place-items-center rounded-control border border-line-strong bg-raise hover:bg-white aria-pressed:border-2 aria-pressed:border-ink aria-pressed:bg-leaf"
+              className="grid aspect-square place-items-center rounded-control border border-line-strong bg-raise hover:bg-white aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-(--color-current)"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
               <img
@@ -840,8 +874,10 @@ function Questions({
                 >
                   <span
                     aria-hidden="true"
-                    className={`mt-px grid size-5 shrink-0 place-items-center rounded border border-ink ${
-                      answered ? 'bg-leaf' : 'bg-raise'
+                    className={`mt-px grid size-5 shrink-0 place-items-center rounded-md border ${
+                      answered
+                        ? 'border-accent bg-accent text-white'
+                        : 'border-line-strong bg-raise'
                     }`}
                   >
                     {answered ? <Check className="size-3.5" strokeWidth={3} /> : null}

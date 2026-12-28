@@ -11,6 +11,8 @@ import { StudyAiSetting } from './models/study-ai-setting.model';
 import { AuthChallenge } from './models/auth-challenge.model';
 import { AuthSession } from './models/auth-session.model';
 import { UserPassword } from './models/user-password.model';
+import { UserRecoveryCode } from './models/user-recovery-code.model';
+import { UserTwoStep } from './models/user-two-step.model';
 import { BibleBook } from './models/bible-book.model';
 import { BibleEdition } from './models/bible-edition.model';
 import { BibleSuperscription } from './models/bible-superscription.model';
@@ -18,6 +20,7 @@ import { BibleVerse } from './models/bible-verse.model';
 import { MutationReceipt } from './models/mutation-receipt.model';
 import { NodeVersion } from './models/node-version.model';
 import { NodeVersionEvidence } from './models/node-version-evidence.model';
+import { NotificationEmail } from './models/notification-email.model';
 import { NoteVersion } from './models/note-version.model';
 import { Note } from './models/note.model';
 import { ScriptureReference } from './models/scripture-reference.model';
@@ -94,6 +97,8 @@ export function createDatabase(
       AuthChallenge,
       AuthSession,
       UserPassword,
+      UserTwoStep,
+      UserRecoveryCode,
       MutationReceipt,
       BibleEdition,
       BibleBook,
@@ -101,6 +106,7 @@ export function createDatabase(
       BibleSuperscription,
       ScriptureReference,
       Note,
+      NotificationEmail,
       NoteVersion,
       Annotation,
       StudyEdge,

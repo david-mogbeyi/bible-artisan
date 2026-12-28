@@ -19,6 +19,7 @@ import {
   type ThreadListing,
   threadQueryKey,
 } from '@/lib/thread';
+import { dateFormat } from '@/lib/dates';
 
 const LOAD_COPY: ProblemCopy = {
   notFound: "This study's thread isn't available.",
@@ -34,7 +35,7 @@ const FILTER_LABELS: Record<ThreadFilter, string> = {
   path: 'Steps',
 };
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const timeFormat = dateFormat({ dateStyle: 'medium', timeStyle: 'short' });
 
 /**
  * The Study Thread (BIB-32; PRD sections 11, 13): what happened in the study, newest first by
@@ -194,7 +195,7 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
           <Link
             href={`/studies/${encodeURIComponent(study.id)}?node=${encodeURIComponent(target.id)}`}
             onClick={(event) => showNode(event, target.id)}
-            className="text-link underline"
+            className="link"
           >
             Show in study
           </Link>
@@ -209,7 +210,7 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
           aria-expanded={open}
           aria-controls={detailsId}
           onClick={() => setOpen((value) => !value)}
-          className="text-link underline"
+          className="link"
         >
           {open
             ? 'Hide details'

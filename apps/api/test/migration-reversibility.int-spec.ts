@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { studySearchText, studyTitleSortKey, tagKey } from '@bible-artisan/contracts';
 import { QueryTypes } from 'sequelize';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../src/config/env';
 import { createDatabase, type Database } from '../src/database/database';
 import { createMigrator, MIGRATIONS_DIR, shippedMigrationNames } from '../src/database/migrator';
@@ -11,7 +11,11 @@ import {
   readCorpusArtifact,
 } from '../src/modules/bible-content/corpus/corpus-importer';
 import { ENGWEBP_RELEASE } from '../src/modules/bible-content/corpus/engwebp-release';
+import { importCorpora } from './support/corpora';
 import { withAllDropsAllowed, withStudyDataDropAllowed } from './support/study-data-drop';
+
+// Putting both translations back takes seconds, and longer on CI.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const CORPUS_MIGRATION = '20261001094438_create_bible_corpus.ts';
 const SEARCH_MIGRATION = '20261001115256_add_bible_verse_search_vector.ts';
@@ -86,6 +90,10 @@ const PICTURES_REFUSED =
   'node picture drop refused: pictures are stored (set ALLOW_STUDY_DATA_DROP=1)';
 /** The password sign-in migration: a password can be chosen again, so its `down` needs no opt-in. */
 const PASSWORD_MIGRATION = '20261228160000_create_user_password.ts';
+const TWO_STEP_MIGRATION = '20261228220000_create_user_two_step.ts';
+const MOVED_AI_EDGES_MIGRATION = '20261228200000_allow_moved_ai_edges.ts';
+const MOVED_AI_EDGES_REFUSED =
+  'moved AI edges drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
 
 const DOMAIN_TABLES = [
   'account_deletion',
@@ -106,6 +114,7 @@ const DOMAIN_TABLES = [
   'node_version_evidence',
   'note',
   'note_version',
+  'notification_email',
   'scripture_reference',
   'study',
   'study_ai_setting',
@@ -123,6 +132,8 @@ const DOMAIN_TABLES = [
   'tag',
   'user',
   'user_password',
+  'user_recovery_code',
+  'user_two_step',
 ];
 
 async function publicTables(db: Database, names: string[]): Promise<string[]> {
@@ -160,9 +171,15 @@ describe('migration reversibility', () => {
   afterAll(async () => {
     // Guarantee latest is restored even if an assertion above throws mid-test.
     await createMigrator(db).up();
-    await importCorpus(db, readCorpusArtifact(ENGWEBP_RELEASE), ENGWEBP_RELEASE);
+    await importCorpora(db);
     await db.close();
   });
+
+  const activeEditions = (): Promise<{ code: string }[]> =>
+    db.query<{ code: string }>(
+      'SELECT code FROM bible_edition WHERE activated_at IS NOT NULL ORDER BY code',
+      { type: QueryTypes.SELECT },
+    );
 
   async function columns(tables: string[]): Promise<string[]> {
     const rows = await db.query<{ c: string }>(
@@ -271,6 +288,7 @@ describe('migration reversibility', () => {
       expect(await recordedMigrations(db)).toStrictEqual([]);
     } finally {
       await migrator.up();
+      // One translation is enough for the tests below, and quicker; `afterAll` brings back both.
       await importCorpus(db, readCorpusArtifact(ENGWEBP_RELEASE), ENGWEBP_RELEASE);
     }
   });
@@ -294,12 +312,14 @@ describe('migration reversibility', () => {
         { bind: [userId], type: QueryTypes.SELECT },
       );
     try {
-      // Passwords can be chosen again, no picture is stored here and BIB-50's metrics table holds no
-      // user data, so all three `down`s run without the opt-in; take them down first so the newest
-      // remaining step is the first destructive one.
+      // Everything from BIB-50's metrics table on holds no study data here (no picture is stored), so
+      // those `down`s run without the opt-in; take them down first so the newest remaining step is
+      // the first destructive one.
       await migrator.down({ to: OPS_METRICS_MIGRATION });
       const before = await recordedMigrations(db);
-      expect(before).toStrictEqual(shippedMigrationNames().slice(0, -3));
+      expect(before).toStrictEqual(
+        shippedMigrationNames().filter((name) => name < OPS_METRICS_MIGRATION),
+      );
       const tablesBefore = await publicTables(db, DOMAIN_TABLES);
       const columnsBefore = await columns([
         'study',
@@ -397,17 +417,46 @@ describe('migration reversibility', () => {
       await migrator.down();
       expect(await publicTables(db, ['operational_request_metric'])).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([
-        ...before,
-        PICTURES_MIGRATION,
-        PASSWORD_MIGRATION,
-      ]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await publicTables(db, ['operational_request_metric'])).toStrictEqual([
         'operational_request_metric',
       ]);
       expect(await checks()).toStrictEqual(checksBefore);
     } finally {
       await migrator.up();
+    }
+  });
+
+  it('reverts two-step sign-in while its emails wait to be sent, dropping only those', async () => {
+    const migrator = createMigrator(db);
+    const [user] = await db.query<{ id: string }>(
+      `WITH u AS (
+         INSERT INTO "user" (normalized_email) VALUES ('two-step@example.test') RETURNING id
+       ), n AS (
+         INSERT INTO notification_email (user_id, kind, recipient)
+         SELECT u.id, k, 'two-step@example.test'
+           FROM u, unnest(ARRAY['two_step_on', 'two_step_off', 'password_changed']) k
+       )
+       SELECT id FROM u`,
+      { type: QueryTypes.SELECT },
+    );
+    try {
+      await migrator.down({ to: TWO_STEP_MIGRATION });
+      expect(await publicTables(db, ['user_two_step', 'user_recovery_code'])).toStrictEqual([]);
+      expect(
+        await db.query('SELECT kind FROM notification_email WHERE user_id = $1', {
+          bind: [user?.id],
+          type: QueryTypes.SELECT,
+        }),
+      ).toStrictEqual([{ kind: 'password_changed' }]);
+      await migrator.up();
+      expect(await publicTables(db, ['user_two_step', 'user_recovery_code'])).toStrictEqual([
+        'user_recovery_code',
+        'user_two_step',
+      ]);
+    } finally {
+      await migrator.up();
+      await db.query('DELETE FROM "user" WHERE id = $1', { bind: [user?.id] });
     }
   });
 
@@ -435,12 +484,7 @@ describe('migration reversibility', () => {
       expect(await publicTables(db, ['study_summary', 'study_summary_schedule'])).toStrictEqual([]);
       expect(await acceptedNode()).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([
-        ...before,
-        OPS_METRICS_MIGRATION,
-        PICTURES_MIGRATION,
-        PASSWORD_MIGRATION,
-      ]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await publicTables(db, ['study_summary', 'study_summary_schedule'])).toStrictEqual([
         'study_summary',
         'study_summary_schedule',
@@ -817,18 +861,7 @@ describe('migration reversibility', () => {
       expect(narrower).toMatchObject({ parent: expect.objectContaining({ code: '23514' }) });
 
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([
-        ...before,
-        SESSIONS_MIGRATION,
-        EXPORT_MIGRATION,
-        ACCOUNT_DELETION_MIGRATION,
-        DERIVED_FROM_MIGRATION,
-        SUGGESTIONS_MIGRATION,
-        INSIGHTS_MIGRATION,
-        OPS_METRICS_MIGRATION,
-        PICTURES_MIGRATION,
-        PASSWORD_MIGRATION,
-      ]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await columns(['study_edge'])).toContain('study_edge.deleted_with_node_id');
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
@@ -869,15 +902,85 @@ describe('migration reversibility', () => {
       expect(await columns(['study_node'])).not.toContain('study_node.derived_from_note_id');
       expect(await derivedSchema()).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([
-        ...before,
-        SUGGESTIONS_MIGRATION,
-        INSIGHTS_MIGRATION,
-        OPS_METRICS_MIGRATION,
-        PICTURES_MIGRATION,
-        PASSWORD_MIGRATION,
-      ]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await derivedSchema()).toStrictEqual(schemaBefore);
+    } finally {
+      await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
+      await migrator.up();
+    }
+  });
+
+  it('reverts the live-only AI relationship key only with the study-data opt-in once a relationship has moved to another node; the live one and its suggestion stay', async () => {
+    const userId = await seedStudyData();
+    const migrator = createMigrator(db);
+    const suggestionKey = async () =>
+      (
+        await db.query<{ indexdef: string }>(
+          `SELECT indexdef FROM pg_indexes WHERE indexname = 'study_edge_suggestion_key'`,
+          { type: QueryTypes.SELECT },
+        )
+      ).map((row) => /WHERE (.*)$/.exec(row.indexdef)?.[1]);
+    const edges = () =>
+      db.query<{ type: string; live: boolean; accepted: boolean }>(
+        `SELECT e.type, e.deleted_at IS NULL AS live, s.accepted_edge_id = e.id AS accepted
+           FROM study_edge e JOIN ai_suggestion s ON s.id = e.suggestion_id
+          WHERE e.owner_id = $1 ORDER BY live`,
+        { bind: [userId], type: QueryTypes.SELECT },
+      );
+    try {
+      const live = await suggestionKey();
+      expect(live).toStrictEqual(['((suggestion_id IS NOT NULL) AND (deleted_at IS NULL))']);
+      // Nothing moved yet: no opt-in is needed.
+      await migrator.down({ to: MOVED_AI_EDGES_MIGRATION });
+      expect(await suggestionKey()).toStrictEqual(['(suggestion_id IS NOT NULL)']);
+      await migrator.up();
+      const [next] = shippedMigrationNames().filter((name) => name > MOVED_AI_EDGES_MIGRATION);
+      if (next) await migrator.down({ to: next });
+      const before = await recordedMigrations(db);
+      expect(before.at(-1)).toBe(MOVED_AI_EDGES_MIGRATION);
+
+      // An accepted suggestion whose relationship was removed with its node and made again.
+      await db.query(
+        `WITH pair AS (
+           SELECT p.study_id, p.owner_id, p.id AS source, q.id AS target
+             FROM study_node p JOIN study_node q ON q.study_id = p.study_id AND q.type = 'question'
+            WHERE p.owner_id = $1 AND p.type = 'scripture'
+         ), job AS (
+           INSERT INTO ai_job (study_id, owner_id, capability, request_key, basis_revision, consent_version)
+           SELECT study_id, owner_id, 'relationships', gen_random_uuid()::text, 1, 'v1' FROM pair
+           RETURNING id
+         ), ids AS (SELECT gen_random_uuid() AS removed, gen_random_uuid() AS moved),
+         suggestion AS (
+           INSERT INTO ai_suggestion (study_id, owner_id, job_id, capability, status, source_node_id,
+             target_node_id, edge_type, proposal_json, signature, basis_content_revision,
+             dependency_versions, model_id, prompt_version, decided_at, decided_by, accepted_edge_id)
+           SELECT study_id, owner_id, job.id, 'relationships', 'accepted', source, target, 'explains',
+                  '{}', 'sig', 1, '{}', 'fake', 'p', now(), owner_id, ids.removed
+             FROM pair, job, ids
+           RETURNING id
+         )
+         INSERT INTO study_edge (id, study_id, owner_id, source_node_id, target_node_id, type, origin,
+           suggestion_id, accepted_by, deleted_at)
+         SELECT ids.removed, study_id, owner_id, source, target, 'explains', 'ai', suggestion.id,
+                owner_id, now() FROM pair, ids, suggestion
+         UNION ALL
+         SELECT ids.moved, study_id, owner_id, source, target, 'explains', 'ai', suggestion.id,
+                owner_id, NULL FROM pair, ids, suggestion`,
+        { bind: [userId] },
+      );
+      const refused = await migrator.down().catch((e: unknown) => e);
+      expect((refused as { cause?: unknown }).cause).toMatchObject({
+        message: MOVED_AI_EDGES_REFUSED,
+        parent: expect.objectContaining({ code: '23000' }),
+      });
+      expect(await recordedMigrations(db)).toStrictEqual(before);
+      expect(await edges()).toHaveLength(2);
+
+      await withStudyDataDropAllowed(() => migrator.down());
+      expect(await edges()).toStrictEqual([{ type: 'explains', live: true, accepted: true }]);
+      expect(await suggestionKey()).toStrictEqual(['(suggestion_id IS NOT NULL)']);
+      await migrator.up();
+      expect(await suggestionKey()).toStrictEqual(live);
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
       await migrator.up();
@@ -921,13 +1024,13 @@ describe('migration reversibility', () => {
       await withStudyDataDropAllowed(() => migrator.down());
       expect(await publicTables(db, ['study_node_picture'])).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([...before, PASSWORD_MIGRATION]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await publicTables(db, ['user_password'])).toStrictEqual(['user_password']);
       expect(await pictureSchema()).toStrictEqual(names);
       // With nothing stored, no opt-in is needed.
       await migrator.down({ to: PICTURES_MIGRATION });
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([...before, PASSWORD_MIGRATION]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
       await migrator.up();
@@ -1490,6 +1593,8 @@ describe('migration reversibility', () => {
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(SEARCH_MIGRATION);
       const tablesBefore = await publicTables(db, DOMAIN_TABLES);
+      const editionsBefore = await activeEditions();
+      expect(editionsBefore).toContainEqual({ code: ENGWEBP_RELEASE.code });
 
       // Every migration's `down` commits on its own, so the first corpus-bound one run on the way
       // to the corpus (the search index) must refuse too, or this would leave a half-reverted
@@ -1504,11 +1609,7 @@ describe('migration reversibility', () => {
       expect(await recordedMigrations(db)).toStrictEqual(before);
       expect(await publicTables(db, DOMAIN_TABLES)).toStrictEqual(tablesBefore);
       expect(await references()).toStrictEqual(referencesBefore);
-      const [active] = await db.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM bible_edition WHERE activated_at IS NOT NULL`,
-        { type: QueryTypes.SELECT },
-      );
-      expect(active).toStrictEqual({ n: 1 });
+      expect(await activeEditions()).toStrictEqual(editionsBefore);
     } finally {
       await migrator.up();
     }

@@ -95,6 +95,8 @@ beforeEach(() => {
     vi.fn((input: string, init: RequestInit = {}) => {
       const path = new URL(input, 'http://api.test').pathname.replace(/^\/v1/, '');
       if (path.endsWith('/me')) return Promise.resolve(jsonResponse(200, ME));
+      // Not loaded: the page opens as if nothing had been chosen in Settings.
+      if (path.endsWith('/me/preferences')) return Promise.reject(new Error('offline'));
       // The page's notes panel (BIB-23): no notes in these tests.
       if (path.includes('/notes')) return Promise.resolve(jsonResponse(200, { items: [] }));
       // The page's thread (BIB-32): nothing recorded in these tests.
@@ -131,8 +133,8 @@ async function renderStudy(study: object) {
   reads.push(jsonResponse(200, study));
   const rendered = renderWithQuery(<StudyPage />);
   await screen.findByRole('heading', { level: 1, name: ACTIVE.title });
-  // Archive and Move to trash live on the side panel's Study tab.
-  fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+  // Archive and Move to trash live on the side panel's Details tab.
+  fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
   return rendered;
 }
 

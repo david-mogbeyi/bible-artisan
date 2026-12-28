@@ -1,11 +1,21 @@
 import { z } from 'zod';
 import {
+  accountSecurityResponseSchema,
+  changeEmailRequestSchema,
+  changePasswordRequestSchema,
+  confirmEmailRequestSchema,
+  enableTwoStepRequestSchema,
   meResponseSchema,
   otpStartRequestSchema,
   otpStartResponseSchema,
   passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
+  recoveryCodesResponseSchema,
+  startEmailChangeRequestSchema,
+  startTwoStepRequestSchema,
+  startTwoStepResponseSchema,
+  twoStepProofRequestSchema,
 } from './auth';
 import {
   biblePassageResponseSchema,
@@ -39,6 +49,7 @@ import {
   updateAnnotationRequestSchema,
 } from './annotation';
 import { errorEnvelopeSchema } from './error-envelope';
+import { preferencesResponseSchema, updatePreferencesRequestSchema } from './preferences';
 import {
   LIMIT_WARNING_RATIO,
   MAX_ACCOUNT_STORAGE_BYTES,
@@ -65,6 +76,8 @@ import {
   updateNoteRequestSchema,
 } from './note';
 import {
+  convertNodeRequestSchema,
+  convertNodeResponseSchema,
   createNodeRequestSchema,
   createNodeResponseSchema,
   deletedNodeListResponseSchema,
@@ -79,6 +92,7 @@ import {
   nodeResponseSchema,
   nodeRestoreResponseSchema,
   nodeStateRequestSchema,
+  restoreNodeRequestSchema,
   nodeVersionListResponseSchema,
   updateNodeRequestSchema,
 } from './node';
@@ -351,6 +365,116 @@ function exportPaths(): Record<string, Record<string, unknown>> {
   };
 }
 
+/** What the routes that ask for the password again share. */
+const PASSWORD_AGAIN =
+  'A wrong password is 422 INVALID_CREDENTIALS and counts towards the same limit as signing in: after 10 tries within 15 minutes, 429 with Retry-After.';
+
+/** What the routes that take a two-step code share. */
+const CODE_LIMIT =
+  'A wrong or used code is 422 TWO_STEP_INVALID; after 5 tries within 15 minutes, 429 with Retry-After.';
+
+/** The account's own settings: how it signs in, and where. */
+function accountPaths(): Record<string, Record<string, unknown>> {
+  const operation = (
+    description: string,
+    success: Record<string, unknown>,
+    more: Record<string, unknown> = {},
+  ): Record<string, unknown> => ({
+    description,
+    security: sessionCookie,
+    ...more,
+    responses: { ...success, default: errorResponse },
+  });
+  return {
+    '/me/security': {
+      get: operation(
+        "Whether the account's email was ever confirmed with a code, whether it has a password, whether two-step sign-in is on, and the devices it is signed in on, most recently used first.",
+        { 200: jsonResponse('How the account signs in', 'AccountSecurityResponse') },
+      ),
+    },
+    '/me/preferences': {
+      get: operation(
+        'The display name, time zone (null follows the browser), reading size and default translation, with their revision.',
+        { 200: jsonResponse('The preferences', 'PreferencesResponse') },
+      ),
+      put: operation(
+        'Replaces the preferences. A missing expectedRevision is 428, a stale one 409 with currentRevision. Send an Idempotency-Key: a retry with the same key and body replays the original 200.',
+        { 200: jsonResponse('The preferences', 'PreferencesResponse') },
+        {
+          parameters: [idempotencyKeyHeader],
+          requestBody: jsonBody('UpdatePreferencesRequest'),
+        },
+      ),
+    },
+    '/me/password': {
+      put: operation(
+        `Changes the password, given the current one, and signs out every other device. ${PASSWORD_AGAIN}`,
+        { 204: { description: 'Password changed' } },
+        { requestBody: jsonBody('ChangePasswordRequest') },
+      ),
+    },
+    '/me/email/start': {
+      post: operation(
+        `Emails a 10-minute code to the address to change to. An email that already has an account is 422 EMAIL_TAKEN. ${PASSWORD_AGAIN}`,
+        { 202: jsonResponse('Code sent', 'OtpStartResponse') },
+        { requestBody: jsonBody('StartEmailChangeRequest') },
+      ),
+    },
+    '/me/email': {
+      put: operation(
+        `Changes the account's email to the one the code was sent to. ${PASSWORD_AGAIN}`,
+        { 200: jsonResponse('The user with the new email', 'MeResponse') },
+        { requestBody: jsonBody('ChangeEmailRequest') },
+      ),
+    },
+    '/me/email/confirm': {
+      post: operation(
+        "Confirms the account's own email with a code from POST /auth/otp/start; a code for any other email is 422 OTP_EXPIRED.",
+        { 204: { description: 'Email confirmed' } },
+        { requestBody: jsonBody('ConfirmEmailRequest') },
+      ),
+    },
+    '/me/two-step/start': {
+      post: operation(
+        `Makes a new secret for an authenticator app. Signing in does not change until PUT /me/two-step gets a code from it. 422 EMAIL_NOT_CONFIRMED until the account's email is confirmed, and TWO_STEP_ALREADY_ON once it is on. ${PASSWORD_AGAIN}`,
+        { 200: jsonResponse('The secret, and the URI a QR code holds', 'StartTwoStepResponse') },
+        { requestBody: jsonBody('StartTwoStepRequest') },
+      ),
+    },
+    '/me/two-step': {
+      put: operation(
+        `Turns two-step sign-in on with a first code from the app, signs out every other device, and answers with the recovery codes, which are never shown again. ${CODE_LIMIT}`,
+        { 200: jsonResponse('It is on', 'RecoveryCodesResponse') },
+        { requestBody: jsonBody('EnableTwoStepRequest') },
+      ),
+      delete: operation(
+        `Turns two-step sign-in off, given the password and a code. ${CODE_LIMIT} ${PASSWORD_AGAIN}`,
+        { 204: { description: 'It is off' } },
+        { requestBody: jsonBody('TwoStepProofRequest') },
+      ),
+    },
+    '/me/two-step/recovery-codes': {
+      post: operation(
+        `Replaces the recovery codes, given the password and a code; the old ones stop working. ${CODE_LIMIT} ${PASSWORD_AGAIN}`,
+        { 200: jsonResponse('The new recovery codes', 'RecoveryCodesResponse') },
+        { requestBody: jsonBody('TwoStepProofRequest') },
+      ),
+    },
+    '/me/devices': {
+      delete: operation('Signs out every device but this one.', {
+        204: { description: 'Signed out' },
+      }),
+    },
+    '/me/devices/{deviceId}': {
+      delete: operation(
+        "Signs out one of the account's own devices. Another user's, an absent and a malformed id are the same 404.",
+        { 204: { description: 'Signed out' } },
+        { parameters: [uuidPathParam('deviceId')] },
+      ),
+    },
+  };
+}
+
 function buildDocument(): OpenApiDocument {
   return {
     openapi: '3.0.0',
@@ -406,7 +530,7 @@ function buildDocument(): OpenApiDocument {
       '/auth/password/sign-in': {
         post: {
           description:
-            'Signs in with an email and password and sets the session cookie. A wrong password, an unknown email and an account without a password are all 422 INVALID_CREDENTIALS. After 10 tries for an account within 15 minutes: 429 with Retry-After.',
+            'Signs in with an email and password and sets the session cookie. A wrong password, an unknown email and an account without a password are all 422 INVALID_CREDENTIALS. After 10 tries for an account within 15 minutes: 429 with Retry-After. With two-step sign-in on, the right password without a code is 422 TWO_STEP_REQUIRED, and with a wrong or used one 422 TWO_STEP_INVALID; after 5 codes within 15 minutes, 429.',
           requestBody: jsonBody('PasswordSignInRequest'),
           responses: {
             200: jsonResponse('Signed in; Set-Cookie carries the session', 'MeResponse'),
@@ -417,10 +541,11 @@ function buildDocument(): OpenApiDocument {
       '/auth/password/reset': {
         post: {
           description:
-            'Sets a new password with an emailed code from POST /auth/otp/start (max 5 attempts, single use), for an account that forgot its password or never chose one. Signs the account out everywhere, then sets a new session cookie.',
+            'Sets a new password with an emailed code from POST /auth/otp/start (max 5 attempts, single use), for an account that forgot its password or never chose one. Signs the account out everywhere, then sets a new session cookie. With two-step sign-in on it sets none (204), except on a device of the account that was still signed in: sign in with the new password and a code.',
           requestBody: jsonBody('PasswordResetRequest'),
           responses: {
             200: jsonResponse('Password set; Set-Cookie carries the session', 'MeResponse'),
+            204: { description: 'Password set; sign in with it and a two-step code' },
             default: errorResponse,
           },
         },
@@ -428,7 +553,7 @@ function buildDocument(): OpenApiDocument {
       '/auth/otp/start': {
         post: {
           description:
-            'Emails a 10-minute code, to choose a new password (POST /auth/password/reset) or to confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
+            "Emails a 10-minute code, to choose a new password (POST /auth/password/reset), confirm the account's email (POST /me/email/confirm) or confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).",
           requestBody: jsonBody('OtpStartRequest'),
           responses: {
             202: jsonResponse('Code sent', 'OtpStartResponse'),
@@ -840,12 +965,24 @@ function buildDocument(): OpenApiDocument {
           },
         },
       },
-      '/studies/{studyId}/nodes/{nodeId}/restore': {
+      '/studies/{studyId}/nodes/{nodeId}/convert': {
         post: {
-          description: `Restores a deleted node (BIB-31) with the relationships its deletion removed, under their original ids, when the other end is live, no identical live relationship exists and the study is under the relationship cap; each one not restored is reported in skippedEdges with its reason and revision, and restoredEdges gives each restored one's new revision. A relationship skipped as duplicate or limit stays deleted but recoverable: POST /edges/{edgeId}/restore brings it back once the identical live relationship is gone or there is room, and the node's next delete and restore retries it; endpoint_deleted hands it to the other end, whose restore brings it back. A Scripture node whose passage already has a live canonical node comes back as its duplicate (canonicalNodeId). An established conclusion left without live support loses "Established by me" (establishmentClearedNodeIds); restore never sets a marker, a status or the main question. expectedRevision is the deleted node's. A live node is 422 NODE_NOT_DELETED; a study at the node cap 422 NODE_LIMIT_EXCEEDED. contentRevision moves. node_restored. ${NODE_MUTATION_RULES}`,
+          description: `Changes a node into another type (PRD section 12: a type never changes in place; "conversion creates a new node with a derived-from link"). to is the new type with its content, as for a create: scripture {referenceId}, question {text}, observation {text, observationKind}, thought {text}, conclusion {text} or source {source}. keepOriginal false: the original is deleted as DELETE does (original.deleted true, removedEdges, mainQuestionCleared) and the new node takes its place with its relationships (type, direction, note and AI provenance kept; movedEdgeCount), notes (movedNoteCount), canvas position and branches; an answers or raises_question relationship pointing at it is dropped when the new node is not a question (droppedEdges); a removed derived_from link comes back if the original is restored. keepOriginal true: the original keeps everything and the new node is connected to it as derived_from. The new node starts with its type's first status (open, tentative) and no "Established by me", keeps an ai origin, and is a separate copy when the study already holds the passage (canonicalNodeId). Undo with POST /nodes/{nodeId}/restore on the original, inPlaceOf the new node. expectedRevision is the original's; the study's revision moves (studyRevision). The same type is 422 NODE_TYPE_UNCHANGED, an unknown passage 422 REFERENCE_NOT_FOUND, a study at the node cap (keepOriginal true) 422 NODE_LIMIT_EXCEEDED. contentRevision moves. One created event of the new type, with convertedFromNodeId, convertedFromType, originalKept and counts. The response carries no text. ${NODE_MUTATION_RULES}`,
           security: sessionCookie,
           parameters: [idempotencyKeyHeader, studyIdParam, uuidPathParam('nodeId')],
-          requestBody: jsonBody('NodeStateRequest'),
+          requestBody: jsonBody('ConvertNodeRequest'),
+          responses: {
+            201: jsonResponse('The new node, without its text', 'ConvertNodeResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/studies/{studyId}/nodes/{nodeId}/restore': {
+        post: {
+          description: `Restores a deleted node (BIB-31) with the relationships its deletion removed, under their original ids, when the other end is live, no identical live relationship exists and the study is under the relationship cap; each one not restored is reported in skippedEdges with its reason and revision, and restoredEdges gives each restored one's new revision. A relationship skipped as duplicate or limit stays deleted but recoverable: POST /edges/{edgeId}/restore brings it back once the identical live relationship is gone or there is room, and the node's next delete and restore retries it; endpoint_deleted hands it to the other end, whose restore brings it back. A Scripture node whose passage already has a live canonical node comes back as its duplicate (canonicalNodeId). An established conclusion left without live support loses "Established by me" (establishmentClearedNodeIds); restore never sets a marker, a status or the main question. With inPlaceOf {nodeId, expectedRevision} (how a type change is undone and redone) that live node is deleted in the same transaction and its notes move to the restored one (replaced gives its new revision and removedEdges; absent or deleted 404, stale 409; node_deleted comes before node_restored). expectedRevision is the deleted node's. A live node is 422 NODE_NOT_DELETED; a study at the node cap 422 NODE_LIMIT_EXCEEDED. contentRevision moves. node_restored. ${NODE_MUTATION_RULES}`,
+          security: sessionCookie,
+          parameters: [idempotencyKeyHeader, studyIdParam, uuidPathParam('nodeId')],
+          requestBody: jsonBody('RestoreNodeRequest'),
           responses: {
             200: jsonResponse('The restored node, without its text', 'NodeRestoreResponse'),
             default: errorResponse,
@@ -1055,6 +1192,7 @@ function buildDocument(): OpenApiDocument {
           },
         },
       },
+      ...accountPaths(),
       ...exportPaths(),
     },
     components: {
@@ -1071,6 +1209,18 @@ function buildDocument(): OpenApiDocument {
         OtpStartRequest: toSchema(otpStartRequestSchema),
         OtpStartResponse: toSchema(otpStartResponseSchema),
         MeResponse: toSchema(meResponseSchema),
+        AccountSecurityResponse: toSchema(accountSecurityResponseSchema),
+        ChangePasswordRequest: toSchema(changePasswordRequestSchema),
+        StartEmailChangeRequest: toSchema(startEmailChangeRequestSchema),
+        ChangeEmailRequest: toSchema(changeEmailRequestSchema),
+        ConfirmEmailRequest: toSchema(confirmEmailRequestSchema),
+        StartTwoStepRequest: toSchema(startTwoStepRequestSchema),
+        StartTwoStepResponse: toSchema(startTwoStepResponseSchema),
+        EnableTwoStepRequest: toSchema(enableTwoStepRequestSchema),
+        TwoStepProofRequest: toSchema(twoStepProofRequestSchema),
+        RecoveryCodesResponse: toSchema(recoveryCodesResponseSchema),
+        PreferencesResponse: toSchema(preferencesResponseSchema),
+        UpdatePreferencesRequest: toSchema(updatePreferencesRequestSchema),
         ResolveReferenceRequest: toSchema(resolveReferenceRequestSchema),
         ResolveReferenceResponse: toSchema(resolveReferenceResponseSchema),
         SearchBibleResponse: toSchema(searchBibleResponseSchema),
@@ -1113,7 +1263,10 @@ function buildDocument(): OpenApiDocument {
         NodeVersionListResponse: toSchema(nodeVersionListResponseSchema),
         DuplicateNodeRequest: toSchema(duplicateNodeRequestSchema),
         DuplicateNodeResponse: toSchema(duplicateNodeResponseSchema),
+        ConvertNodeRequest: toInputSchema(convertNodeRequestSchema),
+        ConvertNodeResponse: toSchema(convertNodeResponseSchema),
         NodeStateRequest: toSchema(nodeStateRequestSchema),
+        RestoreNodeRequest: toSchema(restoreNodeRequestSchema),
         NodeDeleteResponse: toSchema(nodeDeleteResponseSchema),
         NodeRestoreResponse: toSchema(nodeRestoreResponseSchema),
         DeletedNodeListResponse: toSchema(deletedNodeListResponseSchema),

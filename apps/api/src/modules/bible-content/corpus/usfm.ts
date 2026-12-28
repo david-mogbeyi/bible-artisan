@@ -1,5 +1,5 @@
 /**
- * USFM (https://ubsicap.github.io/usfm/) to verse text, for the markers the WEB artifact uses.
+ * USFM (https://ubsicap.github.io/usfm/) to verse text, for the markers the pinned artifacts use.
  * An explicit allowlist: a marker not listed here fails the import instead of being guessed at,
  * so a new publisher release that starts using another marker cannot silently change wording.
  *
@@ -12,9 +12,11 @@
  *   verse text: each is kept, under the same rules as verse text, as a separate superscription of
  *   the verse that immediately follows it in the same chapter. A `\d` must be a whole line of its
  *   own inside a chapter and must be followed by a verse before the next `\d`, `\c`, or the end of
- *   the book; anything else is refused.
+ *   the book; anything else is refused. A release may say that another marker is one too
+ *   (`superscriptionMarkers`), and that its book closes with such a line (`closingLineOf`).
  * - Character markers are dropped, their content kept: `\w` (Strong's attributes removed),
- *   `\wj` (words of Jesus), `\qs` (Selah), `\bk` (book title), and their nested `\+` forms. An
+ *   `\wj` (words of Jesus), `\qs` (Selah), `\bk` (book title), `\add` (words the translators
+ *   supplied, printed in italics), and their nested `\+` forms. An
  *   opening marker consumes the one whitespace character after it, which USFM defines as the
  *   marker's delimiter, not content. A closing `…*` marker consumes nothing.
  * - Paragraph and poetry markers become a word boundary.
@@ -69,8 +71,8 @@ const HEADING_MARKERS = new Set([
   'sp',
   'cl',
 ]);
-const PARAGRAPH_MARKERS = new Set(['p', 'q1', 'q2', 'm', 'b', 'li1', 'pi1', 'mi', 'nb']);
-const CHARACTER_MARKERS = new Set(['w', 'wj', 'qs', 'bk']);
+const PARAGRAPH_MARKERS = new Set(['p', 'q1', 'q2', 'q3', 'm', 'b', 'li1', 'pi1', 'mi', 'nb']);
+const CHARACTER_MARKERS = new Set(['w', 'wj', 'qs', 'bk', 'add']);
 
 const HEADING_LINE = /^\\([a-z]+[0-9]*)(?:[ \t]+(.*))?$/;
 const CHAPTER_OR_VERSE = /\\[cv][ \t]/;
@@ -79,8 +81,17 @@ const ASCII_WHITESPACE_CHAR = /^[ \t\r\n]/;
 const MARKER = /(\\\+?[a-z]+[0-9]*\*?)/;
 const NUMBER_DELIMITED = /^[ \t\r\n]+([0-9]+)(?:[ \t\r\n]|$)/;
 const BOOK_CODE = /^[1-4A-Z][A-Z0-9]{2}$/;
-const SUPERSCRIPTION_MARKER = /\\\+?d(?![a-z0-9])/g;
-const SUPERSCRIPTION_LINE = /^\\d[ \t]/;
+
+/** What one release does its own way. The defaults are the strict reading. */
+export interface UsfmOptions {
+  /** The markers of a superscription line. */
+  superscriptionMarkers?: readonly string[];
+  /**
+   * The book's last verse (`3:19`), when a superscription line follows it: with no verse to
+   * precede, the line is the end of that verse.
+   */
+  closingLineOf?: string;
+}
 
 /** Collapses ASCII whitespace runs to one space and trims ASCII spaces only. */
 export function collapseAsciiWhitespace(text: string): string {
@@ -97,19 +108,25 @@ export function usfmBookCode(source: string): string {
   return code;
 }
 
-export function parseUsfmBook(source: string): UsfmBook {
+export function parseUsfmBook(
+  source: string,
+  { superscriptionMarkers = ['d'], closingLineOf }: UsfmOptions = {},
+): UsfmBook {
+  const superscription = superscriptionMarkers.join('|');
+  const anySuperscriptionMarker = new RegExp(`\\\\\\+?(?:${superscription})(?![a-z0-9])`, 'g');
+  const superscriptionLine = new RegExp(`^\\\\(?:${superscription})[ \\t]`);
   let code: string | undefined;
   let name = '';
   let abbreviation = '';
   const body: string[] = [];
 
   for (const line of source.replace(/^\uFEFF/, '').split('\n')) {
-    // A `\d` is only ever a whole line: exactly one marker, at the start.
-    const superscriptionMarkers = line.match(SUPERSCRIPTION_MARKER)?.length ?? 0;
-    if (superscriptionMarkers > (SUPERSCRIPTION_LINE.test(line) ? 1 : 0)) {
+    // A superscription is only ever a whole line: exactly one marker, at the start.
+    const superscriptionMarkers = line.match(anySuperscriptionMarker)?.length ?? 0;
+    if (superscriptionMarkers > (superscriptionLine.test(line) ? 1 : 0)) {
       throw new UsfmFormatError('a superscription marker that is not a line of its own');
     }
-    if (SUPERSCRIPTION_LINE.test(line) && CHAPTER_OR_VERSE.test(line)) {
+    if (superscriptionLine.test(line) && CHAPTER_OR_VERSE.test(line)) {
       throw new UsfmFormatError('a superscription line opens a chapter or verse');
     }
     const heading = HEADING_LINE.exec(line.replace(/\r$/, ''));
@@ -196,7 +213,7 @@ export function parseUsfmBook(source: string): UsfmBook {
       }
       continue;
     }
-    if (markerName === 'd') {
+    if (superscriptionMarkers.includes(markerName)) {
       if (chapter === 0) throw new UsfmFormatError('superscription before any chapter');
       if (pending) throw new UsfmFormatError('a superscription is not followed by a verse');
       pending = { chapter, beforeVerse: 0, text: '' };
@@ -216,7 +233,12 @@ export function parseUsfmBook(source: string): UsfmBook {
     throw new UsfmFormatError('unsupported marker');
   }
 
-  if (pending) throw new UsfmFormatError('a superscription is not followed by a verse');
+  const last = verses.at(-1);
+  if (pending && last && `${last.chapter}:${last.verse}` === closingLineOf) {
+    last.text += ` ${pending.text}`;
+  } else if (pending) {
+    throw new UsfmFormatError('a superscription is not followed by a verse');
+  }
   for (const verse of verses) verse.text = collapseAsciiWhitespace(verse.text);
   for (const line of superscriptions) line.text = collapseAsciiWhitespace(line.text);
   return { code, name, abbreviation, verses, superscriptions };

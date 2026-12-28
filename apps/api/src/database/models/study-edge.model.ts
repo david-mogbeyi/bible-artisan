@@ -23,7 +23,8 @@ import type { EdgeOrigin, EdgeType } from '@bible-artisan/contracts';
  *   `accepted_by` never change;
  * - BIB-42: composite FK `(owner_id, study_id, suggestion_id) -> ai_suggestion`, CHECK an `ai`
  *   edge has a suggestion and adopter (the owner) and a `user` edge neither, partial unique
- *   `study_edge_suggestion_key` (one edge per suggestion).
+ *   `study_edge_suggestion_key` (one live edge per suggestion: changing a node's type leaves the
+ *   original's removed edge beside the one moved to the new node).
  *
  * `note` is private text: never logged, put in events or stored on a receipt.
  */

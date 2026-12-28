@@ -103,7 +103,7 @@ export function ItemMenu({
       onKeyDown={onKeyDown}
       onContextMenu={(event) => event.preventDefault()}
       style={{ left: place.x, top: place.y }}
-      className="fixed z-50 flex w-max max-w-[min(18rem,calc(100vw-1rem))] flex-col rounded-card border border-ink bg-raise p-1.5 text-sm text-ink shadow-popover"
+      className="fixed z-50 flex w-max max-w-[min(18rem,calc(100vw-1rem))] flex-col rounded-card border border-line bg-raise p-1.5 text-sm text-ink shadow-popover"
     >
       <p
         aria-hidden="true"

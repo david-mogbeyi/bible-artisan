@@ -15,7 +15,7 @@ import {
 } from './use-branch-members';
 
 const count = (n: number) => n.toLocaleString('en-US');
-const nodesText = (n: number) => `${count(n)} ${n === 1 ? 'item' : 'items'}`;
+const nodesText = (n: number) => `${count(n)} ${n === 1 ? 'node' : 'nodes'}`;
 
 /**
  * The canvas toolbar's "Branches" disclosure (BIB-60): one row per branch, named by its root and
@@ -162,7 +162,7 @@ export function BranchesMenu({
                           </button>
                           {tooMany ? (
                             <span id={rowLimitId} className="text-sm">
-                              Arrange works on up to {MAX_ARRANGE_NODES} items.
+                              Arrange works on up to {MAX_ARRANGE_NODES} nodes.
                             </span>
                           ) : null}
                         </>

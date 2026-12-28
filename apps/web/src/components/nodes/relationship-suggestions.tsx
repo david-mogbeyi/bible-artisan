@@ -29,12 +29,12 @@ export const SUGGESTIONS_COPY = {
   close: 'Hide AI suggestions',
   heading: 'AI suggestions',
   intro:
-    'AI can suggest how this item may relate to another one. Nothing is added until you accept a suggestion.',
+    'AI can suggest how this node may relate to another one. Nothing is added until you accept a suggestion.',
   pickLabel: 'Suggest a relationship with',
   request: 'Suggest relationship',
   again: 'Suggest again, including dismissed ones',
   asking: 'Asking AI for suggestions…',
-  none: 'AI found no clear relationship between these two items.',
+  none: 'AI found no clear relationship between these two nodes.',
   failed: "AI couldn't suggest anything this time. Your study is unchanged. Try again later.",
   consent: 'Turn on AI features in Settings to get suggestions.',
   disabledForStudy: 'AI features are turned off for this study.',
@@ -43,7 +43,7 @@ export const SUGGESTIONS_COPY = {
   badge: 'AI suggested',
   why: 'Why: ',
   evidence: 'Evidence',
-  expired: 'Expired: an item it connects changed after it was suggested.',
+  expired: 'Expired: a node it connects changed after it was suggested.',
   accept: 'Accept',
   edit: 'Edit',
   acceptEdited: 'Accept with this type',
@@ -162,7 +162,7 @@ function SuggestionsPanel({
 
   const labelOf = (nodeId: string): string => {
     const found = nodes.find((candidate) => candidate.id === nodeId);
-    return found ? nodeOptionText(found) : 'another item in this study';
+    return found ? nodeOptionText(found) : 'another node in this study';
   };
 
   return (
@@ -186,7 +186,7 @@ function SuggestionsPanel({
               id={pickId}
               value={otherId}
               onChange={(event) => setOtherId(event.target.value)}
-              className="btn btn-sm"
+              className="max-w-full"
             >
               {others.map((other) => (
                 <option key={other.id} value={other.id}>
@@ -207,7 +207,7 @@ function SuggestionsPanel({
             type="button"
             disabled={view === 'asking' || otherId === ''}
             onClick={() => ask.mutate(true)}
-            className="underline disabled:opacity-60"
+            className="link"
           >
             {SUGGESTIONS_COPY.again}
           </button>
@@ -220,7 +220,7 @@ function SuggestionsPanel({
         <p role="alert">
           {problem}{' '}
           {problem === SUGGESTIONS_COPY.consent ? (
-            <Link href="/settings" className="underline">
+            <Link href="/settings" className="link">
               Open Settings
             </Link>
           ) : null}
@@ -361,7 +361,7 @@ function SuggestionItem({
               id={typeId}
               value={type}
               onChange={(event) => setType(event.target.value as EdgeType)}
-              className="btn btn-sm"
+              className="max-w-full"
             >
               {EDGE_TYPES.map((option) => (
                 <option key={option} value={option}>
@@ -378,7 +378,7 @@ function SuggestionItem({
           >
             {SUGGESTIONS_COPY.acceptEdited}
           </button>
-          <button type="button" onClick={() => setEditing(false)} className="underline">
+          <button type="button" onClick={() => setEditing(false)} className="link">
             {SUGGESTIONS_COPY.cancelEdit}
           </button>
         </div>
@@ -394,22 +394,12 @@ function SuggestionItem({
             >
               {SUGGESTIONS_COPY.accept} <span className="sr-only">{sentence}</span>
             </button>
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => setEditing(true)}
-              className="underline disabled:opacity-60"
-            >
+            <button type="button" disabled={busy} onClick={() => setEditing(true)} className="link">
               {SUGGESTIONS_COPY.edit} <span className="sr-only">{sentence}</span>
             </button>
           </>
         ) : null}
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => reject.mutate()}
-          className="underline disabled:opacity-60"
-        >
+        <button type="button" disabled={busy} onClick={() => reject.mutate()} className="link">
           {SUGGESTIONS_COPY.reject} <span className="sr-only">{sentence}</span>
         </button>
       </div>

@@ -55,6 +55,98 @@ const ROUTES: Record<string, Access> = {
     access: 'private',
     crossUserTest: { file: OWNER_ISOLATION, test: 'GET /v1/me returns only the signed-in user' },
   },
+  // The account's own settings act only on the session's user.
+  'GET /v1/me/security': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "lists and signs out only the signed-in user's own devices",
+    },
+  },
+  'PUT /v1/me/password': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "changes only the signed-in user's password, and signs out only their other devices",
+    },
+  },
+  'POST /v1/me/email/start': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: 'moves only the signed-in user to the email the code went to',
+    },
+  },
+  'PUT /v1/me/email': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: 'moves only the signed-in user to the email the code went to',
+    },
+  },
+  'POST /v1/me/email/confirm': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "confirms only the signed-in user's own email",
+    },
+  },
+  'POST /v1/me/two-step/start': {
+    access: 'private',
+    crossUserTest: {
+      file: 'two-step.int-spec.ts',
+      test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
+  'PUT /v1/me/two-step': {
+    access: 'private',
+    crossUserTest: {
+      file: 'two-step.int-spec.ts',
+      test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
+  'DELETE /v1/me/two-step': {
+    access: 'private',
+    crossUserTest: {
+      file: 'two-step.int-spec.ts',
+      test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
+  'POST /v1/me/two-step/recovery-codes': {
+    access: 'private',
+    crossUserTest: {
+      file: 'two-step.int-spec.ts',
+      test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
+  'DELETE /v1/me/devices': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "lists and signs out only the signed-in user's own devices",
+    },
+  },
+  'DELETE /v1/me/devices/:deviceId': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "lists and signs out only the signed-in user's own devices",
+    },
+  },
+  'GET /v1/me/preferences': {
+    access: 'private',
+    crossUserTest: {
+      file: 'preferences.int-spec.ts',
+      test: 'GET /v1/me/preferences and PUT /v1/me/preferences touch only the signed-in user',
+    },
+  },
+  'PUT /v1/me/preferences': {
+    access: 'private',
+    crossUserTest: {
+      file: 'preferences.int-spec.ts',
+      test: 'GET /v1/me/preferences and PUT /v1/me/preferences touch only the signed-in user',
+    },
+  },
   // Account deletion (BIB-48) acts only on the session's own account: another user keeps theirs.
   'DELETE /v1/me': {
     access: 'private',
@@ -340,6 +432,13 @@ const ROUTES: Record<string, Access> = {
     crossUserTest: {
       file: 'node-lifecycle.int-spec.ts',
       test: 'POST /v1/studies/:studyId/nodes/:nodeId/restore gives another user the same neutral 404 as an absent or malformed id, writing nothing',
+    },
+  },
+  'POST /v1/studies/:studyId/nodes/:nodeId/convert': {
+    access: 'private',
+    crossUserTest: {
+      file: 'node-conversion.int-spec.ts',
+      test: 'POST /v1/studies/:studyId/nodes/:nodeId/convert gives another user the same neutral 404 as an absent or malformed id, writing nothing',
     },
   },
   'POST /v1/studies/:studyId/nodes/:nodeId/duplicate': {

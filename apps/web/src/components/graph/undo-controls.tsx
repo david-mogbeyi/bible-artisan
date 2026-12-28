@@ -22,6 +22,9 @@ import {
 export const UNDO_COPY = {
   undid: (label: string) => `Undid: ${label}.`,
   redid: (label: string) => `Redid: ${label}.`,
+  /** A type change undone or redone: relationships only the node it replaced can have. */
+  unmoved: (count: number, back: 'Redo' | 'Undo') =>
+    ` ${count.toLocaleString('en-US')} ${count === 1 ? 'relationship' : 'relationships'} could not come with it. ${back} brings ${count === 1 ? 'it' : 'them'} back.`,
   conflict: (label: string) =>
     `“${label}” can’t be undone here: it changed somewhere else since. Nothing was overwritten. Check it and change it by hand if you still want to.`,
   untracked: (label: string) =>
@@ -35,7 +38,7 @@ export const UNDO_COPY = {
 type Outcome = { text: string; alert: boolean };
 
 /**
- * Undo / Redo (BIB-63) for the study page: two labelled buttons, keyboard reachable in tab order,
+ * Undo / Redo (BIB-63) for the study page: two icon buttons, named in words, keyboard reachable in tab order,
  * that name the command they reverse ("Undo: Add observation"); the result is announced as text.
  * A refusal drops the command and says why; an unknown outcome keeps it (with its request key)
  * so the next press retries safely.
@@ -65,21 +68,37 @@ export function UndoControls({ studyId, editable }: { studyId: string; editable:
     state.setBusy(true);
     setOutcome(null);
     try {
-      const revisions = await performUndoAction(studyId, entry.action, state.revisions, key);
+      const { revisions, unmoved } = await performUndoAction(
+        studyId,
+        entry.action,
+        state.revisions,
+        key,
+      );
       store
         .getState()
         .settle(from, { label: entry.label, action: inverseOf(entry.action) }, revisions);
       setOutcome({
-        text: from === 'undo' ? UNDO_COPY.undid(entry.label) : UNDO_COPY.redid(entry.label),
+        text:
+          (from === 'undo' ? UNDO_COPY.undid(entry.label) : UNDO_COPY.redid(entry.label)) +
+          (unmoved > 0 ? UNDO_COPY.unmoved(unmoved, from === 'undo' ? 'Redo' : 'Undo') : ''),
         alert: false,
       });
       // A node this removed (an add undone, a restore undone) leaves the selection, so its detail
-      // closes instead of refetching and saying it isn't available.
-      const removed = entry.action.op === 'deleteNode' ? [entry.action.nodeId] : [];
+      // closes instead of refetching and saying it isn't available. A type change undone or redone
+      // selects the node that came back in its place.
+      const { action } = entry;
+      const removed =
+        action.op === 'deleteNode'
+          ? [action.nodeId]
+          : action.op === 'restoreInPlace'
+            ? [action.replacedId]
+            : [];
       const { selectedNodeIds, select } = graphView.getState();
       if (selectedNodeIds.some((id) => removed.includes(id))) {
         select(
-          selectedNodeIds.filter((id) => !removed.includes(id)),
+          action.op === 'restoreInPlace'
+            ? selectedNodeIds.map((id) => (id === action.replacedId ? action.nodeId : id))
+            : selectedNodeIds.filter((id) => !removed.includes(id)),
           'list',
         );
       }
@@ -110,24 +129,26 @@ export function UndoControls({ studyId, editable }: { studyId: string; editable:
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-      <div role="group" aria-label="Undo and redo" className="flex flex-wrap items-center gap-1.5">
+      <div role="group" aria-label="Undo and redo" className="flex flex-wrap items-center">
         <button
           type="button"
           aria-disabled={!nextUndo || busy}
           onClick={() => void step('undo')}
-          className="btn btn-sm max-w-[16rem]"
+          title={nextUndo ? `Undo: ${nextUndo.label}` : 'Nothing to undo'}
+          className="btn btn-sm btn-ghost !px-2.5"
         >
-          <Undo2 aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{nextUndo ? `Undo: ${nextUndo.label}` : 'Undo'}</span>
+          <Undo2 aria-hidden="true" className="size-[18px]" />
+          <span className="sr-only">{nextUndo ? `Undo: ${nextUndo.label}` : 'Undo'}</span>
         </button>
         <button
           type="button"
           aria-disabled={!nextRedo || busy}
           onClick={() => void step('redo')}
-          className="btn btn-sm max-w-[16rem]"
+          title={nextRedo ? `Redo: ${nextRedo.label}` : 'Nothing to redo'}
+          className="btn btn-sm btn-ghost !px-2.5"
         >
-          <Redo2 aria-hidden="true" className="size-3.5 shrink-0" />
-          <span className="truncate">{nextRedo ? `Redo: ${nextRedo.label}` : 'Redo'}</span>
+          <Redo2 aria-hidden="true" className="size-[18px]" />
+          <span className="sr-only">{nextRedo ? `Redo: ${nextRedo.label}` : 'Redo'}</span>
         </button>
       </div>
       <p role={outcome?.alert ? 'alert' : 'status'} aria-live="polite" className="text-sm">

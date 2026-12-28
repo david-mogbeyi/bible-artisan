@@ -13,8 +13,8 @@ const megabytes = (bytes: number) =>
 /** Fixed copy per resource and state; counts only, never content. */
 const COPY: Record<Resource, (usage: LimitUsage) => { near: string; reached: string }> = {
   nodes: ({ used, limit }) => ({
-    near: `Near the item limit: ${count(used)} of ${count(limit)} items in this study.`,
-    reached: `Item limit reached: this study has ${count(limit)} items. Delete items you no longer need before adding more.`,
+    near: `Near the node limit: ${count(used)} of ${count(limit)} nodes in this study.`,
+    reached: `Node limit reached: this study has ${count(limit)} nodes. Delete nodes you no longer need before adding more.`,
   }),
   edges: ({ used, limit }) => ({
     near: `Near the relationship limit: ${count(used)} of ${count(limit)} relationships in this study.`,

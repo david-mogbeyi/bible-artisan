@@ -117,7 +117,7 @@ export function StudySummaryPanel({
     const quote = 'quote' in ref && ref.quote ? ` — “${ref.quote}”` : '';
     const follow = (label: string, onClick: () => void) => (
       <>
-        <button type="button" onClick={onClick} className="text-link underline">
+        <button type="button" onClick={onClick} className="link">
           {label}
         </button>
         {quote}
@@ -139,7 +139,7 @@ export function StudySummaryPanel({
       case 'node_version':
       case 'source': {
         const found = nodeOf(ref.nodeId);
-        if (!found) return `An item no longer in this study${quote}`;
+        if (!found) return `A node no longer in this study${quote}`;
         return follow(nodeOptionText(found), () => showNode(ref.nodeId));
       }
       case 'note_version': {

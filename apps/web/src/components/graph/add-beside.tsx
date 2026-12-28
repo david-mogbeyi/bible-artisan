@@ -30,7 +30,7 @@ export function AddBeside({
         type="button"
         aria-label={`Add from ${nodeOptionText(node)}`}
         aria-haspopup="dialog"
-        title="Add an item linked to this one"
+        title="Add a node linked to this one"
         onClick={(event) => onAdd(node, event.currentTarget)}
         className="btn btn-sm"
       >

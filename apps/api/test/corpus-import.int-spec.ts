@@ -21,6 +21,7 @@ import {
   readCorpusArtifact,
 } from '../src/modules/bible-content/corpus/corpus-importer';
 import { ENGWEBP_RELEASE } from '../src/modules/bible-content/corpus/engwebp-release';
+import { CORPUS_RELEASES } from '../src/modules/bible-content/corpus/releases';
 
 /** A schema of its own, so a genuinely fresh import (and its failures) can be exercised without
  * touching the corpus the rest of the suite reads from `public`. Dropped afterwards (DROP fires no
@@ -487,25 +488,26 @@ describe('WEB corpus import (BIB-14)', { timeout: 60_000 }, () => {
       .split('\n')
       .filter((line) => line.trim() !== '')
       .map((line) => JSON.parse(line) as unknown);
-    expect(lines).toStrictEqual([
-      {
+    expect(lines).toStrictEqual(
+      CORPUS_RELEASES.map((release) => ({
         level: 'log',
         pid: expect.any(Number),
         timestamp: expect.any(Number),
         message: 'corpus_import',
         context: 'Corpus',
-        result: 'already_current',
-        edition: 'engwebp',
-        release: '2026-09-29',
+        // This file empties the tables and imports the WEB alone, so the other one may be new.
+        result: release === ENGWEBP_RELEASE ? 'already_current' : expect.any(String),
+        edition: release.code,
+        release: release.sourceRelease,
         books: 66,
         chapters: 1189,
-        verses: 31103,
+        verses: release.verseCount,
         superscriptions: 138,
-        artifactSha256: ENGWEBP_RELEASE.artifactSha256,
-        contentSha256: ENGWEBP_RELEASE.contentSha256,
+        artifactSha256: release.artifactSha256,
+        contentSha256: release.contentSha256,
         durationMs: expect.any(Number),
-      },
-    ]);
+      })),
+    );
     for (const book of parsed.books) expect(output).not.toContain(book.name);
   });
 });

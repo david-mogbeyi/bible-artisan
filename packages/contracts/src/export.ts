@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { READING_SIZES } from './preferences';
 import { otpCodeSchema } from './auth';
 import { studySummarySchema } from './ai-insights';
 
@@ -301,7 +302,11 @@ export const accountExportDocumentSchema = z.object({
     id: z.uuid(),
     email: z.string(),
     displayName: z.string().nullable(),
-    timezone: z.string(),
+    timezone: z.string().nullable(),
+    readingSize: z.enum(READING_SIZES),
+    defaultEditionId: z.uuid().nullable(),
+    signInEmails: z.boolean(),
+    reminderEmails: z.boolean(),
     createdAt: timestamp,
   }),
   studies: z.array(studyExportSchema),

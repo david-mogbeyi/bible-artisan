@@ -40,6 +40,7 @@ import { ApiError } from '@/lib/api-client';
 import { classifyError, isRetryable } from '@/lib/api-errors';
 import { bibleHref } from '@/lib/bible';
 import { createNote, noteListsKey } from '@/lib/notes';
+import { useUnsavedWork } from '@/lib/save-status';
 import { fetchStudy, invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { invalidateThread } from '@/lib/thread';
 import { AnchorQuote } from './anchor-quote';
@@ -314,6 +315,8 @@ export function CapturedActions({
   const [open, setOpen] = useState(false);
   const [color, setColor] = useState<HighlightColor>('yellow');
   const [label, setLabel] = useState('');
+  // Kept when the form closes, so it counts then too.
+  useUnsavedWork(label.trim() !== '');
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<unknown>(null);
   const [noted, setNoted] = useState(false);
@@ -491,7 +494,7 @@ export function CapturedActions({
       {noted ? (
         <p>
           Note added on {captured.reference.label}.{' '}
-          <Link href={`/studies/${study.id}`} className="text-link underline">
+          <Link href={`/studies/${study.id}`} className="link">
             Open study notes
           </Link>
         </p>
@@ -535,6 +538,7 @@ function HighlightItem({
   const [editing, setEditing] = useState(false);
   const [color, setColor] = useState<HighlightColor>(item.colorToken);
   const [label, setLabel] = useState(item.label ?? '');
+  useUnsavedWork(editing && label !== (item.label ?? ''));
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<{ error: unknown; retry: () => void } | null>(null);
   const editRef = useRef<HTMLButtonElement>(null);
@@ -645,10 +649,7 @@ function HighlightItem({
             editionName={passage.edition.name}
           />
           {reference ? (
-            <Link
-              href={bibleHref(reference.id, study.id)}
-              className="self-start text-link underline"
-            >
+            <Link href={bibleHref(reference.id, study.id)} className="link self-start">
               Reselect <span className="sr-only">{reference.label}</span>
             </Link>
           ) : null}
@@ -724,7 +725,7 @@ function HighlightItem({
                 setProblem(null);
                 onReload();
               }}
-              className="self-start text-link underline"
+              className="link self-start"
             >
               Reload highlights
             </button>

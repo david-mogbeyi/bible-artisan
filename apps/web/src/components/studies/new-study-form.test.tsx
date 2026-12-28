@@ -4,6 +4,7 @@ import { deferred, EDITION_ID, TRANSLATION } from '@/test/bible-fixtures';
 import { libraryQueryKey } from '@/lib/studies';
 import { expectNoA11yViolations } from '@/test/axe';
 import { jsonResponse, renderWithQuery } from '@/test/render';
+import { hasUnsavedWork } from '@/lib/save-status';
 import {
   BLANK_RULE,
   NewStudyForm,
@@ -109,6 +110,15 @@ const type = (name: RegExp, value: string) => fireEvent.change(field(name), { ta
 const createButton = () => screen.getByRole('button', { name: 'Create study' });
 
 describe('NewStudyForm', () => {
+  it('counts as unsaved work while it holds a draft, so signing out asks first', async () => {
+    await renderForm();
+    expect(hasUnsavedWork()).toBe(false);
+    type(/question/i, 'Why does Paul quote it here?');
+    expect(hasUnsavedWork()).toBe(true);
+    type(/question/i, '');
+    expect(hasUnsavedWork()).toBe(false);
+  });
+
   it('resolves the passage inline, creates the study with one key, and opens it', async () => {
     resolveReplies.set('Rom 9:1', jsonResponse(200, { outcome: 'resolved', reference: ROMANS }));
     createReplies.push(jsonResponse(201, CREATED));

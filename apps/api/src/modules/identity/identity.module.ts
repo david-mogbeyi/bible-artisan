@@ -2,15 +2,21 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ENV } from '../../config/config.module';
 import type { Env } from '../../config/env';
+import { MutationModule } from '../../common/mutation/mutation.module';
 import { AuthController } from './auth.controller';
+import { NotificationEmailModule } from './email/notification-email.module';
 import { AuthService } from './auth.service';
 import { MeController } from './me.controller';
 import { DevOtpProvider } from './otp/dev-otp.provider';
 import { OTP_PROVIDER, type OtpProvider } from './otp/otp-provider';
 import { StytchOtpProvider } from './otp/stytch-otp.provider';
 import { PasswordAuthService } from './password-auth.service';
+import { PreferencesController } from './preferences.controller';
+import { PreferencesService } from './preferences.service';
 import { SessionGuard } from './session.guard';
 import { SessionService } from './session.service';
+import { TwoStepController } from './two-step/two-step.controller';
+import { TwoStepService } from './two-step/two-step.service';
 import { UserAiConsentService } from './user-ai-consent.service';
 
 /**
@@ -19,10 +25,13 @@ import { UserAiConsentService } from './user-ai-consent.service';
  * its owner (`@CurrentUserId()`).
  */
 @Module({
-  controllers: [AuthController, MeController],
+  imports: [MutationModule, NotificationEmailModule],
+  controllers: [AuthController, MeController, TwoStepController, PreferencesController],
   providers: [
     AuthService,
+    TwoStepService,
     PasswordAuthService,
+    PreferencesService,
     SessionService,
     UserAiConsentService,
     { provide: APP_GUARD, useClass: SessionGuard },

@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type ConvertNodeResponse,
   type CreateNodeResponse,
   NODE_TYPE_NAMES,
   type NodeRestoreResponse,
@@ -8,6 +9,7 @@ import {
 } from '@bible-artisan/contracts';
 import { ItemSummary } from './node-type-style';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import {
@@ -25,6 +27,7 @@ import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { useUnsavedWork } from '@/lib/save-status';
 import { useUndoEvents } from '@/lib/undo';
 import { AddNodeForm } from './add-node-form';
+import { convertedText, useNodeConverted } from './change-type';
 import {
   DeletedNodes,
   deletedText,
@@ -43,12 +46,12 @@ interface DeletedStatus {
 }
 
 export const NODES_COPY = {
-  loading: 'Loading items…',
-  empty: 'No items yet. Add a passage, question, observation, thought, conclusion or source.',
-  readOnly: 'This study is read-only, so its items are too.',
+  loading: 'Loading nodes…',
+  empty: 'No nodes yet. Add a passage, question, observation, thought, conclusion or source.',
+  readOnly: 'This study is read-only, so its nodes are too.',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
-  held: "Your edit to this item isn't saved, so it stays open. Save or cancel it to follow the graph selection.",
+  held: "Your edit to this node isn't saved, so it stays open. Save or cancel it to follow the graph selection.",
 } as const;
 
 /** "Duplicate", the text badge a deliberate duplicate Scripture node carries (never color alone). */
@@ -64,9 +67,9 @@ interface Revisit {
 }
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This study's items aren't available.",
-  refused: "Couldn't load the items.",
-  unavailable: "Couldn't load the items.",
+  notFound: "This study's nodes aren't available.",
+  refused: "Couldn't load the nodes.",
+  unavailable: "Couldn't load the nodes.",
 };
 
 /**
@@ -89,6 +92,7 @@ export function NodesSection({
   onReload,
   initialNodeId = null,
   restoredNodeId = null,
+  addRequest = 0,
 }: {
   study: StudyResponse;
   onReload: () => Promise<unknown>;
@@ -99,6 +103,8 @@ export function NodesSection({
    * `?node=`) once the list has it: selected quietly, without taking focus or moving the canvas.
    */
   restoredNodeId?: string | null;
+  /** Goes up each time Add item is pressed elsewhere on the page: the form opens, or takes focus. */
+  addRequest?: number;
 }) {
   const queryClient = useQueryClient();
   const headingId = useId();
@@ -113,9 +119,23 @@ export function NodesSection({
   const [lockedAt, setLockedAt] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [revisit, setRevisit] = useState<Revisit | null>(null);
+  const [answeredAdd, setAnsweredAdd] = useState(addRequest);
+  if (addRequest !== answeredAdd) {
+    setAnsweredAdd(addRequest);
+    setAnnouncement('');
+    setRevisit(null);
+    setAdding(true);
+  }
+  const addForm = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // A form that was already open keeps what is in it; it only takes focus.
+    if (addRequest > 0) addForm.current?.querySelector<HTMLElement>('input:checked')?.focus();
+  }, [addRequest]);
   /** The open detail's edit holds unsaved changes (NodeDetail's `onUnsavedChange`). */
   const [detailUnsaved, setDetailUnsaved] = useState(false);
   const [deletedStatus, setDeletedStatus] = useState<DeletedStatus | null>(null);
+  /** What a type change did, shown while the node it made stays open. */
+  const [changed, setChanged] = useState<{ nodeId: string; text: string } | null>(null);
   const [skipped, setSkipped] = useState<NodeRestoreResponse['skippedEdges']>([]);
   const deletedStatusRef = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -241,6 +261,18 @@ export function NodesSection({
     setAnnouncement(text);
   }
 
+  const refreshConverted = useNodeConverted(study.id);
+  /** This node was changed into another type: open the new one and say what moved. */
+  function converted(result: ConvertNodeResponse, label: string) {
+    const text = convertedText(result, label, items);
+    setRevisit(null);
+    setDeletedStatus(null);
+    select(result.id, true);
+    setChanged({ nodeId: result.id, text });
+    setAnnouncement(text);
+    refreshConverted(result);
+  }
+
   useEffect(() => {
     if (deletedStatus) deletedStatusRef.current?.focus();
   }, [deletedStatus]);
@@ -252,6 +284,7 @@ export function NodesSection({
     useCallback(() => {
       setAnnouncement('');
       setDeletedStatus(null);
+      setChanged(null);
     }, []),
   );
 
@@ -275,14 +308,19 @@ export function NodesSection({
     openId !== null && openId !== selectedId && detailUnsaved && selectionSource !== 'list';
   if (openId !== selectedId && !held) setOpenId(selectedId);
   const shownId = held ? openId : selectedId;
-  const unsavedId = detailUnsaved ? shownId : null;
-  useEffect(() => graphView.getState().setUnsavedNode(unsavedId), [graphView, unsavedId]);
+  // Deleting it elsewhere warns about this edit, and "Change to…" here and on the Step tab waits for
+  // it: either would leave the edit without a node.
+  const unsavedNodeId = detailUnsaved ? shownId : null;
+  useEffect(() => {
+    graphView.getState().setUnsavedNode(unsavedNodeId);
+    return () => graphView.getState().setUnsavedNode(null);
+  }, [graphView, unsavedNodeId]);
   const labelOf = (nodeId: string) => items.find((node) => node.id === nodeId)?.label ?? null;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <h2 id={headingId} className="text-xl">
-        {nodes.data ? `Items (${items.length.toLocaleString('en-US')})` : 'Items'}
+        {nodes.data ? `Nodes (${items.length.toLocaleString('en-US')})` : 'Nodes'}
       </h2>
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -295,7 +333,7 @@ export function NodesSection({
           className="flex flex-wrap items-center gap-3"
         >
           <p>{NODES_COPY.locked}</p>
-          <button type="button" onClick={() => void onReload()} className="underline">
+          <button type="button" onClick={() => void onReload()} className="link">
             Reload
           </button>
         </div>
@@ -313,20 +351,23 @@ export function NodesSection({
               setRevisit(null);
               setAdding(true);
             }}
-            className="btn btn-sm"
+            className="btn btn-sm btn-primary"
           >
-            Add item
+            <Plus aria-hidden="true" className="size-4" />
+            Add node
           </button>
         </div>
       ) : null}
       {editable && adding ? (
-        <AddNodeForm
-          study={study}
-          onCreated={created}
-          onCancel={cancelAdd}
-          onLocked={lockAndAlert}
-          onReload={onReload}
-        />
+        <div ref={addForm}>
+          <AddNodeForm
+            study={study}
+            onCreated={created}
+            onCancel={cancelAdd}
+            onLocked={lockAndAlert}
+            onReload={onReload}
+          />
+        </div>
       ) : null}
       {editable && revisit && revisit.nodeId === shownId ? (
         <RevisitStatus
@@ -411,6 +452,7 @@ export function NodesSection({
           {NODES_COPY.held}
         </p>
       ) : null}
+      {changed && changed.nodeId === shownId ? <p className="break-words">{changed.text}</p> : null}
       {shownId ? (
         <NodeDetail
           key={shownId}
@@ -430,7 +472,9 @@ export function NodesSection({
           nodes={items}
           studyRevision={study.revision}
           onUnsavedChange={setDetailUnsaved}
-          mainQuestionNodeId={study.mainQuestion?.nodeId ?? null}
+          mainQuestion={study.mainQuestion}
+          startingReference={study.startingReference}
+          onConverted={converted}
           onAnnounce={setAnnouncement}
           onCopied={copied}
           onReload={() => void onReload()}
@@ -526,7 +570,7 @@ function RevisitStatus({
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <p>{problem.text}</p>
           {problem.retry ? (
-            <button type="button" onClick={() => void addCopy(true)} className="underline">
+            <button type="button" onClick={() => void addCopy(true)} className="link">
               Retry
             </button>
           ) : null}

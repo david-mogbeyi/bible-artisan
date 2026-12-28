@@ -215,14 +215,14 @@ describe('StudyPage side panel (BIB-38)', () => {
       within(tablist)
         .getAllByRole('tab')
         .map((t) => t.textContent),
-    ).toStrictEqual(['Step', 'Read', 'Notes', 'Items', 'Summary', 'Thread', 'Study']);
+    ).toStrictEqual(['Step', 'Read', 'Notes', 'Nodes', 'Summary', 'Thread', 'Details']);
     expect(tab('Step').getAttribute('aria-selected')).toBe('true');
     // Only the selected panel is exposed; the others stay mounted but hidden.
     const panel = screen.getByRole('tabpanel');
     expect(panel.getAttribute('aria-labelledby')).toBe(tab('Step').id);
     expect(within(panel).getByRole('region', { name: 'Current step' })).toBeTruthy();
     expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(7);
-    expect(screen.queryByRole('heading', { name: 'Items' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Nodes' })).toBeNull();
     await expectNoA11yViolations(document.body);
 
     fireEvent.click(tab('Thread'));
@@ -291,11 +291,11 @@ describe('StudyPage side panel (BIB-38)', () => {
     expect(document.activeElement).toBe(tab('Read'));
     expect(tab('Read').getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(tablist, { key: 'End' });
-    expect(document.activeElement).toBe(tab('Study'));
+    expect(document.activeElement).toBe(tab('Details'));
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(tab('Step'));
     fireEvent.keyDown(tablist, { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(tab('Study'));
+    expect(document.activeElement).toBe(tab('Details'));
     fireEvent.keyDown(tablist, { key: 'Home' });
     expect(document.activeElement).toBe(tab('Step'));
     expect(
@@ -305,7 +305,7 @@ describe('StudyPage side panel (BIB-38)', () => {
     ).toStrictEqual([0, -1, -1, -1, -1, -1, -1]);
   });
 
-  it('captures a question from the Items tab without the canvas', async () => {
+  it('captures a question from the Nodes tab without the canvas', async () => {
     stubViewport(true);
     renderWithQuery(<StudyPage />);
     await screen.findByRole('tablist', { name: 'Study workspace' });
@@ -313,9 +313,9 @@ describe('StudyPage side panel (BIB-38)', () => {
     expect(await screen.findByText(GRAPH_COPY.empty)).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Study graph', hidden: true })).toBeNull();
 
-    fireEvent.click(tab('Items'));
+    fireEvent.click(tab('Nodes'));
     const panel = screen.getByRole('tabpanel');
-    fireEvent.click(await within(panel).findByRole('button', { name: 'Add item' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Add node' }));
     fireEvent.click(within(panel).getByRole('radio', { name: 'Question' }));
     fireEvent.change(within(panel).getByLabelText('Statement'), {
       target: { value: 'What is conscience?' },
@@ -342,9 +342,9 @@ describe('StudyPage side panel (BIB-38)', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Asked "What is conscience?"')).toBeNull();
 
-    fireEvent.click(tab('Items'));
+    fireEvent.click(tab('Nodes'));
     const items = screen.getByRole('tabpanel');
-    fireEvent.click(await within(items).findByRole('button', { name: 'Add item' }));
+    fireEvent.click(await within(items).findByRole('button', { name: 'Add node' }));
     fireEvent.click(within(items).getByRole('radio', { name: 'Question' }));
     fireEvent.change(within(items).getByLabelText('Statement'), {
       target: { value: 'What is conscience?' },
@@ -358,23 +358,23 @@ describe('StudyPage side panel (BIB-38)', () => {
     ).toBeTruthy();
   });
 
-  it("switches to the Items tab when List View opens an item's detail", async () => {
+  it("switches to the Nodes tab when List View opens a node's detail", async () => {
     stubViewport(true);
     graph = GRAPH;
     renderWithQuery(<StudyPage />);
     await screen.findByRole('tablist', { name: 'Study workspace' });
     fireEvent.click(await screen.findByRole('button', { name: 'List', pressed: false }));
     fireEvent.click(await screen.findByRole('button', { name: /^Open Question/ }));
-    expect(tab('Items').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Items').id);
+    expect(tab('Nodes').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Nodes').id);
   });
 
-  it('opens on the Items tab when the link names an item', async () => {
+  it('opens on the Nodes tab when the link names a node', async () => {
     stubViewport(true);
     search = new URLSearchParams({ node: NODE_ID });
     renderWithQuery(<StudyPage />);
     await screen.findByRole('tablist', { name: 'Study workspace' });
-    expect(tab('Items').getAttribute('aria-selected')).toBe('true');
+    expect(tab('Nodes').getAttribute('aria-selected')).toBe('true');
   });
 
   it('has the same tabs beside the scene at 900 px and wider, and they never stick', async () => {
@@ -383,10 +383,10 @@ describe('StudyPage side panel (BIB-38)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Conscience and the Holy Spirit' });
     expect(screen.getAllByRole('tab')).toHaveLength(7);
     expect(screen.getByRole('tablist').className).not.toMatch(/\bsticky\b/);
-    fireEvent.click(tab('Study'));
+    fireEvent.click(tab('Details'));
     expect(screen.getByText('Starting passage')).toBeTruthy();
-    fireEvent.click(tab('Items'));
-    expect(await screen.findByRole('heading', { name: 'Items (0)' })).toBeTruthy();
+    fireEvent.click(tab('Nodes'));
+    expect(await screen.findByRole('heading', { name: 'Nodes (0)' })).toBeTruthy();
     await expectNoA11yViolations(document.body);
   });
 });

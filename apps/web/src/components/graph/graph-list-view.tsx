@@ -8,8 +8,8 @@ import { nodeOptionText } from '@/lib/nodes';
 import { CONNECT_COPY } from './connect-dialog';
 
 export const LIST_VIEW_COPY = {
-  heading: 'Items and relationships',
-  noneVisible: 'No items match the current view options.',
+  heading: 'Nodes and relationships',
+  noneVisible: 'No nodes match the current view options.',
   noRelationships: 'No relationships.',
 } as const;
 
@@ -67,7 +67,7 @@ export function GraphListView({
   const alone = nodes.length < 2;
   const nameOf = (id: string) => {
     const node = byId.get(id);
-    return node ? nodeOptionText(node) : 'another item in this study';
+    return node ? nodeOptionText(node) : 'another node in this study';
   };
 
   return (
@@ -144,7 +144,7 @@ export function GraphListView({
                             type="button"
                             aria-label={`Show ${nameOf(other)}`}
                             onClick={() => onOpen(other)}
-                            className="underline"
+                            className="link"
                           >
                             Show
                           </button>

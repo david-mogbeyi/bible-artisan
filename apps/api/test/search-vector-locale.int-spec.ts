@@ -4,14 +4,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/config/env';
 import { createDatabase, type Database } from '../src/database/database';
 import { migrateToLatest } from '../src/database/migrator';
-import {
-  importCorpus,
-  readCorpusArtifact,
-} from '../src/modules/bible-content/corpus/corpus-importer';
-import { ENGWEBP_RELEASE } from '../src/modules/bible-content/corpus/engwebp-release';
+import { CORPUS_RELEASES } from '../src/modules/bible-content/corpus/releases';
+import { importCorpora } from './support/corpora';
 import { CANDIDATES_SQL } from '../src/modules/bible-content/search/search.service';
 import { tokenize } from '../src/modules/bible-content/search/search-text';
 import {
+  FOLDED_LETTERS,
   SEARCH_VECTOR_BLANKED_CHARS,
   searchVectorSql,
 } from '../src/modules/bible-content/search/search-vector';
@@ -27,6 +25,7 @@ import {
  */
 
 interface VerseVector {
+  edition: string;
   k: string;
   text: string;
   bookCode: string;
@@ -35,13 +34,14 @@ interface VerseVector {
 
 const NON_ASCII = /[\u0080-\u{10FFFF}]/gu;
 const WORD = /[\p{L}\p{M}\p{N}]/u;
+const VERSES = CORPUS_RELEASES.reduce((n, release) => n + release.verseCount, 0);
 
 const vectorsOf = (db: Database, expression: string): Promise<VerseVector[]> =>
   db.query<VerseVector>(
-    `SELECT book_code || ' ' || chapter || ':' || verse AS k, text, book_code AS "bookCode",
-            tsvector_to_array(${expression}) AS lexemes
-       FROM bible_verse
-      ORDER BY book_code, chapter, verse`,
+    `SELECT e.code AS edition, book_code || ' ' || chapter || ':' || verse AS k, text,
+            book_code AS "bookCode", tsvector_to_array(${expression}) AS lexemes
+       FROM bible_verse JOIN bible_edition e ON e.id = edition_id
+      ORDER BY e.code, book_code, chapter, verse`,
     { type: QueryTypes.SELECT },
   );
 
@@ -84,7 +84,7 @@ describe('search_vector is locale-independent (BIB-16)', () => {
     // importer writes through them. `main` is only queried with raw SQL.
     cLocale = createDatabase(url.toString());
     await migrateToLatest(cLocale);
-    await importCorpus(cLocale, readCorpusArtifact(ENGWEBP_RELEASE), ENGWEBP_RELEASE);
+    await importCorpora(cLocale);
   }, 300_000);
 
   // DROP DATABASE forces a checkpoint, which can outlast the default 10 s hook timeout after a
@@ -96,19 +96,22 @@ describe('search_vector is locale-independent (BIB-16)', () => {
     await main.close();
   }, 60_000);
 
-  it('blanks exactly the non-ASCII characters of the imported corpus, none a letter or digit', async () => {
+  it('blanks or folds exactly the non-ASCII characters of the imported corpora', async () => {
     const rows = await main.query<{ text: string }>(`SELECT text FROM bible_verse`, {
       type: QueryTypes.SELECT,
     });
-    expect(rows).toHaveLength(31103);
+    expect(rows).toHaveLength(VERSES);
     const found = new Set<string>();
     for (const { text } of rows) for (const [ch] of text.matchAll(NON_ASCII)) found.add(ch);
     const hex = (chars: Iterable<string>): string[] =>
       Array.from(chars, (ch) => `U+${(ch.codePointAt(0) ?? 0).toString(16).toUpperCase()}`).sort();
-    // A new character (or any non-ASCII letter, which `C` would also lower-case differently)
-    // fails here: it needs a decision and a migration, not a silent prefilter miss.
-    expect(hex(found)).toStrictEqual(hex(SEARCH_VECTOR_BLANKED_CHARS));
-    for (const ch of found) expect(WORD.test(ch)).toBe(false);
+    // A new character fails here: it needs a decision and a migration, not a silent prefilter
+    // miss. Æ is the one capital among the letters (`C` would not lower-case it).
+    const letters = [...found].filter((ch) => WORD.test(ch));
+    expect(hex(letters)).toStrictEqual(hex([...Object.keys(FOLDED_LETTERS), 'Æ']));
+    expect(hex([...found].filter((ch) => !WORD.test(ch)))).toStrictEqual(
+      hex(SEARCH_VECTOR_BLANKED_CHARS),
+    );
   });
 
   it('keeps the generated column on the shared expression', async () => {
@@ -122,7 +125,7 @@ describe('search_vector is locale-independent (BIB-16)', () => {
       );
       const spaces = ' '.repeat(SEARCH_VECTOR_BLANKED_CHARS.length);
       expect(column?.expression).toBe(
-        `to_tsvector('simple'::regconfig, translate(text, '${SEARCH_VECTOR_BLANKED_CHARS}'::text, '${spaces}'::text))`,
+        `to_tsvector('simple'::regconfig, replace(replace(translate(text, '${SEARCH_VECTOR_BLANKED_CHARS}ïü'::text, '${spaces}iu'::text), 'Æ'::text, 'Ae'::text), 'æ'::text, 'ae'::text))`,
       );
     }
     // And the app's builder produces that same vector for every verse.
@@ -162,15 +165,16 @@ describe('search_vector is locale-independent (BIB-16)', () => {
       vectorsOf(c, 'search_vector'),
       vectorsOf(main, 'search_vector'),
     ]);
-    expect(inC).toHaveLength(31103);
-    expect(inC.map((r) => [r.k, r.lexemes])).toStrictEqual(inMain.map((r) => [r.k, r.lexemes]));
+    expect(inC).toHaveLength(VERSES);
+    const vectors = (rows: VerseVector[]) => rows.map((r) => [r.edition, r.k, r.lexemes]);
+    expect(vectors(inC)).toStrictEqual(vectors(inMain));
     expect(await lostVerses(c, inC)).toStrictEqual([]);
   });
 
   it('finds words next to curly quotes and em dashes with the production candidate query under C', async () => {
     const c = cLocale as Database;
-    const [edition] = await c.query<{ id: string }>(
-      `SELECT id FROM bible_edition WHERE activated_at IS NOT NULL`,
+    const editions = await c.query<{ id: string; code: string }>(
+      `SELECT id, code FROM bible_edition WHERE activated_at IS NOT NULL`,
       { type: QueryTypes.SELECT },
     );
     const rows = await vectorsOf(c, 'search_vector');
@@ -178,7 +182,7 @@ describe('search_vector is locale-independent (BIB-16)', () => {
     // (`word’s`, `“word`, `word—word`): exactly the words the raw expression glues together.
     const blanked = (ch: string | undefined): boolean =>
       ch !== undefined && SEARCH_VECTOR_BLANKED_CHARS.includes(ch);
-    const cases: { k: string; bookCode: string; terms: string }[] = [];
+    const cases: { edition: string; k: string; bookCode: string; terms: string }[] = [];
     let touching = 0;
     for (const r of rows) {
       const { tokens } = tokenize(r.text);
@@ -190,16 +194,17 @@ describe('search_vector is locale-independent (BIB-16)', () => {
       const [a, b] = [tokens[pair], tokens[pair + 1]];
       if (pair < 0 || !a || !b) continue;
       if (touching++ % 25 === 0) {
-        cases.push({ k: r.k, bookCode: r.bookCode, terms: `${a.norm} ${b.norm}` });
+        const edition = editions.find((e) => e.code === r.edition)?.id ?? '';
+        cases.push({ edition, k: r.k, bookCode: r.bookCode, terms: `${a.norm} ${b.norm}` });
       }
     }
     expect(touching).toBeGreaterThan(10_000);
     expect(cases.length).toBeGreaterThan(400);
-    for (const { k, bookCode, terms } of cases) {
+    for (const { edition, k, bookCode, terms } of cases) {
       const found = await c.query<{ bookCode: string; chapter: number; verse: number }>(
         CANDIDATES_SQL,
         {
-          bind: [edition?.id, terms, bookCode, null, null, null, null, 100_000],
+          bind: [edition, terms, bookCode, null, null, null, null, 100_000],
           type: QueryTypes.SELECT,
         },
       );
