@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type MeResponse,
   passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
@@ -116,6 +117,14 @@ export function SignInForm() {
     setNotice(null);
   }
 
+  /** Keeps the password: it is sent again with the code. */
+  function askForTwoStepCode(message: string | null) {
+    setMode('two-step');
+    setCode('');
+    setError(null);
+    setNotice(message);
+  }
+
   function fail(message: string) {
     setNotice(null);
     setError(message);
@@ -123,26 +132,20 @@ export function SignInForm() {
   }
 
   const enter = useMutation({
-    mutationFn: async () => {
+    mutationFn: (): Promise<MeResponse | undefined> => {
       if (mode === 'sign-up') return createAccount(email, password);
-      if (mode === 'reset') {
-        // Saved but not signed in: two-step sign-in is on, and signing in asks for its code.
-        return (await resetPassword(challengeId, code, password)) ?? signIn(email, password);
-      }
+      if (mode === 'reset') return resetPassword(challengeId, code, password);
       return signIn(email, password, mode === 'two-step' ? code : undefined);
     },
     onSuccess: (me) => {
+      // The new password is saved, but two-step sign-in wants a code before signing in.
+      if (!me) return askForTwoStepCode('Your new password is saved.');
       queryClient.setQueryData(ME_QUERY_KEY, me);
       router.replace(safeNext(searchParams.get('next')));
     },
     onError: (err) => {
       if (err instanceof ApiError && err.code === 'TWO_STEP_REQUIRED') {
-        const saved = mode === 'reset';
-        // Keeps the password: it is sent again with the code.
-        setMode('two-step');
-        setCode('');
-        setError(null);
-        setNotice(saved ? 'Your new password is saved.' : null);
+        askForTwoStepCode(null);
         return;
       }
       fail(

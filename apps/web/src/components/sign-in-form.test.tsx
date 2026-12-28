@@ -352,7 +352,7 @@ describe('SignInForm', () => {
     fetchMock
       .mockResolvedValueOnce(started())
       .mockResolvedValueOnce(jsonResponse(204, null))
-      .mockResolvedValueOnce(envelope(422, 'TWO_STEP_REQUIRED'));
+      .mockResolvedValueOnce(jsonResponse(200, ME));
     renderWithQuery(<SignInForm />);
     await askForCode();
     type('Code', '0000');
@@ -361,9 +361,12 @@ describe('SignInForm', () => {
     expect(await screen.findByRole('heading', { name: 'Enter your code' })).toBeTruthy();
     expect(screen.getByRole('status').textContent).toBe('Your new password is saved.');
     expect(valueOf('Code')).toBe('');
+    type('Code', '123456');
+    press('Sign in');
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(sent().at(-1)).toStrictEqual([
       '/auth/password/sign-in',
-      { email: EMAIL, password: PASSWORD },
+      { email: EMAIL, password: PASSWORD, code: '123456' },
     ]);
   });
 
