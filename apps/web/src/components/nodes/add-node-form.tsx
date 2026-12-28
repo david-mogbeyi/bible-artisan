@@ -14,7 +14,7 @@ import {
   type StudyNodeType,
   type StudyResponse,
 } from '@bible-artisan/contracts';
-import { useEffect, useId, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { addProblemText, isLifecycleRefusal, useAddNode } from '@/lib/add-node';
 import { useUnsavedWork } from '@/lib/save-status';
 import { pictureSrc } from '@/lib/scene';
@@ -27,6 +27,9 @@ import {
   TextAreaField,
 } from './node-fields';
 import { PASSAGE_COPY, PassageField, usePassageField } from './passage-field';
+
+/** One add's request, its meta the passage's label (null for any other type). */
+export type AddNodeRequest = ReturnType<typeof useAddNode<string | null>>;
 
 /** The form's own copy; an add's outcomes and refusals are `NODE_ADD_COPY`'s. */
 export const ADD_NODE_COPY = {
@@ -53,6 +56,12 @@ export function AddNodeForm({
   onCancel,
   onLocked,
   onReload,
+  request,
+  submitLabel = 'Create',
+  heading = 'Add a node',
+  framed = true,
+  mayAdd,
+  children,
 }: {
   study: StudyResponse;
   /** `label`: the resolved passage's reference label for a Scripture node, else null. */
@@ -60,6 +69,16 @@ export function AddNodeForm({
   onCancel: () => void;
   onLocked: () => void;
   onReload: () => Promise<unknown>;
+  /** The request, when the caller has to know that one is pending; the form's own when omitted. */
+  request?: AddNodeRequest;
+  submitLabel?: string;
+  heading?: string;
+  /** Off inside a dialog, which has its own frame. */
+  framed?: boolean;
+  /** The caller's own fields' last check: false sends nothing. */
+  mayAdd?: (type: StudyNodeType) => boolean;
+  /** The caller's own fields, after the type's. */
+  children?: (type: StudyNodeType) => ReactNode;
 }) {
   const ids = { form: useId(), kind: useId() };
   const [type, setType] = useState<StudyNodeType>('thought');
@@ -68,7 +87,8 @@ export function AddNodeForm({
   const [source, setSource] = useState(EMPTY_SOURCE);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [problem, setProblem] = useState<Problem | null>(null);
-  const add = useAddNode<string | null>(study.id);
+  const own = useAddNode<string | null>(study.id);
+  const add = request ?? own;
   const { pending } = add;
   const checkedType = useRef<HTMLInputElement>(null);
 
@@ -112,20 +132,20 @@ export function AddNodeForm({
   }
 
   async function submit(retry = false) {
-    let request: ReturnType<typeof add.send>;
+    let sent: ReturnType<typeof add.send>;
     if (retry) {
       // Verbatim: the frozen body, revision and Idempotency-Key, whatever changed since.
-      request = add.retry();
+      sent = add.retry();
     } else {
       const body = requestOf();
-      if (!body) return;
+      if (!body || mayAdd?.(type) === false) return;
       const label =
         body.type === 'scripture' && passage.state === 'resolved' ? passage.reference.label : null;
-      request = add.send(body, label);
+      sent = add.send(body, label);
     }
-    if (!request) return;
+    if (!sent) return;
     setProblem(null);
-    const result = await request;
+    const result = await sent;
     if (result.ok) {
       onCreated(result.node, result.meta);
       return;
@@ -141,7 +161,7 @@ export function AddNodeForm({
       setErrors(Object.fromEntries(reason.fields.map((key) => [key, 'Check this field.'])));
     }
     setProblem({
-      text: addProblemText(reason, 'Create'),
+      text: addProblemText(reason, submitLabel),
       retry: reason.kind === 'unknown',
     });
   }
@@ -152,7 +172,7 @@ export function AddNodeForm({
   return (
     <section
       aria-labelledby={`${ids.form}-heading`}
-      className="well flex flex-col gap-4 !p-4"
+      className={`flex flex-col gap-4 ${framed ? 'well !p-4' : ''}`}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -161,7 +181,7 @@ export function AddNodeForm({
       }}
     >
       <h3 id={`${ids.form}-heading`} className="text-xl">
-        Add a node
+        {heading}
       </h3>
       <form
         noValidate
@@ -242,6 +262,8 @@ export function AddNodeForm({
           <SourceFields value={source} onChange={setSource} errors={errors} />
         ) : null}
 
+        {children?.(type)}
+
         {problem ? (
           <div role="alert" className="flex flex-wrap items-center gap-3">
             <p>{problem.text}</p>
@@ -262,7 +284,7 @@ export function AddNodeForm({
             }}
             className="btn btn-primary btn-sm"
           >
-            {pending ? 'Creating…' : 'Create'}
+            {pending ? 'Creating…' : submitLabel}
           </button>
           <button type="button" onClick={onCancel} className="btn btn-sm">
             Cancel

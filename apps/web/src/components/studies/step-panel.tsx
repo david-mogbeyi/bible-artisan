@@ -16,7 +16,7 @@ import {
   type StudyResponse,
 } from '@bible-artisan/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, BookOpen, Check, HelpCircle, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, HelpCircle, Pencil, Plus } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Attribution, usePassage } from '@/components/bible/bible-reader';
 import { type CodePointRange, codePointRuns } from '@/components/bible/code-point-runs';
@@ -28,6 +28,8 @@ import {
 } from '@/components/bible/study-highlights';
 import { ChangeTypeButton, convertedText, useNodeConverted } from '@/components/nodes/change-type';
 import { ProblemLine } from '@/components/nodes/relationship-controls';
+import { useAddFrom } from '@/components/nodes/use-add-from';
+import { useItemDeletion } from '@/components/nodes/use-item-deletion';
 import { addProblemText, useAddNode } from '@/lib/add-node';
 import { createEdge, edgeSentence, invalidateEdgeChange } from '@/lib/edges';
 import { fetchGraph, graphQueryKey, invalidateGraph } from '@/lib/graph';
@@ -102,6 +104,8 @@ export function StepPanel({
   });
   const editable = study.lifecycle === 'active';
   const panel = useRef<HTMLElement>(null);
+  const deletion = useItemDeletion({ study, focusAfter: () => panel.current?.focus() });
+  const addFrom = useAddFrom({ study, focusAfter: () => panel.current?.focus() });
   const refreshConverted = useNodeConverted(study.id);
   /** What "Change to…" did, shown while the node it made is the current one. */
   const [changed, setChanged] = useState<{ nodeId: string; text: string } | null>(null);
@@ -124,6 +128,8 @@ export function StepPanel({
             ? `${changedText ? `${changedText} ` : ''}Step ${index + 1} of ${steps.length}: ${stepName(step)}, ${step.node.label}`
             : ''}
         </p>
+        {deletion.message}
+        {addFrom.message}
         {changedText ? <p className="text-sm break-words">{changedText}</p> : null}
         {step ? (
           <>
@@ -139,6 +145,11 @@ export function StepPanel({
               onRead={onRead}
               onOpenItem={onOpenItem}
               onOpenNote={onOpenNote}
+              // Not while the study is being replayed: its steps are only being looked at.
+              onAddFrom={
+                editable && !replaying ? (opener) => addFrom.open(step.node, opener) : null
+              }
+              onDelete={editable && !replaying ? (opener) => deletion.ask(step.node, opener) : null}
               onConverted={(result, label) => {
                 setChanged({
                   nodeId: result.id,
@@ -192,6 +203,8 @@ export function StepPanel({
           </div>
         ) : null}
       </section>
+      {deletion.dialog}
+      {addFrom.dialog}
       <Questions
         nodes={graph.data?.nodes ?? []}
         currentId={step?.nodeId ?? null}
@@ -211,6 +224,8 @@ function StepContent({
   onRead,
   onOpenItem,
   onOpenNote,
+  onAddFrom,
+  onDelete,
   onConverted,
 }: {
   study: StudyResponse;
@@ -223,6 +238,10 @@ function StepContent({
   onRead: (referenceId: string) => void;
   onOpenItem: (nodeId: string) => void;
   onOpenNote: (noteId: string) => void;
+  /** Adds an item linked to this one; null when nothing can be changed here. */
+  onAddFrom: ((opener: HTMLElement) => void) | null;
+  /** Asks before deleting the item; null when it can't be deleted here. */
+  onDelete: ((opener: HTMLElement) => void) | null;
   onConverted: (result: ConvertNodeResponse, label: string) => void;
 }) {
   const queryClient = useQueryClient();
@@ -289,6 +308,18 @@ function StepContent({
           {editable ? 'Open and edit' : 'Open'}
           <span className="sr-only"> {node.label}</span>
         </button>
+        {onAddFrom ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={(event) => onAddFrom(event.currentTarget)}
+            className="btn btn-sm"
+          >
+            <Plus aria-hidden="true" className="size-3.5" />
+            Add from here…
+            <span className="sr-only"> {node.label}</span>
+          </button>
+        ) : null}
         {editable && data ? (
           <ChangeTypeButton
             study={study}
@@ -301,6 +332,17 @@ function StepContent({
             }
             refetch={() => detail.refetch()}
           />
+        ) : null}
+        {onDelete ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={(event) => onDelete(event.currentTarget)}
+            className="btn btn-sm"
+          >
+            Delete…
+            <span className="sr-only"> {node.label}</span>
+          </button>
         ) : null}
       </div>
       {node.type === 'scripture' && editable && graph ? (

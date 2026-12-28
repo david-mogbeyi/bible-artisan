@@ -5,6 +5,7 @@ import {
   type Branch,
   type GraphResponse,
   NODE_TYPE_NAMES,
+  type NodeSummary,
   STUDY_NODE_TYPES,
   type StudyResponse,
   type Viewport,
@@ -16,6 +17,7 @@ import {
   ConnectionMode,
   MiniMap,
   type NodeChange,
+  type OnConnectEnd,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -25,8 +27,10 @@ import {
 import {
   Component,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -48,7 +52,10 @@ import {
   ScanSearch,
   Workflow,
 } from 'lucide-react';
+import { OpenPassageContext } from '@/components/bible/passage-link';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
+import { useAddFrom } from '@/components/nodes/use-add-from';
+import { useItemDeletion } from '@/components/nodes/use-item-deletion';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { type GraphViewMode, useGraphView, useGraphViewStore } from '@/lib/graph-store';
@@ -83,6 +90,7 @@ import { BASE, BLOCK_H, BLOCK_STYLE, GRID_X, GRID_Y, pictureSrc } from '@/lib/sc
 import { stepBack, stepForward } from '@/lib/selection-history';
 import { pairKey, replayView, type StudyStep } from '@/lib/steps';
 import { useUndoEvents } from '@/lib/undo';
+import { AddBeside } from './add-beside';
 import { BranchesMenu } from './branches-menu';
 import {
   CONNECT_COPY,
@@ -91,6 +99,7 @@ import {
   type ConnectPrefill,
 } from './connect-dialog';
 import { GraphListView } from './graph-list-view';
+import { type ItemAction, ItemMenu } from './item-menu';
 import { NODE_TYPES } from './graph-node';
 import { Popover } from './popover';
 import { EDGE_TYPES, SceneGround } from './scene-wire';
@@ -102,10 +111,10 @@ export const GRAPH_COPY = {
   readOnly: "Read-only study: the layout can't be changed.",
   narrow: 'Moving nodes needs a wider screen. Everything is also in the Nodes tab.',
   instructions:
-    'Tab moves between nodes. Enter opens a node. Arrow keys move the selected node. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Nodes tab.',
+    'Tab moves between nodes. Enter opens a node. Arrow keys move the selected node. Delete asks before deleting the node. Shift+F10 or a right-click opens its quick actions. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Nodes tab.',
   /** Read-only (archived, trashed or narrow): nothing about moving; the reason is described too. */
   readOnlyInstructions:
-    'Tab moves between nodes. Enter opens a node. Escape clears the selection. Shift+click adds to the selection. Nodes cannot be moved here. Everything here is also in the Nodes tab.',
+    'Tab moves between nodes. Enter opens a node. Shift+F10 or a right-click opens its quick actions. Escape clears the selection. Shift+click adds to the selection. Nodes cannot be moved here. Everything here is also in the Nodes tab.',
   refreshFailed: "Couldn't refresh the graph. It may be out of date.",
   arrangeLimit: `Arrange works on up to ${MAX_ARRANGE_NODES} nodes.`,
   applied: 'Arrangement applied.',
@@ -123,16 +132,24 @@ export const GRAPH_COPY = {
   drawFailed: "The graph couldn't be drawn.",
   skipCanvas: 'Skip the canvas',
   afterCanvas: 'End of the canvas',
+  addFrom: 'Add from here…',
+  menuOpen: 'Open',
+  menuOpenEdit: 'Open and edit',
+  menuRead: 'Read the chapter',
+  menuConnect: 'Connect to…',
+  menuFocus: "Show only what's linked",
+  menuDelete: 'Delete…',
+  deleteOne: 'Nodes are deleted one at a time. Select only the one to delete.',
 } as const;
 
 /**
  * BIB-53: React Flow's own screen-reader text, matched to this canvas. Its defaults offer Delete
- * (off here) and announce each arrow-key move with the position from before the move.
+ * without asking (off here) and announce each arrow-key move with the position from before the move.
  */
 function canvasAriaLabels(movable: boolean): Partial<AriaLabelConfig> {
   const node = movable
-    ? 'Enter or Space selects this node and opens it in the Nodes tab. Arrow keys then move it. Escape clears the selection.'
-    : 'Enter or Space selects this node and opens it in the Nodes tab. Escape clears the selection.';
+    ? 'Enter or Space selects this node and opens it in the Nodes tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.'
+    : 'Enter or Space selects this node and opens it in the Nodes tab. Shift+F10 opens its quick actions. Escape clears the selection.';
   return {
     'node.a11yDescription.default': node,
     'node.a11yDescription.keyboardDisabled': node,
@@ -155,6 +172,12 @@ const STATS = [
   { type: 'question', one: 'question', many: 'questions' },
   { type: 'conclusion', one: 'conclusion', many: 'conclusions' },
 ] as const;
+/** How far a connection is dragged, in canvas units, before a drop on empty ground counts. */
+const MIN_DROP_DISTANCE = 40;
+const itemElement = (canvas: HTMLElement | null, nodeId: string) =>
+  Array.from(canvas?.querySelectorAll<HTMLElement>('.react-flow__node') ?? []).find(
+    (element) => element.dataset.id === nodeId,
+  );
 const NOTHING: ReadonlyMap<string, number> = new Map();
 /** How long "Play my study" stays on each step. */
 export const REPLAY_STEP_MS = 2200;
@@ -295,6 +318,13 @@ interface Arrangement {
   label: string | null;
   /** The whole scene, moved onto the angled grid. */
   tidy: boolean;
+}
+
+interface OpenMenu {
+  nodeId: string;
+  at: XY;
+  /** The item on the canvas, which takes focus back. */
+  element: HTMLElement;
 }
 
 interface OpenConnect {
@@ -463,7 +493,8 @@ function GraphCanvas({
   );
   const selected = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
   // Handles start a drag-to-connect only where nodes can be moved too (editable and wide).
-  const connectable = movable && !preview && !replay && graph.nodes.length >= 2;
+  // One item alone can still be dragged from: on empty ground that adds the next one.
+  const connectable = movable && !preview && !replay;
   const nodes = useMemo(
     () =>
       toFlowNodes(
@@ -755,15 +786,32 @@ function GraphCanvas({
   /** A drop between two handles only opens the dialog, prefilled: it never adds an edge itself. */
   const onConnect = useCallback((connection: Connection) => {
     if (!isValidConnection(connection)) return;
-    const source = Array.from(
-      canvasRef.current?.querySelectorAll<HTMLElement>('.react-flow__node') ?? [],
-    ).find((element) => element.dataset.id === connection.source);
     setAnnouncement('');
     setConnect({
       prefill: { fromId: connection.source, toId: connection.target },
-      opener: source ?? canvasRef.current,
+      opener: itemElement(canvasRef.current, connection.source) ?? canvasRef.current,
     });
   }, []);
+
+  const addFrom = useAddFrom({
+    study,
+    focusAfter: () => (canvasRef.current ?? listHeading.current)?.focus(),
+  });
+  const { open: openAddFrom } = addFrom;
+  /** A connection dropped on empty ground asks what to add there; on an item it is `onConnect`'s. */
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, { from, to, fromNode, toHandle }) => {
+      const node = fromNode && nodesById.get(fromNode.id);
+      if (!node || toHandle || !from || !to) return;
+      // A slip on the handle is not a drag.
+      if (Math.hypot(to.x - from.x, to.y - from.y) < MIN_DROP_DISTANCE) return;
+      const { clientX, clientY } = 'changedTouches' in event ? event.changedTouches[0]! : event;
+      const under = document.elementFromPoint(clientX, clientY);
+      if (!canvasRef.current?.contains(under) || under?.closest('.react-flow__node')) return;
+      openAddFrom(node, itemElement(canvasRef.current, node.id) ?? canvasRef.current);
+    },
+    [nodesById, openAddFrom],
+  );
 
   function toggleSelected(nodeId: string) {
     const current = store.getState().selectedNodeIds;
@@ -784,6 +832,11 @@ function GraphCanvas({
         : null;
 
   const primary = selectedNodeIds.at(-1) ?? null;
+  /** The one selected item, which has the Add button beside it while the study can change. */
+  const addSource =
+    primary && selectedNodeIds.length === 1 && !preview && !replay
+      ? nodesById.get(primary)
+      : undefined;
   const selectedVisible = selectedNodeIds.filter((id) => view.visible.has(id));
 
   function openPreview(ids: string[], label: string | null, anchorId: string | null, tidy = false) {
@@ -870,7 +923,111 @@ function GraphCanvas({
     canvasRef.current?.focus();
   }
 
+  const deletion = useItemDeletion({
+    study,
+    focusAfter: () => (canvasRef.current ?? listHeading.current)?.focus(),
+  });
+  /** The selection Delete was pressed on with several items in it: said until it changes. */
+  const [tooManyToDelete, setTooManyToDelete] = useState<string[] | null>(null);
+
+  /** Delete on the scene (the Mac's delete key is Backspace): asks about one item, never more. */
+  function onDeleteKey(event: KeyboardEvent<HTMLDivElement>) {
+    const target = event.target as Element;
+    // Only on the scene itself: not in a field or on a button, and not on a relationship.
+    if (!editable || preview || replay || !canvasRef.current?.contains(target)) return;
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      target.closest('.react-flow__edge, button')
+    ) {
+      return;
+    }
+    const element = target.closest<HTMLElement>('.react-flow__node');
+    const node = nodesById.get(element?.dataset.id ?? primary ?? '');
+    if (!node) return;
+    event.preventDefault();
+    if (selectedNodeIds.length > 1) setTooManyToDelete(selectedNodeIds);
+    else deletion.ask(node, element ?? canvasRef.current);
+  }
+
+  const openPassage = useContext(OpenPassageContext);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  // Not while a layout is previewed or the study replayed: those only show.
+  const menuAllowed = !preview && !replay;
+  const openMenu = useCallback(
+    (nodeId: string, element: HTMLElement, at: XY) => {
+      // The item it is about is picked, as a click would, unless it is among the picked ones.
+      const { selectedNodeIds: picked, select } = store.getState();
+      if (!picked.includes(nodeId)) select([nodeId], 'canvas');
+      setMenu({ nodeId, at, element });
+    },
+    [store],
+  );
+  const onNodeContextMenu = useCallback(
+    (event: ReactMouseEvent, node: GraphFlowNode) => {
+      if (!menuAllowed) return;
+      event.preventDefault();
+      openMenu(node.id, event.currentTarget as HTMLElement, { x: event.clientX, y: event.clientY });
+    },
+    [menuAllowed, openMenu],
+  );
+  const menuNode = menu ? nodesById.get(menu.nodeId) : undefined;
+
+  function menuActions(node: NodeSummary, element: HTMLElement): ItemAction[] {
+    const { referenceId } = node;
+    const actions: ItemAction[] = [
+      {
+        label: editable ? GRAPH_COPY.menuOpenEdit : GRAPH_COPY.menuOpen,
+        run: () => store.getState().select([node.id], 'graph', { focusDetail: true }),
+      },
+    ];
+    if (referenceId && openPassage) {
+      actions.push({
+        label: GRAPH_COPY.menuRead,
+        run: () => openPassage(referenceId, { kind: 'study' }),
+      });
+    }
+    if (editable) {
+      actions.push({ label: GRAPH_COPY.addFrom, run: () => openAddFrom(node, element) });
+    }
+    if (editable && graph.nodes.length >= 2) {
+      actions.push({
+        label: GRAPH_COPY.menuConnect,
+        run: () => openConnect({ fromId: node.id, toId: null }, element),
+      });
+    }
+    if (graph.edges.some((edge) => [edge.sourceNodeId, edge.targetNodeId].includes(node.id))) {
+      actions.push({
+        label: GRAPH_COPY.menuFocus,
+        run: () => store.getState().setFocus({ nodeId: node.id, depth: FOCUS_DEPTH }),
+      });
+    }
+    if (editable) {
+      actions.push({
+        label: GRAPH_COPY.menuDelete,
+        run: () => deletion.ask(node, element),
+        danger: true,
+      });
+    }
+    return actions;
+  }
+
+  /** The keyboard's way to a right-click, which not every browser and system has of its own. */
+  function onMenuKey(event: KeyboardEvent<HTMLDivElement>) {
+    const element = (event.target as Element).closest<HTMLElement>('.react-flow__node');
+    const id = element?.dataset.id;
+    if (!menuAllowed || !element || !id) return;
+    event.preventDefault();
+    const box = element.getBoundingClientRect();
+    openMenu(id, element, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      return onMenuKey(event);
+    }
+    if (event.key === 'Delete' || event.key === 'Backspace') return onDeleteKey(event);
     if (event.key !== 'Escape') return;
     if (preview) {
       event.preventDefault();
@@ -878,6 +1035,10 @@ function GraphCanvas({
     } else if (replay) {
       endReplay();
     } else if (selectedNodeIds.length > 0) {
+      // The Add button beside the item goes with the selection: its item takes the focus.
+      if (primary && (event.target as Element).closest('.react-flow__node-toolbar')) {
+        itemElement(canvasRef.current, primary)?.focus({ preventScroll: true });
+      }
       store.getState().select([], 'canvas');
     }
   }
@@ -1198,6 +1359,14 @@ function GraphCanvas({
         </div>
       ) : null}
 
+      {addFrom.message}
+      {deletion.message}
+      {tooManyToDelete === selectedNodeIds ? (
+        <p role="status" className="text-sm">
+          {GRAPH_COPY.deleteOne}
+        </p>
+      ) : null}
+
       {viewMode === 'graph' ? (
         <>
           <p id={instructionsId} className="sr-only">
@@ -1288,6 +1457,7 @@ function GraphCanvas({
                   nodeTypes={NODE_TYPES}
                   edgeTypes={EDGE_TYPES}
                   onNodesChange={onNodesChange}
+                  onNodeContextMenu={onNodeContextMenu}
                   minZoom={MIN_ZOOM}
                   maxZoom={MAX_ZOOM}
                   fitView={!openingViewport && wide}
@@ -1307,6 +1477,7 @@ function GraphCanvas({
                   connectionMode={ConnectionMode.Strict}
                   isValidConnection={isValidConnection}
                   onConnect={onConnect}
+                  onConnectEnd={onConnectEnd}
                   nodesFocusable
                   edgesFocusable
                   elementsSelectable
@@ -1319,6 +1490,10 @@ function GraphCanvas({
                   attributionPosition={wide ? 'bottom-center' : 'bottom-left'}
                 >
                   <SceneGround />
+                  {/* On a phone the zoom buttons are in its way; the step panel below has the same. */}
+                  {wide && editable && addSource ? (
+                    <AddBeside node={addSource} onAdd={openAddFrom} />
+                  ) : null}
                   {wide && nodes.length > MINIMAP_FROM ? (
                     <MiniMap
                       ariaLabel="Graph overview"
@@ -1355,6 +1530,20 @@ function GraphCanvas({
           />
         </div>
       )}
+      {menu && menuNode ? (
+        <ItemMenu
+          label={`Quick actions for ${nodeOptionText(menuNode)}`}
+          heading={`${NODE_TYPE_NAMES[menuNode.type]}: ${menuNode.label}`}
+          at={menu.at}
+          actions={menuActions(menuNode, menu.element)}
+          onClose={() => {
+            setMenu(null);
+            menu.element.focus({ preventScroll: true });
+          }}
+        />
+      ) : null}
+      {addFrom.dialog}
+      {deletion.dialog}
       {connect && editable ? (
         <ConnectDialog
           studyId={study.id}
