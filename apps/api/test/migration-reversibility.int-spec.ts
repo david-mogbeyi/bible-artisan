@@ -897,6 +897,8 @@ describe('migration reversibility', () => {
       await migrator.down({ to: MOVED_AI_EDGES_MIGRATION });
       expect(await suggestionKey()).toStrictEqual(['(suggestion_id IS NOT NULL)']);
       await migrator.up();
+      const [next] = shippedMigrationNames().filter((name) => name > MOVED_AI_EDGES_MIGRATION);
+      if (next) await migrator.down({ to: next });
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(MOVED_AI_EDGES_MIGRATION);
 
