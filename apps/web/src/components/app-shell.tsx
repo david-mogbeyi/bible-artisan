@@ -19,7 +19,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
+import { type ReactNode, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { StudyFolder } from '@/components/scene/study-folder';
 import { SignOut } from '@/components/sign-out';
 import { showItem } from '@/lib/show-item';
@@ -117,7 +117,7 @@ function SaveIndicator() {
   const { text, icon: Icon } = SAVE_TEXT[status];
   return (
     <p
-      className={`shell-save flex items-center gap-2 rounded-control px-3 py-1.5 text-[13.5px] font-semibold max-[899px]:ml-auto ${
+      className={`shell-save flex items-center gap-2 rounded-control px-3 py-1.5 text-[13.5px] font-semibold max-[899px]:ml-auto max-[479px]:px-1.5 ${
         status === 'failed' ? 'bg-danger-soft text-danger' : 'text-on-binding-muted'
       }`}
     >
@@ -139,6 +139,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
   const [openOn, setOpenOn] = useState<string | null>(null);
   const open = openOn !== null && openOn === (pathname ?? '');
   const menuId = useId();
+  const menuButton = useRef<HTMLButtonElement>(null);
   const sidebar = useSidebar();
 
   return (
@@ -149,12 +150,21 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
       >
         Skip to content
       </a>
-      <div className="shell-spine">
+      <div
+        className="shell-spine"
+        onKeyDown={(event) => {
+          if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
+          event.preventDefault();
+          setOpenOn(null);
+          menuButton.current?.focus();
+        }}
+      >
         <header className="shell-bar">
           <Wordmark />
           <SaveIndicator />
           <button
             type="button"
+            ref={menuButton}
             className="btn btn-sm !border-binding-line !bg-binding-raise !text-on-binding max-[899px]:last:ml-auto max-[899px]:[.shell-save+&]:ml-0 min-[900px]:!hidden"
             aria-expanded={open}
             aria-controls={menuId}
@@ -203,13 +213,20 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
               <NavLinks onNavigate={() => setOpenOn(null)} />
             </ul>
             <NewStudyLink />
-            <div className="border-t border-binding-line pt-2">
+            <div className="border-t border-binding-line pt-3">
+              <p className="px-3 pb-1 text-[13px] break-words text-on-binding-muted">{me.email}</p>
               <SignOut accountId={me.id} />
             </div>
           </nav>
         ) : null}
       </div>
-      <div id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
+      {/* An open menu stays over the top of the page, so it closes once the focus is in the page. */}
+      <div
+        id="main"
+        tabIndex={-1}
+        onFocus={() => setOpenOn(null)}
+        className="min-w-0 flex-1 outline-none"
+      >
         {children}
       </div>
     </div>

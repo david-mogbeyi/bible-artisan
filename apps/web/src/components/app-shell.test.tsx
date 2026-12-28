@@ -132,6 +132,21 @@ describe('AppShell', () => {
     expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
   });
 
+  it('closes the menu on Escape, back to Menu, and once the focus is in the page', () => {
+    stubWidth(false);
+    shell();
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    const nav = () => screen.queryByRole('navigation', { name: 'Menu' });
+    fireEvent.click(menu);
+    expect(within(nav()!).getByText(ME.email)).toBeTruthy();
+    fireEvent.keyDown(within(nav()!).getByRole('link', { name: 'Home' }), { key: 'Escape' });
+    expect(nav()).toBeNull();
+    expect(document.activeElement).toBe(menu);
+    fireEvent.click(menu);
+    act(() => document.getElementById('main')!.focus());
+    expect(nav()).toBeNull();
+  });
+
   it('keeps every place in one list, and marks Studies as where an open study is', () => {
     stubWidth(false);
     shell();
