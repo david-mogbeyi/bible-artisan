@@ -4,6 +4,7 @@ export * from './auth';
 export * from './url';
 export * from './mutation';
 export * from './bible';
+export * from './about';
 export * from './anchor';
 export * from './study';
 export * from './user-text';

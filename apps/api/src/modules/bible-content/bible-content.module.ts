@@ -24,6 +24,7 @@ import { SearchService } from './search/search.service';
   ],
   // AnchorService: Notes (BIB-24) re-checks the anchors it stores through it, never `bible_verse`.
   // ScriptureExportService: Exports (BIB-47) reads rights-filtered passage text through it.
-  exports: [ReferenceService, AnchorService, ScriptureExportService],
+  // PassageService: the About page lists the translations and their credit lines through it.
+  exports: [ReferenceService, PassageService, AnchorService, ScriptureExportService],
 })
 export class BibleContentModule {}

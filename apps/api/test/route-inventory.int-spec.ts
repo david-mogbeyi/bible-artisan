@@ -45,6 +45,7 @@ const OWNER_ISOLATION = 'owner-isolation.int-spec.ts';
 const ROUTES: Record<string, Access> = {
   'GET /v1/health': { access: 'public', why: 'readiness probe, check states only' },
   'GET /v1/health/live': { access: 'public', why: 'liveness probe, no data' },
+  'GET /v1/about': { access: 'public', why: 'about this server, no user data' },
   'GET /v1/openapi.json': { access: 'public', why: 'API description, no user data' },
   'POST /v1/auth/password/sign-up': { access: 'public', why: 'creates an account' },
   'POST /v1/auth/password/sign-in': { access: 'public', why: 'signs in' },
