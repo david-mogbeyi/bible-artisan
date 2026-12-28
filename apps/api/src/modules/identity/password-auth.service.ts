@@ -120,6 +120,12 @@ export class PasswordAuthService {
     const stored = await UserPassword.findByPk(userId);
     const correct = await this.checkPassword(userId, password, stored?.passwordHash ?? null);
     if (!stored || !correct) throw new InvalidCredentialsError();
+    // Cleared here as well as in `holdPassword`: what follows may fail for another reason, such as a
+    // mistyped code, and the right password must not add up to a lockout.
+    await UserPassword.update(
+      { failedAttempts: 0 },
+      { where: { userId, passwordHash: stored.passwordHash } },
+    );
     return stored.passwordHash;
   }
 

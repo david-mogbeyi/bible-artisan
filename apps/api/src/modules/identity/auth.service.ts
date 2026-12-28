@@ -36,9 +36,9 @@ export interface SignedInUser {
 
 /**
  * Everything an emailed code is asked for (PRD §29): choosing a new password, confirming or changing
- * the account's email, and confirming an account deletion. Signing in is `PasswordAuthService`. Codes are sent and checked by the managed
- * provider; this service enforces the PRD's limits in PostgreSQL (`auth_challenge`). Provider calls
- * never run inside a transaction.
+ * the account's email, and confirming an account deletion. Signing in is `PasswordAuthService`. Codes
+ * are sent and checked by the managed provider; this service enforces the PRD's limits in PostgreSQL
+ * (`auth_challenge`). Provider calls never run inside a transaction.
  */
 @Injectable()
 export class AuthService {

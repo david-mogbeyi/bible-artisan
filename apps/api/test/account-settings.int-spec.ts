@@ -197,6 +197,24 @@ describe('account settings', () => {
     expect((await signIn(victim.email, PASSWORD)).status).toBe(200);
   });
 
+  it('does not count the right password as a try when the code is wrong', async () => {
+    const { id, cookie } = await account();
+    const email = newEmail();
+    const start = { email, password: PASSWORD };
+    const started = await call('post', '/v1/me/email/start', cookie, start);
+    const { challengeId } = started.body as { challengeId: string };
+    const wrong = await call('put', '/v1/me/email', cookie, {
+      challengeId,
+      code: '1111',
+      password: PASSWORD,
+    });
+    expect(wrong.status).toBe(422);
+    expect(wrong.body).toStrictEqual(
+      envelope({ code: 'OTP_INVALID', message: 'The code is not correct' }),
+    );
+    expect((await UserPassword.findByPk(id))?.failedAttempts).toBe(0);
+  });
+
   it('refuses an email that has an account, also one made while the code was on its way', async () => {
     const alice = await account();
     const bob = await account();
