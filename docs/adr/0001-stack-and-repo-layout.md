@@ -847,6 +847,29 @@ The user asked for the usual account settings: changing the password and the ema
 
 **Preferences.** `GET` and `PUT /v1/me/preferences` hold the display name, time zone, Scripture text size and the translation the Bible opens in. They are columns on `user`, one per choice, saved together under `preferences_revision`. A null time zone means the browser's, so times stay right when the user travels; the `UTC` every account used to be given meant nothing was chosen, and became null. The web app asks for them alongside the session and waits for both, so no page opens in one translation or size and then changes. If they can't be loaded it opens with the defaults.
 
+## Addendum (2026-12-28): a second translation, the American Standard Version
+
+The user asked for a choice of translation. The American Standard Version (1901) is in the public domain and comes from the same publisher as the WEB, in the same format, so the same pinned import holds it.
+
+- Artifact: `https://ebible.org/Scriptures/eng-asv_usfm.zip`, downloaded 2026-12-28 and committed byte-identical at `apps/api/corpus/eng-asv/`. 2,875,840 bytes, SHA-256 `63ca0576725ac651e2d5cb0d3d048e9cabb82864d539e79540fbbbcb85d293de`. Release id `2026-12-25`, the generation date in its `copr.htm`.
+- License, verbatim from `copr.htm`: "The American Standard Version of the Holy Bible is in the Public Domain. Copy freely." Permitted uses are the WEB's.
+- **Outstanding, as for the WEB:** human confirmation of launch territories, which PRD section 38 asks for before a public release or an added translation (`launchTerritoriesConfirmed: false`).
+
+**How its values were derived.** A separate parser produced every count and checksum in `asv-release.ts`. Its text was compared with eBible's verse-per-line rendering of the same generation: all 31,102 verses agree. That rendering differs only in putting Psalm titles in verse 1, leaving out the Psalm 119 stanza headings, and marking supplied words with square brackets.
+
+**What this edition does its own way.** The parser still refuses any marker it was not told about.
+
+- Words the translators supplied (`\add`, italic in print) are kept as plain words.
+- The Psalm 119 stanza headings are `\qc` lines, so this release names `\qc` as a superscription marker.
+- Habakkuk ends with a `\d` line that no verse follows. It is the end of 3:19, as in the WEB and in eBible's rendering. `closingLineOf` names that one verse; anywhere else such a line is still refused.
+- Sixteen verses are numbered but empty, because the revisers left them out.
+
+**Search.** The edition prints `Cæsar`, `Jaïrus` and `Nicolaüs`. The search vector and the tokenizer both read those letters as `ae`, `i` and `u`, so either spelling finds either; the text shown is as printed. The generated column was rebuilt for this, and the WEB's vectors are unchanged.
+
+**References.** "Is." and "Am." are this edition's abbreviations. With a chapter they name the book. Alone they stay words to search for, as they are in the WEB.
+
+**Default.** `GET /v1/bible/translations` lists the WEB first, and what comes first is what opens until the user chooses otherwise in Settings. Readiness still requires only the WEB: without the ASV the app works and does not offer it. `pnpm corpus:import` imports both and re-checks the stored checksum of each, so a deployment must run it.
+
 ## Notes
 
 - **TypeScript is pinned to 6.0.x, not 7.x.** TypeScript 7 is the native (Go) compiler, and `typescript-eslint` 8.x supports `<6.1`. Revisit when type-aware lint supports 7.
