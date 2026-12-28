@@ -2,7 +2,10 @@ import type { Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request, { type Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { QueryTypes } from 'sequelize';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import type { Database } from '../src/database/database';
+import { DATABASE } from '../src/database/database.module';
 import { AuthChallenge } from '../src/database/models/auth-challenge.model';
 import { AuthSession } from '../src/database/models/auth-session.model';
 import { UserPassword } from '../src/database/models/user-password.model';
@@ -207,6 +210,46 @@ describe('email and password sign-in', () => {
       INVALID_CREDENTIALS,
     );
     expect((await post('sign-in', { email, password })).status).toBe(200);
+  });
+
+  it('lets a reset win over a sign-in with the old password at the same moment', async () => {
+    const email = newEmail();
+    await post('sign-up', { email, password: PASSWORD });
+    const { id } = await User.findOne({ where: { normalizedEmail: email }, rejectOnEmpty: true });
+    const code = await emailedCode(email);
+    const db = app.get<Database>(DATABASE);
+
+    // Holding the user row makes the reset, then the sign-in, wait: let go, they run head-on.
+    const { reset, signIn } = await db.transaction(async (transaction) => {
+      const [holder] = await db.query<{ pid: number }>(
+        `SELECT pg_backend_pid() AS pid FROM "user" WHERE id = $1 FOR UPDATE`,
+        { bind: [id], type: QueryTypes.SELECT, transaction },
+      );
+      const waiting = (count: number): Promise<void> =>
+        vi.waitFor(
+          async () => {
+            const blocked = await db.query(
+              `WITH RECURSIVE blocked(pid) AS (
+                 SELECT $1::int
+                 UNION
+                 SELECT a.pid FROM pg_stat_activity a JOIN blocked b
+                     ON b.pid = ANY (pg_blocking_pids(a.pid))
+               ) SELECT pid FROM blocked WHERE pid <> $1::int`,
+              { bind: [holder?.pid], type: QueryTypes.SELECT },
+            );
+            expect(blocked).toHaveLength(count);
+          },
+          { timeout: 5_000 },
+        );
+      const pendingReset = post('reset', { ...code, password: 'a brand new password' });
+      await waiting(1);
+      const pendingSignIn = post('sign-in', { email, password: PASSWORD });
+      await waiting(2);
+      return { reset: () => pendingReset, signIn: () => pendingSignIn };
+    });
+
+    expect((await reset()).status).toBe(200);
+    expect((await signIn()).body).toStrictEqual(INVALID_CREDENTIALS);
   });
 
   it('gives an account that signed in with codes its first password, keeping the account', async () => {

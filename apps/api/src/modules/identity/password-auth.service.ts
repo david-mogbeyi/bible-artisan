@@ -80,6 +80,16 @@ export class PasswordAuthService {
 
     const { passwordHash, ...user } = account;
     return this.db.transaction(async (transaction) => {
+      // The user row is locked before the password row, the order `resetPassword` and a purge take
+      // them in: the other way round, two at once deadlock and a reset loses its emailed code.
+      const [active] = await this.db.query(
+        `SELECT 1 FROM "user" u
+          WHERE u.id = $1 AND u.deletion_requested_at IS NULL
+            AND NOT EXISTS (SELECT 1 FROM account_deletion d WHERE d.user_id = u.id)
+            FOR KEY SHARE OF u`,
+        { bind: [user.id], type: QueryTypes.SELECT, transaction },
+      );
+      if (!active) throw new AccountDeletedError();
       // Only while that password is still the account's: one replaced since it was read signs
       // nobody in. The row lock makes a password change that comes next revoke this session too.
       const [current] = await UserPassword.update(
@@ -87,13 +97,6 @@ export class PasswordAuthService {
         { where: { userId: user.id, passwordHash }, transaction },
       );
       if (current === 0) throw new InvalidCredentialsError();
-      const [active] = await this.db.query(
-        `SELECT 1 FROM "user" u
-          WHERE u.id = $1 AND u.deletion_requested_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM account_deletion d WHERE d.user_id = u.id)`,
-        { bind: [user.id], type: QueryTypes.SELECT, transaction },
-      );
-      if (!active) throw new AccountDeletedError();
       return this.openSession(user, presentedToken, transaction);
     });
   }
