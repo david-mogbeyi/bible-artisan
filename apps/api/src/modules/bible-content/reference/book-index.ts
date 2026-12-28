@@ -71,7 +71,14 @@ export class BookIndex {
       if (book.versesPerChapter.length !== book.chapterCount) {
         throw new Error('BookIndex: chapter counts disagree with verse counts');
       }
-      for (const key of [book.name, book.abbreviation, book.code]) add(normalizeBookKey(key), book);
+      const name = normalizeBookKey(book.name);
+      const abbreviation = normalizeBookKey(book.abbreviation);
+      add(name, book);
+      add(normalizeBookKey(book.code), book);
+      // Two letters that only start the name (`Is.`, `Am.`) are left to the prefix match, which
+      // needs a chapter after them: alone they are words to search for.
+      const word = /^[a-z]{2}$/.test(abbreviation) && name.startsWith(abbreviation);
+      if (!word) add(abbreviation, book);
     }
     for (const [alias, code] of Object.entries(EXPLICIT_BOOK_ALIASES)) {
       const book = byCode.get(code);

@@ -7,19 +7,32 @@
  * classified the same in every locale, so blanking the corpus's non-ASCII punctuation and spaces
  * to ASCII spaces before parsing gives the same vector everywhere.
  *
- * `SEARCH_VECTOR_BLANKED_CHARS` is every non-ASCII code point in the pinned WEB corpus text
- * (`bible_verse.text`): none is a letter, mark or digit. It was derived from the corpus, and
+ * `SEARCH_VECTOR_BLANKED_CHARS` is every non-ASCII code point in the pinned corpora's text
+ * (`bible_verse.text`) that is not a letter, mark or digit. The letters are `FOLDED_LETTERS`: the
+ * American Standard Version prints `Cæsar`, `Jaïrus` and `Nicolaüs`, which a user types as `Caesar`,
+ * `Jairus` and `Nicolaus`. The vector and the tokenizer (`search-text.ts`) fold them alike; the
+ * verse shown is never changed. Both lists were derived from the corpora, and
  * `test/search-vector-locale.int-spec.ts` re-derives it from the imported corpus and fails if the
  * set changes, so a new character (or a non-ASCII letter, which `C` would also lower-case
  * differently) needs a deliberate decision and a migration.
  *
- * The migration `add_bible_verse_search_vector` spells the same expression as a frozen literal (a
+ * The migration `fold_bible_search_letters` spells the same expression as a frozen literal (a
  * migration never imports code that may change later); a test asserts the live column's
  * expression equals `searchVectorSql('text')`, so the two cannot drift.
  */
 
 /** No-break space, em dash, left/right single quotation marks, left/right double quotation marks. */
 export const SEARCH_VECTOR_BLANKED_CHARS = '\u00A0\u2014\u2018\u2019\u201C\u201D';
+
+/** Lower-case letters outside ASCII in the corpora, and how each is typed. */
+export const FOLDED_LETTERS: Readonly<Record<string, string>> = { æ: 'ae', ï: 'i', ü: 'u' };
+
+const FOLDED = new RegExp(`[${Object.keys(FOLDED_LETTERS).join('')}]`, 'g');
+
+/** A lower-cased word as it is compared: `cæsar` is `caesar`. */
+export function foldLetters(word: string): string {
+  return word.replace(FOLDED, (letter) => FOLDED_LETTERS[letter] ?? letter);
+}
 
 /** A PostgreSQL Unicode-escaped literal (`U&'\00A0...'`) for BMP characters. */
 function unicodeLiteral(chars: string): string {
@@ -31,10 +44,15 @@ function unicodeLiteral(chars: string): string {
   return `U&'${escaped}'`;
 }
 
-/** `translate(<expr>, <blanked chars>, <as many spaces>)`: the text the parser actually reads. */
+/**
+ * The text the parser actually reads: blanked characters as spaces, folded letters as typed. The
+ * capital Æ is spelled out, because lower-casing it depends on the locale; the corpora have no
+ * other capital among these letters.
+ */
 export function searchVectorInputSql(expr: string): string {
   const spaces = ' '.repeat(Array.from(SEARCH_VECTOR_BLANKED_CHARS).length);
-  return `translate(${expr}, ${unicodeLiteral(SEARCH_VECTOR_BLANKED_CHARS)}, '${spaces}')`;
+  const blanked = `translate(${expr}, ${unicodeLiteral(`${SEARCH_VECTOR_BLANKED_CHARS}ïü`)}, '${spaces}iu')`;
+  return `replace(replace(${blanked}, ${unicodeLiteral('Æ')}, 'Ae'), ${unicodeLiteral('æ')}, 'ae')`;
 }
 
 /** The `search_vector` expression over a text expression. */

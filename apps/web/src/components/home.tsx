@@ -31,7 +31,7 @@ export function Home() {
             <QuickAction
               href="/bible"
               label="Read the Bible"
-              about="World English Bible, with search."
+              about="Two translations, with search."
               block="scripture"
             />
           </nav>

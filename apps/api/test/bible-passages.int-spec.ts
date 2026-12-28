@@ -14,8 +14,10 @@ import { AppModule } from '../src/app.module';
 import { DATABASE } from '../src/database/database.module';
 import type { Database } from '../src/database/database';
 import { AuthSession } from '../src/database/models/auth-session.model';
+import { BibleBook } from '../src/database/models/bible-book.model';
 import { BibleEdition } from '../src/database/models/bible-edition.model';
 import { User } from '../src/database/models/user.model';
+import { ASV_RELEASE } from '../src/modules/bible-content/corpus/asv-release';
 import { ENGWEBP_RELEASE } from '../src/modules/bible-content/corpus/engwebp-release';
 import { SessionService } from '../src/modules/identity/session.service';
 import { createTestApp } from './app';
@@ -271,21 +273,42 @@ describe('Bible reader routes', () => {
   });
 
   describe('GET /v1/bible/translations', () => {
-    it('lists the active edition with its attribution and every book in canon order', async () => {
+    it('lists the active editions, the default first, with attribution and books in canon order', async () => {
       const res = await request(app.getHttpServer())
         .get(TRANSLATIONS_PATH)
         .set('Cookie', alice)
         .expect(200);
       expect(res.headers['cache-control']).toBe('no-store');
       const active = await BibleEdition.count({ where: { activatedAt: { [Op.ne]: null } } });
-      expect(active).toBe(1);
+      expect(active).toBe(2);
+      const asv = await BibleEdition.findOne({
+        where: { code: ASV_RELEASE.code },
+        rejectOnEmpty: true,
+      });
+      const asvBooks = await BibleBook.findAll({
+        where: { editionId: asv.id },
+        order: [['sequence', 'ASC']],
+      });
+      const listed = (rows: readonly BookRow[]) =>
+        rows.map((b) => ({ code: b.code, name: b.name, chapterCount: b.chapterCount }));
+      // The World English Bible first, whatever the alphabet says: it is the default.
       expect(res.body).toStrictEqual({
         translations: [
           {
             ...editionBody(),
             code: edition.code,
             language: edition.language,
-            books: books.map((b) => ({ code: b.code, name: b.name, chapterCount: b.chapterCount })),
+            books: listed(books),
+          },
+          {
+            id: asv.id,
+            name: 'American Standard Version',
+            abbreviation: 'ASV',
+            attribution: ASV_RELEASE.attribution,
+            noticeUrl: String(ASV_RELEASE.rightsRecord.publisherNoticeUrl),
+            code: 'engasv',
+            language: 'en',
+            books: listed(asvBooks),
           },
         ],
       } satisfies BibleTranslationsResponse);

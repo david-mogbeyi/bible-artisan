@@ -29,6 +29,10 @@ export interface CorpusRelease {
   verseCount: number;
   /** Number of superscriptions (`\d` lines) the artifact contains. */
   superscriptionCount: number;
+  /** The USFM markers this publisher uses for superscription lines, when not only `\d`. */
+  superscriptionMarkers?: readonly string[];
+  /** The verse a book ends with, when a superscription line after it is its closing words. */
+  closingLineOf?: VerseKey;
   /** The only books allowed to carry superscriptions. */
   superscriptionBooks: readonly string[];
   /** Verses the edition numbers but whose text the publisher gives only in a footnote. */
@@ -149,8 +153,13 @@ export function parseArtifact(archive: Buffer, release: CorpusRelease): ParsedCo
   for (const [member, data] of readArtifact(archive, release)) {
     if (!member.endsWith('.usfm')) continue;
     const source = data.toString('utf8');
-    if (release.ignoredBooks.includes(usfmBookCode(source))) continue;
-    const book = parseUsfmBook(source);
+    const code = usfmBookCode(source);
+    if (release.ignoredBooks.includes(code)) continue;
+    const { superscriptionMarkers, closingLineOf: closing } = release;
+    const book = parseUsfmBook(source, {
+      superscriptionMarkers,
+      closingLineOf: closing?.book === code ? `${closing.chapter}:${closing.verse}` : undefined,
+    });
     if (parsed.has(book.code)) throw new CorpusValidationError('CORPUS_BOOKS', 'duplicate book');
     parsed.set(book.code, book);
   }

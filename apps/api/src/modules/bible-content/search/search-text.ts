@@ -1,12 +1,14 @@
 import { MAX_SEARCH_TOKENS, type SearchMode } from '@bible-artisan/contracts';
 import { foldTypedInput } from '../typed-input';
+import { foldLetters } from './search-vector';
 
 /**
  * The one definition of what a search matches (BIB-16, PRD §14, FR-BIBLE-004/005). PostgreSQL
  * full-text search only narrows the candidates; every result is decided here, against the verse
  * text exactly as stored, so a result is never shown on the strength of the index alone.
  *
- * - A *token* is a maximal run of Unicode letters, marks or digits, compared lower-cased.
+ * - A *token* is a maximal run of Unicode letters, marks or digits, compared lower-cased and with
+ *   the corpora's few letters outside ASCII as they are typed (`Cæsar` is `caesar`).
  *   Everything between two tokens is their *separator*.
  * - `terms`: every distinct query token is one of the verse's tokens (AND, whole words).
  * - `phrase`: the query tokens are consecutive verse tokens, and each separator between them is
@@ -30,7 +32,7 @@ const HYPHENS = /[-\u2010\u2011]/g;
 const DASHES = /[\u2012-\u2015\u2212]/g;
 
 export interface Token {
-  /** Lower-cased token text. */
+  /** Lower-cased token text, with `foldLetters`. */
   norm: string;
   /** UTF-16 offsets into the source string. */
   start: number;
@@ -71,7 +73,7 @@ export function canonicalSeparator(raw: string): string {
 
 function tokensOf(text: string): Token[] {
   return Array.from(text.matchAll(TOKEN), (match) => ({
-    norm: match[0].toLowerCase(),
+    norm: foldLetters(match[0].toLowerCase()),
     start: match.index,
     end: match.index + match[0].length,
   }));

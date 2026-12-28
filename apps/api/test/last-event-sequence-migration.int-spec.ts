@@ -2,7 +2,7 @@ import type { Server } from 'node:http';
 import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import { QueryTypes } from 'sequelize';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { MutationService } from '../src/common/mutation/mutation.service';
 import { DATABASE } from '../src/database/database.module';
 import type { Database } from '../src/database/database';
@@ -10,14 +10,13 @@ import { createMigrator, shippedMigrationNames } from '../src/database/migrator'
 import { StudyEvent } from '../src/database/models/study-event.model';
 import { Study } from '../src/database/models/study.model';
 import { User } from '../src/database/models/user.model';
-import {
-  importCorpus,
-  readCorpusArtifact,
-} from '../src/modules/bible-content/corpus/corpus-importer';
-import { ENGWEBP_RELEASE } from '../src/modules/bible-content/corpus/engwebp-release';
 import { createTestApp } from './app';
+import { importCorpora } from './support/corpora';
 import { withAllDropsAllowed } from './support/study-data-drop';
 import { MutationProbeModule } from './support/mutation-probe';
+
+// Putting both translations back takes seconds, and longer on CI.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const MIGRATION = '20261001074053_add_study_last_event_sequence.ts';
 
@@ -41,7 +40,7 @@ describe('migration: study.last_event_sequence backfill', () => {
     // Back to latest even if an assertion failed while the column was dropped. Reverting to this
     // migration also reverted the later corpus migration, so the corpus is imported again.
     await createMigrator(db).up();
-    await importCorpus(db, readCorpusArtifact(ENGWEBP_RELEASE), ENGWEBP_RELEASE);
+    await importCorpora(db);
     await StudyEvent.destroy({ where: { ownerId: userId } });
     await Study.destroy({ where: { ownerId: userId } });
     await User.destroy({ where: { id: userId } });

@@ -2,7 +2,7 @@ import { readdirSync } from 'node:fs';
 import path from 'node:path';
 import { studySearchText, studyTitleSortKey, tagKey } from '@bible-artisan/contracts';
 import { QueryTypes } from 'sequelize';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { loadEnv } from '../src/config/env';
 import { createDatabase, type Database } from '../src/database/database';
 import { createMigrator, MIGRATIONS_DIR, shippedMigrationNames } from '../src/database/migrator';
@@ -11,7 +11,11 @@ import {
   readCorpusArtifact,
 } from '../src/modules/bible-content/corpus/corpus-importer';
 import { ENGWEBP_RELEASE } from '../src/modules/bible-content/corpus/engwebp-release';
+import { importCorpora } from './support/corpora';
 import { withAllDropsAllowed, withStudyDataDropAllowed } from './support/study-data-drop';
+
+// Putting both translations back takes seconds, and longer on CI.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 const CORPUS_MIGRATION = '20261001094438_create_bible_corpus.ts';
 const SEARCH_MIGRATION = '20261001115256_add_bible_verse_search_vector.ts';
@@ -163,9 +167,15 @@ describe('migration reversibility', () => {
   afterAll(async () => {
     // Guarantee latest is restored even if an assertion above throws mid-test.
     await createMigrator(db).up();
-    await importCorpus(db, readCorpusArtifact(ENGWEBP_RELEASE), ENGWEBP_RELEASE);
+    await importCorpora(db);
     await db.close();
   });
+
+  const activeEditions = (): Promise<{ code: string }[]> =>
+    db.query<{ code: string }>(
+      'SELECT code FROM bible_edition WHERE activated_at IS NOT NULL ORDER BY code',
+      { type: QueryTypes.SELECT },
+    );
 
   async function columns(tables: string[]): Promise<string[]> {
     const rows = await db.query<{ c: string }>(
@@ -274,6 +284,7 @@ describe('migration reversibility', () => {
       expect(await recordedMigrations(db)).toStrictEqual([]);
     } finally {
       await migrator.up();
+      // One translation is enough for the tests below, and quicker; `afterAll` brings back both.
       await importCorpus(db, readCorpusArtifact(ENGWEBP_RELEASE), ENGWEBP_RELEASE);
     }
   });
@@ -886,6 +897,8 @@ describe('migration reversibility', () => {
       await migrator.down({ to: MOVED_AI_EDGES_MIGRATION });
       expect(await suggestionKey()).toStrictEqual(['(suggestion_id IS NOT NULL)']);
       await migrator.up();
+      const [next] = shippedMigrationNames().filter((name) => name > MOVED_AI_EDGES_MIGRATION);
+      if (next) await migrator.down({ to: next });
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(MOVED_AI_EDGES_MIGRATION);
 
@@ -1543,6 +1556,8 @@ describe('migration reversibility', () => {
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(SEARCH_MIGRATION);
       const tablesBefore = await publicTables(db, DOMAIN_TABLES);
+      const editionsBefore = await activeEditions();
+      expect(editionsBefore).toContainEqual({ code: ENGWEBP_RELEASE.code });
 
       // Every migration's `down` commits on its own, so the first corpus-bound one run on the way
       // to the corpus (the search index) must refuse too, or this would leave a half-reverted
@@ -1557,11 +1572,7 @@ describe('migration reversibility', () => {
       expect(await recordedMigrations(db)).toStrictEqual(before);
       expect(await publicTables(db, DOMAIN_TABLES)).toStrictEqual(tablesBefore);
       expect(await references()).toStrictEqual(referencesBefore);
-      const [active] = await db.query<{ n: number }>(
-        `SELECT count(*)::int AS n FROM bible_edition WHERE activated_at IS NOT NULL`,
-        { type: QueryTypes.SELECT },
-      );
-      expect(active).toStrictEqual({ n: 1 });
+      expect(await activeEditions()).toStrictEqual(editionsBefore);
     } finally {
       await migrator.up();
     }
