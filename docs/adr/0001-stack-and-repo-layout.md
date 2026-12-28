@@ -870,6 +870,17 @@ The user asked for a choice of translation. The American Standard Version (1901)
 
 **Default.** `GET /v1/bible/translations` lists the WEB first, and what comes first is what opens until the user chooses otherwise in Settings. Readiness still requires only the WEB: without the ASV the app works and does not offer it. `pnpm corpus:import` imports both and re-checks the stored checksum of each, so a deployment must run it.
 
+## Addendum (2026-12-28): emails about the account
+
+The app emails the user when their password or email changes, when someone signs in on a new device, and, if they ask for it, once a week while their studies wait. **It is off until an email service is configured** (`EMAIL_PROVIDER=resend` with `RESEND_API_KEY`, `EMAIL_FROM` and `WEB_APP_URL`, for the API and the worker). Until then nothing is queued and Settings does not offer the choices. Sign-in codes still go through the OTP provider.
+
+- **Outbox.** `notification_email` rows are written in the transaction of the change they tell about, so a change that rolls back tells nobody. The worker claims due rows with `SKIP LOCKED`, sends them, and deletes them. A refused email is retried for 23 hours, inside the 24 hours that Resend remembers an `Idempotency-Key` (the row's id), then dropped.
+- **Who gets them.** Only an address the user has confirmed (`user.auth_subject`). Signing up does not ask for that, so an unconfirmed address could be a stranger's. An email change is told to the address the account leaves.
+- **What they say.** Never a study's title or content, because email is not private. Logs carry ids, kinds, counts and statuses, never an address.
+- **Choices.** `sign_in_emails` (on) and `reminder_emails` (off) are preferences. Notices of a changed password or email cannot be turned off, since they are how an owner learns of a takeover.
+- **New device** means a device label this account has no session for, so a second "Chrome on Mac" is not noticed.
+- **Reminders** stop after five weeks without any work.
+
 ## Notes
 
 - **TypeScript is pinned to 6.0.x, not 7.x.** TypeScript 7 is the native (Go) compiler, and `typescript-eslint` 8.x supports `<6.1`. Revisit when type-aware lint supports 7.
