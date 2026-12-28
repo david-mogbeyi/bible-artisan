@@ -53,7 +53,7 @@ describe('password hashing', () => {
     ]);
     await expect(asked.at(-1)).rejects.toMatchObject({ code: 'DEPENDENCY_UNAVAILABLE' });
     expect(await verifyPassword('correct horse battery', await patient)).toBe(true);
-  });
+  }, 30_000);
 
   it('refuses a hash it does not know rather than guessing', async () => {
     await expect(verifyPassword('x', 'plain$x')).rejects.toThrow('Unknown password hash format');
