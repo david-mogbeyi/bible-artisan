@@ -138,8 +138,9 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
       for (;;) {
         if (userIsMoving()) return;
         if (!known) {
-          // Read outside the view lane: nothing the user does waits for it.
-          const graph = await refetchGraph();
+          // Read outside the view lane, so nothing the user does waits for it, and not into the
+          // shared cache, where it could undo something saved while it was on its way.
+          const graph = await fetchGraph(studyId);
           known = {
             revision: graph.viewRevision,
             live: new Set(graph.nodes.map((node) => node.id)),
@@ -180,7 +181,7 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
     } finally {
       keepingOthers.current = false;
     }
-  }, [acknowledge, refetchGraph, store, studyId]);
+  }, [acknowledge, store, studyId]);
 
   // `flush` and `send` call each other; a ref breaks the cycle without re-creating either.
   const flushRef = useRef<(options?: SendOptions) => Promise<void>>(async () => {});

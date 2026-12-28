@@ -100,6 +100,7 @@ export function SelectionBar({
   onClear,
   captureButtonRef,
   capturedActions,
+  sticky = false,
 }: {
   passage: BiblePassageResponse;
   payload: AnchorSelection | 'not_contiguous' | null;
@@ -109,6 +110,8 @@ export function SelectionBar({
   captureButtonRef: RefObject<HTMLButtonElement | null>;
   /** What can be done with the captured anchor (BIB-24: Highlight, Add note in a study). */
   capturedActions?: (captured: CaptureAnchorResponse) => ReactNode;
+  /** Beside a study: stays in view over the verses while something is selected (globals.css). */
+  sticky?: boolean;
 }) {
   const ready = payload !== null && payload !== 'not_contiguous';
   const quote = ready && payload.quote !== '' ? `“${payload.quote}”` : '';
@@ -120,14 +123,19 @@ export function SelectionBar({
   return (
     <section
       aria-label="Selection"
-      className="flex flex-col gap-2 rounded border border-line px-3 py-2"
+      className={`flex flex-col gap-2 rounded-control border border-line bg-surface px-3 py-2 ${
+        sticky && payload !== null ? 'selection-stuck' : ''
+      }`}
     >
       {/* Announced through the reader's live region (`selectionAnnouncement`), not here. */}
       <p className="truncate font-semibold">{selectionSummary(passage, payload)}</p>
-      {/* A no-break space keeps the row's height when there is no quote. */}
-      <p className="truncate font-serif" aria-hidden={quote === '' ? true : undefined}>
-        {quote || '\u00a0'}
-      </p>
+      {/* A no-break space keeps the row's height when there is no quote. Beside a study there is no
+          room to keep it, nor to say the quote twice once it is captured. */}
+      {sticky && (quote === '' || capture.status === 'captured') ? null : (
+        <p className="truncate font-serif" aria-hidden={quote === '' ? true : undefined}>
+          {quote || '\u00a0'}
+        </p>
+      )}
       <div className="flex flex-wrap gap-2">
         <button
           type="button"

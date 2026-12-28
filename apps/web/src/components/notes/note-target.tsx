@@ -2,8 +2,8 @@
 
 import type { NoteResponse, NoteSummary } from '@bible-artisan/contracts';
 import { useQuery } from '@tanstack/react-query';
-import Link from 'next/link';
-import { fetchTranslations, bibleHref, TRANSLATIONS_QUERY_KEY } from '@/lib/bible';
+import { PassageLink } from '@/components/bible/passage-link';
+import { fetchTranslations, TRANSLATIONS_QUERY_KEY } from '@/lib/bible';
 import { AnchorQuote } from '@/components/bible/anchor-quote';
 import { anchorProblemText } from '@/components/bible/study-highlights';
 
@@ -54,13 +54,14 @@ export function NoteScriptureTarget({ note, studyId }: { note: NoteResponse; stu
       )}
       <AnchorQuote anchor={targetAnchor} label={label} editionName={editionName} />
       {target.reference ? (
-        <Link
-          href={bibleHref(target.reference.id, studyId)}
+        <PassageLink
+          referenceId={target.reference.id}
+          studyId={studyId}
           className="self-start text-link underline"
         >
           {target.problem ? 'Reselect' : 'Read'}{' '}
           <span className="sr-only">{target.reference.label}</span>
-        </Link>
+        </PassageLink>
       ) : null}
     </section>
   );

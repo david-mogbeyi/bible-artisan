@@ -7,11 +7,10 @@ import type {
   SummaryItem,
 } from '@bible-artisan/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { Fragment, type ReactNode, useId, useState } from 'react';
+import { PassageLink } from '@/components/bible/passage-link';
 import { fetchStudySummary, requestStudySummary, studySummaryQueryKey } from '@/lib/ai';
 import { ApiError } from '@/lib/api-client';
-import { bibleHref } from '@/lib/bible';
 import { useGraphViewStore } from '@/lib/graph-store';
 import { listNodes, nodeOptionText, nodesQueryKey } from '@/lib/nodes';
 import { listNotes, notesQueryKey } from '@/lib/notes';
@@ -130,9 +129,9 @@ export function StudySummaryPanel({
         if (!ref.referenceId) return `${ref.label}${quote}`;
         return (
           <>
-            <Link href={bibleHref(ref.referenceId, studyId)} className="text-link underline">
+            <PassageLink referenceId={ref.referenceId} studyId={studyId}>
               {ref.label}
-            </Link>
+            </PassageLink>
             {quote}
           </>
         );

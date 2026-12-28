@@ -597,13 +597,22 @@ function AskQuestion({
   const store = useGraphViewStore();
   const queryClient = useQueryClient();
   const inputId = useId();
-  const [open, setOpen] = useState(false);
-  const [text, setText] = useState('');
+  // Following a link to another study and back must not lose a half-written question. It is kept in
+  // this page's memory only, with the study's other data, so signing out drops it too.
+  const draftKey = ['question-draft', study.id];
+  const [text, setTextState] = useState(() => queryClient.getQueryData<string>(draftKey) ?? '');
+  const [open, setOpen] = useState(text !== '');
+  const setText = (next: string) => {
+    setTextState(next);
+    queryClient.setQueryDefaults(['question-draft'], { gcTime: Infinity });
+    queryClient.setQueryData(draftKey, next);
+  };
   const [problem, setProblem] = useState<{ text: string; retry?: boolean } | null>(null);
   const [linking, setLinking] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const opener = useRef<HTMLButtonElement>(null);
-  const wasOpen = useRef(false);
+  /** Opened with a kept draft, the form takes no focus by itself. */
+  const wasOpen = useRef(open);
   const add = useAddNode(study.id);
   const busy = add.pending || linking;
   // A half-written question survives moving to another step; it is linked to the step it is sent from.
@@ -615,8 +624,9 @@ function AskQuestion({
   }, [onUnsavedChange, unsaved]);
 
   useEffect(() => {
+    if (open === wasOpen.current) return;
     if (open) input.current?.focus();
-    else if (wasOpen.current) opener.current?.focus();
+    else opener.current?.focus();
     wasOpen.current = open;
   }, [open]);
 
@@ -689,7 +699,16 @@ function AskQuestion({
 
   if (!open) {
     return (
-      <button type="button" ref={opener} onClick={() => setOpen(true)} className="btn self-start">
+      <button
+        type="button"
+        ref={opener}
+        onClick={() => {
+          // Text kept from a Cancel is a draft again.
+          setText(text);
+          setOpen(true);
+        }}
+        className="btn self-start"
+      >
         <HelpCircle aria-hidden="true" className="size-4" />
         Ask a new question
       </button>
@@ -730,7 +749,15 @@ function AskQuestion({
         >
           {busy ? 'Adding…' : 'Add question'}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="btn btn-sm">
+        <button
+          type="button"
+          onClick={() => {
+            // Still here if it is opened again on this visit, but not carried to the next one.
+            queryClient.setQueryData(draftKey, '');
+            setOpen(false);
+          }}
+          className="btn btn-sm"
+        >
           Cancel
         </button>
       </div>

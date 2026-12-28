@@ -23,12 +23,12 @@ import {
   updateNodeRequestSchema,
 } from '@bible-artisan/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { PassageLink } from '@/components/bible/passage-link';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { invalidateGraph } from '@/lib/graph';
 import { ApiError } from '@/lib/api-client';
-import { bibleHref, fetchTranslations, TRANSLATIONS_QUERY_KEY } from '@/lib/bible';
+import { fetchTranslations, TRANSLATIONS_QUERY_KEY } from '@/lib/bible';
 import {
   fetchNode,
   formatNodeTime,
@@ -400,9 +400,9 @@ function ScriptureContent({
       <Row label="Passage">
         {reference.label}
         <span className="block">
-          <Link href={bibleHref(reference.id, studyId)} className="text-link underline">
+          <PassageLink referenceId={reference.id} studyId={studyId}>
             Open in reader <span className="sr-only">{reference.label}</span>
-          </Link>
+          </PassageLink>
         </span>
       </Row>
       {edition ? <Row label="Translation">{edition.name}</Row> : null}

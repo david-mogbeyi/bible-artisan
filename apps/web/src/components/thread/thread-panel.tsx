@@ -9,8 +9,8 @@ import type {
 import { useInfiniteQuery } from '@tanstack/react-query';
 import Link from 'next/link';
 import { type MouseEvent, useId, useMemo, useState } from 'react';
+import { PassageLink } from '@/components/bible/passage-link';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
-import { bibleHref } from '@/lib/bible';
 import { useOptionalGraphViewStore } from '@/lib/graph-store';
 import {
   fetchThreadPage,
@@ -187,7 +187,7 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
         {primary.delayedSync ? <span>Synced later</span> : null}
         {primary.visibility === 'internal' ? <span>Internal record</span> : null}
         {primary.actorKind === 'ai' ? <span>AI suggested</span> : null}
-        {target?.deleted ? <span>No longer in the graph</span> : null}
+        {target?.deleted ? <span>No longer in this study</span> : null}
       </p>
       <div className="flex flex-wrap gap-4 text-sm">
         {target?.kind === 'node' && !target.deleted ? (
@@ -200,9 +200,9 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
           </Link>
         ) : null}
         {target?.kind === 'reference' && study.lifecycle === 'active' ? (
-          <Link href={bibleHref(target.id, study.id, primary.id)} className="text-link underline">
+          <PassageLink referenceId={target.id} studyId={study.id} eventId={primary.id}>
             Open passage
-          </Link>
+          </PassageLink>
         ) : null}
         <button
           type="button"

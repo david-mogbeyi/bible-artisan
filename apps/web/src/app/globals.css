@@ -67,11 +67,11 @@
 
 :root {
   color-scheme: light;
-  /* WCAG 2.4.11 (BIB-53): below 900 px the study's tab list sticks to the top; it measures itself
+  /* WCAG 2.4.11 (BIB-53): the top bar always sticks to the top, and below 900 px the study's tab list sticks under it; it measures itself
      into this variable so a control scrolled into view by focus is never hidden under it. The 8px
      beyond it keeps the whole focus ring (2px outline, 2px offset) on screen, also when the list
      isn't sticky (200% text on a phone). */
-  scroll-padding-top: calc(var(--workspace-tabs-height, 0px) + 8px);
+  scroll-padding-top: calc(var(--shell-header-height) + var(--workspace-tabs-height, 0px) + 8px);
   --shell-header-height: 3.5rem;
 }
 
@@ -333,12 +333,27 @@ body {
       min-block-size: 0;
     }
     .study-side-body {
+      /* Holds its visually hidden text, which would otherwise make the page itself scroll. */
+      position: relative;
       flex: 1;
       min-block-size: 0;
       overflow-y: auto;
       /* Room for the cards' shadows and focus rings inside the scroller. */
       margin: -0.25rem;
       padding: 0.25rem 0.25rem 1rem;
+    }
+    /* What is selected in the Read tab, and what can be done with it, stay over the verses. The
+       scroller keeps that much room so a focused verse is never under the bar (WCAG 2.4.11). */
+    .selection-stuck {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 10;
+      max-block-size: min(24rem, 42dvh);
+      overflow-y: auto;
+      box-shadow: var(--shadow-popover);
+    }
+    .study-side-body:has(.selection-stuck) {
+      scroll-padding-top: calc(min(24rem, 42dvh) + 0.75rem);
     }
   }
 
