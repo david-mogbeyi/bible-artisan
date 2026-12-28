@@ -372,7 +372,7 @@ describe('GraphSection (BIB-28)', () => {
         .join(' ');
     const node = canvasNode('Question: What is conscience?, Open');
     expect(described(node)).toBe(
-      'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Delete asks before deleting it. Escape clears the selection.',
+      'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.',
     );
     const edge = canvas().querySelector('.react-flow__edge');
     expect(edge && described(edge)).toBe(

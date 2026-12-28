@@ -5,6 +5,7 @@ import {
   type Branch,
   type GraphResponse,
   NODE_TYPE_NAMES,
+  type NodeSummary,
   STUDY_NODE_TYPES,
   type StudyResponse,
   type Viewport,
@@ -25,8 +26,10 @@ import {
 import {
   Component,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   useCallback,
+  useContext,
   useEffect,
   useId,
   useMemo,
@@ -36,6 +39,7 @@ import {
 } from 'react';
 import { SceneDefs } from '@/components/scene/block';
 import { Maximize, Minus, Pause, Play, Plus, ScanSearch } from 'lucide-react';
+import { OpenPassageContext } from '@/components/bible/passage-link';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { useItemDeletion } from '@/components/nodes/use-item-deletion';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
@@ -80,6 +84,7 @@ import {
   type ConnectPrefill,
 } from './connect-dialog';
 import { GraphListView } from './graph-list-view';
+import { type ItemAction, ItemMenu } from './item-menu';
 import { NODE_TYPES } from './graph-node';
 import { Popover } from './popover';
 import { EDGE_TYPES, SceneGround } from './scene-wire';
@@ -91,10 +96,10 @@ export const GRAPH_COPY = {
   readOnly: "Read-only study: the layout can't be changed.",
   narrow: 'Moving items needs a wider screen. Everything is also in the Items tab.',
   instructions:
-    'Tab moves between items. Enter opens an item. Arrow keys move the selected item. Delete asks before deleting the item. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Items tab.',
+    'Tab moves between items. Enter opens an item. Arrow keys move the selected item. Delete asks before deleting the item. Shift+F10 or a right-click opens its quick actions. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Items tab.',
   /** Read-only (archived, trashed or narrow): nothing about moving; the reason is described too. */
   readOnlyInstructions:
-    'Tab moves between items. Enter opens an item. Escape clears the selection. Shift+click adds to the selection. Items cannot be moved here. Everything here is also in the Items tab.',
+    'Tab moves between items. Enter opens an item. Shift+F10 or a right-click opens its quick actions. Escape clears the selection. Shift+click adds to the selection. Items cannot be moved here. Everything here is also in the Items tab.',
   refreshFailed: "Couldn't refresh the graph. It may be out of date.",
   arrangeLimit: `Arrange works on up to ${MAX_ARRANGE_NODES} items.`,
   applied: 'Arrangement applied.',
@@ -112,6 +117,12 @@ export const GRAPH_COPY = {
   drawFailed: "The graph couldn't be drawn.",
   skipCanvas: 'Skip the canvas',
   afterCanvas: 'End of the canvas',
+  menuOpen: 'Open',
+  menuOpenEdit: 'Open and edit',
+  menuRead: 'Read the chapter',
+  menuConnect: 'Connect to…',
+  menuFocus: "Show only what's linked",
+  menuDelete: 'Delete…',
   deleteOne: 'Items are deleted one at a time. Select only the one to delete.',
 } as const;
 
@@ -121,8 +132,8 @@ export const GRAPH_COPY = {
  */
 function canvasAriaLabels(movable: boolean): Partial<AriaLabelConfig> {
   const node = movable
-    ? 'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Delete asks before deleting it. Escape clears the selection.'
-    : 'Enter or Space selects this item and opens it in the Items tab. Escape clears the selection.';
+    ? 'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.'
+    : 'Enter or Space selects this item and opens it in the Items tab. Shift+F10 opens its quick actions. Escape clears the selection.';
   return {
     'node.a11yDescription.default': node,
     'node.a11yDescription.keyboardDisabled': node,
@@ -271,6 +282,13 @@ interface Arrangement {
   label: string | null;
   /** The whole scene, moved onto the angled grid. */
   tidy: boolean;
+}
+
+interface OpenMenu {
+  nodeId: string;
+  at: XY;
+  /** The item on the canvas, which takes focus back. */
+  element: HTMLElement;
 }
 
 interface OpenConnect {
@@ -867,7 +885,79 @@ function GraphCanvas({
     else deletion.ask(node, element ?? canvasRef.current);
   }
 
+  const openPassage = useContext(OpenPassageContext);
+  const [menu, setMenu] = useState<OpenMenu | null>(null);
+  // Not while a layout is previewed or the study replayed: those only show.
+  const menuAllowed = !preview && !replay;
+  const openMenu = useCallback(
+    (nodeId: string, element: HTMLElement, at: XY) => {
+      // The item it is about is picked, as a click would, unless it is among the picked ones.
+      const { selectedNodeIds: picked, select } = store.getState();
+      if (!picked.includes(nodeId)) select([nodeId], 'canvas');
+      setMenu({ nodeId, at, element });
+    },
+    [store],
+  );
+  const onNodeContextMenu = useCallback(
+    (event: ReactMouseEvent, node: GraphFlowNode) => {
+      if (!menuAllowed) return;
+      event.preventDefault();
+      openMenu(node.id, event.currentTarget as HTMLElement, { x: event.clientX, y: event.clientY });
+    },
+    [menuAllowed, openMenu],
+  );
+  const menuNode = menu ? nodesById.get(menu.nodeId) : undefined;
+
+  function menuActions(node: NodeSummary, element: HTMLElement): ItemAction[] {
+    const { referenceId } = node;
+    const actions: ItemAction[] = [
+      {
+        label: editable ? GRAPH_COPY.menuOpenEdit : GRAPH_COPY.menuOpen,
+        run: () => store.getState().select([node.id], 'graph', { focusDetail: true }),
+      },
+    ];
+    if (referenceId && openPassage) {
+      actions.push({
+        label: GRAPH_COPY.menuRead,
+        run: () => openPassage(referenceId, { kind: 'study' }),
+      });
+    }
+    if (editable && graph.nodes.length >= 2) {
+      actions.push({
+        label: GRAPH_COPY.menuConnect,
+        run: () => openConnect({ fromId: node.id, toId: null }, element),
+      });
+    }
+    if (graph.edges.some((edge) => [edge.sourceNodeId, edge.targetNodeId].includes(node.id))) {
+      actions.push({
+        label: GRAPH_COPY.menuFocus,
+        run: () => store.getState().setFocus({ nodeId: node.id, depth: FOCUS_DEPTH }),
+      });
+    }
+    if (editable) {
+      actions.push({
+        label: GRAPH_COPY.menuDelete,
+        run: () => deletion.ask(node, element),
+        danger: true,
+      });
+    }
+    return actions;
+  }
+
+  /** The keyboard's way to a right-click, which not every browser and system has of its own. */
+  function onMenuKey(event: KeyboardEvent<HTMLDivElement>) {
+    const element = (event.target as Element).closest<HTMLElement>('.react-flow__node');
+    const id = element?.dataset.id;
+    if (!menuAllowed || !element || !id) return;
+    event.preventDefault();
+    const box = element.getBoundingClientRect();
+    openMenu(id, element, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'ContextMenu' || (event.key === 'F10' && event.shiftKey)) {
+      return onMenuKey(event);
+    }
     if (event.key === 'Delete' || event.key === 'Backspace') return onDeleteKey(event);
     if (event.key !== 'Escape') return;
     if (preview) {
@@ -1281,6 +1371,7 @@ function GraphCanvas({
                   nodeTypes={NODE_TYPES}
                   edgeTypes={EDGE_TYPES}
                   onNodesChange={onNodesChange}
+                  onNodeContextMenu={onNodeContextMenu}
                   minZoom={MIN_ZOOM}
                   maxZoom={MAX_ZOOM}
                   fitView={!openingViewport && wide}
@@ -1348,6 +1439,18 @@ function GraphCanvas({
           />
         </div>
       )}
+      {menu && menuNode ? (
+        <ItemMenu
+          label={`Quick actions for ${nodeOptionText(menuNode)}`}
+          heading={`${NODE_TYPE_NAMES[menuNode.type]}: ${menuNode.label}`}
+          at={menu.at}
+          actions={menuActions(menuNode, menu.element)}
+          onClose={() => {
+            setMenu(null);
+            menu.element.focus({ preventScroll: true });
+          }}
+        />
+      ) : null}
       {deletion.dialog}
       {connect && editable ? (
         <ConnectDialog
