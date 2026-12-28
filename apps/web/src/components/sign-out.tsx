@@ -98,7 +98,7 @@ export function SignOut({ accountId }: { accountId: string }) {
 }
 
 const DIALOG =
-  'm-auto max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-popover backdrop:bg-ink/30';
+  'm-auto max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-popover backdrop:bg-black/40';
 
 /** The way that loses nothing has the focus. */
 function SignOutDialog({
