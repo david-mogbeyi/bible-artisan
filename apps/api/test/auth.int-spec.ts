@@ -306,10 +306,14 @@ describe('emailed codes and sessions', () => {
   it('creates at most one session when two correct verifications race', async () => {
     const email = newEmail();
     const { challengeId, code } = await start(email);
+    // The provider takes the code both times, so only our own challenge can refuse one.
+    const verify = vi.spyOn(provider, 'verify').mockResolvedValue({ status: 'ok', subject: email });
     const results = await Promise.all([
       http().post('/v1/auth/password/reset').send({ challengeId, code, password: PASSWORD }),
       http().post('/v1/auth/password/reset').send({ challengeId, code, password: PASSWORD }),
     ]);
+    expect(verify).toHaveBeenCalledTimes(2);
+    verify.mockRestore();
     expect(results.map((r) => r.status).sort()).toStrictEqual([200, 422]);
     const user = await User.findOne({ where: { normalizedEmail: email }, rejectOnEmpty: true });
     expect(await AuthSession.count({ where: { userId: user.id } })).toBe(1);
