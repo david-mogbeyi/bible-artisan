@@ -7,7 +7,9 @@ values themselves live in `apps/web/src/app/globals.css` (`@theme`); this page s
 ## Principles
 
 1. **The study is the illustration.** Pictures show real items, never decoration. Everything around the
-   scene stays quiet.
+   scene stays quiet. Outside a study a block stands for the reader's own item (Home's last passage,
+   question and conclusion; what New study will open with), for the place it leads to, or on the sign-in
+   page for the steps of a study. An item that does not exist yet is faint and says so.
 2. **Ink outlines what you can press.** Buttons have an ink outline and a hard ink shadow that collapses
    when pressed. Plain cards have a thin line and a soft shadow.
 3. **Leaf means "this one".** The primary action and the current thing are leaf green under ink text. There
@@ -40,7 +42,9 @@ titles at weight 800. No all-caps labels. Literata only for Scripture, from 17px
 ## Building blocks (classes in `globals.css`)
 
 `btn` (`btn-sm`, `btn-primary`), `card`, `panel` (a card with padding), `well` (an inset group), `tag`,
-`chip`, `verse-card`, `note-card`, `workspace-tab`, `section-label`. Icons are lucide, 16px beside text,
+`chip`, `verse-card`, `note-card`, `workspace-tab`, `section-label`, `page` (the column of every page but the
+study). `StillBlock` with `scene-ground` and `still-label` draws an item outside the canvas, and
+`StudyCard` a study in a list, with a folder that keeps its colour everywhere. Icons are lucide, 16px beside text,
 hidden from screen readers when the words are there.
 
 ## The scene
@@ -59,6 +63,8 @@ Motion shows what changed: a new block drops in, dots run along the selected ite
 glides to the chosen step. Nothing loops. With reduced motion the camera jumps and nothing else moves.
 
 ## Layout
+
+Pages other than the study are one centred column of cards, up to 62rem wide.
 
 From 900px the study fills the window: the sheet with the scene, and a side panel of tabs. From 1240px the
 list of studies stands on the left. Below 900px everything stacks in one column and the places move behind
