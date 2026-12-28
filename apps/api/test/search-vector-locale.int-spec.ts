@@ -4,11 +4,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadEnv } from '../src/config/env';
 import { createDatabase, type Database } from '../src/database/database';
 import { migrateToLatest } from '../src/database/migrator';
-import {
-  importCorpus,
-  readCorpusArtifact,
-} from '../src/modules/bible-content/corpus/corpus-importer';
 import { CORPUS_RELEASES } from '../src/modules/bible-content/corpus/releases';
+import { importCorpora } from './support/corpora';
 import { CANDIDATES_SQL } from '../src/modules/bible-content/search/search.service';
 import { tokenize } from '../src/modules/bible-content/search/search-text';
 import {
@@ -87,9 +84,7 @@ describe('search_vector is locale-independent (BIB-16)', () => {
     // importer writes through them. `main` is only queried with raw SQL.
     cLocale = createDatabase(url.toString());
     await migrateToLatest(cLocale);
-    for (const release of CORPUS_RELEASES) {
-      await importCorpus(cLocale, readCorpusArtifact(release), release);
-    }
+    await importCorpora(cLocale);
   }, 300_000);
 
   // DROP DATABASE forces a checkpoint, which can outlast the default 10 s hook timeout after a
