@@ -93,6 +93,17 @@ export class NodesController {
     return this.nodes.restore(ownerId, studyId, nodeId, mutation);
   }
 
+  /** "Change to…": a node of another type that takes this one's place, or stands beside it. */
+  @Post(':nodeId/convert')
+  convert(
+    @CurrentUserId() ownerId: string,
+    @Param('studyId', ParseResourceIdPipe) studyId: string,
+    @Param('nodeId', ParseResourceIdPipe) nodeId: string,
+    @MutationRequest() mutation: MutationRequestInfo,
+  ): Promise<MutationResult> {
+    return this.nodes.convert(ownerId, studyId, nodeId, mutation);
+  }
+
   /** BIB-61: a new node with this one's current content and nothing else. */
   @Post(':nodeId/duplicate')
   duplicate(

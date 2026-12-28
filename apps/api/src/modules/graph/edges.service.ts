@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type ConvertNodeResponse,
   createEdgeRequestSchema,
   type CreateEdgeResponse,
   EDGE_ENDPOINT_DELETED,
@@ -173,6 +174,69 @@ export async function connectNodes(
     },
   });
   return { outcome: 'created', edge, event };
+}
+
+/**
+ * Whether a live edge stands where this removed one would come back: the same endpoints and type,
+ * or the same accepted AI suggestion (moved to another node when this edge's node changed type).
+ */
+export async function hasLiveTwin(m: StudyMutation, edge: StudyEdge): Promise<boolean> {
+  const twin = await StudyEdge.findOne({
+    where: {
+      studyId: m.studyId,
+      ownerId: m.ownerId,
+      deletedAt: null,
+      [Op.or]: [
+        {
+          sourceNodeId: edge.sourceNodeId,
+          targetNodeId: edge.targetNodeId,
+          type: edge.type,
+        },
+        ...(edge.suggestionId === null ? [] : [{ suggestionId: edge.suggestionId }]),
+      ],
+    },
+    attributes: ['id'],
+  });
+  return twin !== null;
+}
+
+/**
+ * When a node changes type and is replaced (`NodesService.convert`): its just-removed edges, made
+ * again on the node that takes its place with the same direction, type, note and AI provenance. An
+ * edge that must point to a question is dropped when the new node is not one. No event of its own:
+ * the type change's event counts them. Never above the cap, since each one replaces a removed edge.
+ */
+export async function moveEdges(
+  m: StudyMutation,
+  removed: readonly StudyEdge[],
+  from: string,
+  to: Pick<StudyNode, 'id' | 'type'>,
+): Promise<{ movedCount: number; dropped: ConvertNodeResponse['droppedEdges'] }> {
+  const dropped: ConvertNodeResponse['droppedEdges'] = [];
+  const moved = removed.flatMap((edge) => {
+    const source = edge.sourceNodeId === from ? to.id : edge.sourceNodeId;
+    const target = edge.targetNodeId === from ? to.id : edge.targetNodeId;
+    if (target === to.id && requiresQuestionTarget(edge.type) && to.type !== 'question') {
+      dropped.push({ edgeId: edge.id, type: edge.type, otherNodeId: source });
+      return [];
+    }
+    const swap = isSymmetricEdgeType(edge.type) && source > target;
+    return [
+      {
+        studyId: m.studyId,
+        ownerId: m.ownerId,
+        sourceNodeId: swap ? target : source,
+        targetNodeId: swap ? source : target,
+        type: edge.type,
+        note: edge.note,
+        origin: edge.origin,
+        suggestionId: edge.suggestionId,
+        acceptedBy: edge.acceptedBy,
+      },
+    ];
+  });
+  if (moved.length > 0) await StudyEdge.bulkCreate(moved, { transaction: m.transaction });
+  return { movedCount: moved.length, dropped };
 }
 
 function edgeFields(
@@ -499,17 +563,7 @@ export class EdgesService {
           },
         });
         if (liveEnds < 2) throw new EdgeRuleError(EDGE_ENDPOINT_DELETED);
-        const twin = await StudyEdge.findOne({
-          where: {
-            ...scope,
-            sourceNodeId: current.sourceNodeId,
-            targetNodeId: current.targetNodeId,
-            type: current.type,
-            deletedAt: null,
-          },
-          attributes: ['id'],
-        });
-        if (twin) throw new EdgeRuleError(EDGE_EXISTS);
+        if (await hasLiveTwin(m, current)) throw new EdgeRuleError(EDGE_EXISTS);
         const live = await StudyEdge.count({ where: { ...scope, deletedAt: null } });
         if (live >= MAX_EDGES_PER_STUDY) throw new EdgeRuleError(EDGE_LIMIT_EXCEEDED);
         const restored = await m.updateWithExpectedRevision(StudyEdge, {

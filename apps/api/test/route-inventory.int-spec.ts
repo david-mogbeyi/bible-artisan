@@ -342,6 +342,13 @@ const ROUTES: Record<string, Access> = {
       test: 'POST /v1/studies/:studyId/nodes/:nodeId/restore gives another user the same neutral 404 as an absent or malformed id, writing nothing',
     },
   },
+  'POST /v1/studies/:studyId/nodes/:nodeId/convert': {
+    access: 'private',
+    crossUserTest: {
+      file: 'node-conversion.int-spec.ts',
+      test: 'POST /v1/studies/:studyId/nodes/:nodeId/convert gives another user the same neutral 404 as an absent or malformed id, writing nothing',
+    },
+  },
   'POST /v1/studies/:studyId/nodes/:nodeId/duplicate': {
     access: 'private',
     crossUserTest: {

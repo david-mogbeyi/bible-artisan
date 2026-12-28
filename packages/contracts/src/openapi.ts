@@ -65,6 +65,8 @@ import {
   updateNoteRequestSchema,
 } from './note';
 import {
+  convertNodeRequestSchema,
+  convertNodeResponseSchema,
   createNodeRequestSchema,
   createNodeResponseSchema,
   deletedNodeListResponseSchema,
@@ -79,6 +81,7 @@ import {
   nodeResponseSchema,
   nodeRestoreResponseSchema,
   nodeStateRequestSchema,
+  restoreNodeRequestSchema,
   nodeVersionListResponseSchema,
   updateNodeRequestSchema,
 } from './node';
@@ -840,12 +843,24 @@ function buildDocument(): OpenApiDocument {
           },
         },
       },
-      '/studies/{studyId}/nodes/{nodeId}/restore': {
+      '/studies/{studyId}/nodes/{nodeId}/convert': {
         post: {
-          description: `Restores a deleted node (BIB-31) with the relationships its deletion removed, under their original ids, when the other end is live, no identical live relationship exists and the study is under the relationship cap; each one not restored is reported in skippedEdges with its reason and revision, and restoredEdges gives each restored one's new revision. A relationship skipped as duplicate or limit stays deleted but recoverable: POST /edges/{edgeId}/restore brings it back once the identical live relationship is gone or there is room, and the node's next delete and restore retries it; endpoint_deleted hands it to the other end, whose restore brings it back. A Scripture node whose passage already has a live canonical node comes back as its duplicate (canonicalNodeId). An established conclusion left without live support loses "Established by me" (establishmentClearedNodeIds); restore never sets a marker, a status or the main question. expectedRevision is the deleted node's. A live node is 422 NODE_NOT_DELETED; a study at the node cap 422 NODE_LIMIT_EXCEEDED. contentRevision moves. node_restored. ${NODE_MUTATION_RULES}`,
+          description: `Changes a node into another type (PRD section 12: a type never changes in place; "conversion creates a new node with a derived-from link"). to is the new type with its content, as for a create: scripture {referenceId}, question {text}, observation {text, observationKind}, thought {text}, conclusion {text} or source {source}. keepOriginal false: the original is deleted as DELETE does (original.deleted true, removedEdges, mainQuestionCleared) and the new node takes its place with its relationships (type, direction, note and AI provenance kept; movedEdgeCount), notes (movedNoteCount), canvas position and branches; an answers or raises_question relationship pointing at it is dropped when the new node is not a question (droppedEdges); a removed derived_from link comes back if the original is restored. keepOriginal true: the original keeps everything and the new node is connected to it as derived_from. The new node starts with its type's first status (open, tentative) and no "Established by me", keeps an ai origin, and is a separate copy when the study already holds the passage (canonicalNodeId). Undo with POST /nodes/{nodeId}/restore on the original, inPlaceOf the new node. expectedRevision is the original's; the study's revision moves (studyRevision). The same type is 422 NODE_TYPE_UNCHANGED, an unknown passage 422 REFERENCE_NOT_FOUND, a study at the node cap (keepOriginal true) 422 NODE_LIMIT_EXCEEDED. contentRevision moves. One created event of the new type, with convertedFromNodeId, convertedFromType, originalKept and counts. The response carries no text. ${NODE_MUTATION_RULES}`,
           security: sessionCookie,
           parameters: [idempotencyKeyHeader, studyIdParam, uuidPathParam('nodeId')],
-          requestBody: jsonBody('NodeStateRequest'),
+          requestBody: jsonBody('ConvertNodeRequest'),
+          responses: {
+            201: jsonResponse('The new node, without its text', 'ConvertNodeResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/studies/{studyId}/nodes/{nodeId}/restore': {
+        post: {
+          description: `Restores a deleted node (BIB-31) with the relationships its deletion removed, under their original ids, when the other end is live, no identical live relationship exists and the study is under the relationship cap; each one not restored is reported in skippedEdges with its reason and revision, and restoredEdges gives each restored one's new revision. A relationship skipped as duplicate or limit stays deleted but recoverable: POST /edges/{edgeId}/restore brings it back once the identical live relationship is gone or there is room, and the node's next delete and restore retries it; endpoint_deleted hands it to the other end, whose restore brings it back. A Scripture node whose passage already has a live canonical node comes back as its duplicate (canonicalNodeId). An established conclusion left without live support loses "Established by me" (establishmentClearedNodeIds); restore never sets a marker, a status or the main question. With inPlaceOf {nodeId, expectedRevision} (how a type change is undone and redone) that live node is deleted in the same transaction and its notes move to the restored one (replaced gives its new revision and removedEdges; absent or deleted 404, stale 409; node_deleted comes before node_restored). expectedRevision is the deleted node's. A live node is 422 NODE_NOT_DELETED; a study at the node cap 422 NODE_LIMIT_EXCEEDED. contentRevision moves. node_restored. ${NODE_MUTATION_RULES}`,
+          security: sessionCookie,
+          parameters: [idempotencyKeyHeader, studyIdParam, uuidPathParam('nodeId')],
+          requestBody: jsonBody('RestoreNodeRequest'),
           responses: {
             200: jsonResponse('The restored node, without its text', 'NodeRestoreResponse'),
             default: errorResponse,
@@ -1113,7 +1128,10 @@ function buildDocument(): OpenApiDocument {
         NodeVersionListResponse: toSchema(nodeVersionListResponseSchema),
         DuplicateNodeRequest: toSchema(duplicateNodeRequestSchema),
         DuplicateNodeResponse: toSchema(duplicateNodeResponseSchema),
+        ConvertNodeRequest: toInputSchema(convertNodeRequestSchema),
+        ConvertNodeResponse: toSchema(convertNodeResponseSchema),
         NodeStateRequest: toSchema(nodeStateRequestSchema),
+        RestoreNodeRequest: toSchema(restoreNodeRequestSchema),
         NodeDeleteResponse: toSchema(nodeDeleteResponseSchema),
         NodeRestoreResponse: toSchema(nodeRestoreResponseSchema),
         DeletedNodeListResponse: toSchema(deletedNodeListResponseSchema),

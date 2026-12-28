@@ -801,6 +801,16 @@ describe('buildOpenApiDocument', () => {
             'DuplicateNodeRequest',
           ),
         },
+        '/studies/{studyId}/nodes/{nodeId}/convert': {
+          post: noteOperation(
+            ['keepOriginal', 'derived_from', 'NODE_TYPE_UNCHANGED', 'inPlaceOf', ...MUTATION],
+            [idempotencyHeader, studyId, uuidParam('nodeId')],
+            201,
+            'The new node, without its text',
+            'ConvertNodeResponse',
+            'ConvertNodeRequest',
+          ),
+        },
         '/studies/{studyId}/nodes/{nodeId}/restore': {
           post: noteOperation(
             ['skippedEdges', 'NODE_NOT_DELETED', 'node_restored', ...MUTATION],
@@ -808,7 +818,7 @@ describe('buildOpenApiDocument', () => {
             200,
             'The restored node, without its text',
             'NodeRestoreResponse',
-            'NodeStateRequest',
+            'RestoreNodeRequest',
           ),
         },
         '/studies/{studyId}/nodes/{nodeId}': {
@@ -1197,7 +1207,10 @@ describe('buildOpenApiDocument', () => {
       'NodeVersionListResponse',
       'DuplicateNodeRequest',
       'DuplicateNodeResponse',
+      'ConvertNodeRequest',
+      'ConvertNodeResponse',
       'NodeStateRequest',
+      'RestoreNodeRequest',
       'NodeDeleteResponse',
       'NodeRestoreResponse',
       'DeletedNodeListResponse',
