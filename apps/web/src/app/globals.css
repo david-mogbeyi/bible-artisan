@@ -566,9 +566,6 @@ body {
     background: var(--color-binding);
     color: var(--color-on-binding);
   }
-  .shell-spine :focus-visible {
-    outline-color: var(--color-gilt);
-  }
   .shell-bar {
     display: flex;
     align-items: center;
@@ -845,6 +842,10 @@ body {
 :focus-visible {
   outline: 3px solid var(--color-focus);
   outline-offset: 2px;
+}
+/* Outside the layers like the rule above, which would win over it from inside one. */
+.shell-spine :focus-visible {
+  outline-color: var(--color-gilt);
 }
 
 /* The study canvas (React Flow, BIB-28), WCAG 2.2 AA (BIB-53). React Flow's own stylesheet removes
