@@ -23,6 +23,9 @@ interface CookieRequest {
 interface HeaderResponse {
   setHeader(name: string, value: string): void;
 }
+interface StatusResponse extends HeaderResponse {
+  status(code: number): unknown;
+}
 
 const clientOf = (req: CookieRequest): SignInClient => ({
   presentedToken: readSessionToken(req.headers.cookie),
@@ -62,20 +65,21 @@ export class AuthController {
     @Req() req: CookieRequest,
     @Res({ passthrough: true }) res: HeaderResponse,
   ): Promise<MeResponse> {
-    const { email, password } = parseBody(passwordSignInRequestSchema, body);
-    const { user, token } = await this.passwords.signIn(email, password, clientOf(req));
+    const { email, password, code } = parseBody(passwordSignInRequestSchema, body);
+    const { user, token } = await this.passwords.signIn(email, password, code, clientOf(req));
     this.setSession(res, token);
     return user;
   }
 
+  /** 204 without a session when the account also needs a code from an authenticator app. */
   @Post('password/reset')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
   async reset(
     @Body() body: unknown,
     @Req() req: CookieRequest,
-    @Res({ passthrough: true }) res: HeaderResponse,
-  ): Promise<MeResponse> {
+    @Res({ passthrough: true }) res: StatusResponse,
+  ): Promise<MeResponse | undefined> {
     const { challengeId, code, password } = parseBody(passwordResetRequestSchema, body);
     const { user, token } = await this.auth.resetPassword(
       challengeId,
@@ -83,6 +87,10 @@ export class AuthController {
       password,
       clientOf(req),
     );
+    if (token === null) {
+      res.status(204);
+      return undefined;
+    }
     this.setSession(res, token);
     return user;
   }

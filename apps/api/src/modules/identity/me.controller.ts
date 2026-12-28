@@ -35,6 +35,7 @@ import { CurrentSessionId, CurrentUserId } from './current-user.decorator';
 import { PasswordAuthService } from './password-auth.service';
 import { clearSessionCookie } from './session-cookie';
 import { SessionService } from './session.service';
+import { TwoStepService } from './two-step/two-step.service';
 
 interface HeaderResponse {
   setHeader(name: string, value: string): void;
@@ -49,6 +50,7 @@ export class MeController {
     private readonly auth: AuthService,
     private readonly passwords: PasswordAuthService,
     private readonly sessions: SessionService,
+    private readonly twoStep: TwoStepService,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -72,15 +74,17 @@ export class MeController {
     @CurrentUserId() userId: string,
     @CurrentSessionId() sessionId: string,
   ): Promise<AccountSecurityResponse> {
-    const [user, passwords, sessions] = await Promise.all([
+    const [user, passwords, sessions, twoStep] = await Promise.all([
       User.findByPk(userId),
       UserPassword.count({ where: { userId } }),
       this.sessions.list(userId),
+      this.twoStep.status(userId),
     ]);
     if (!user) throw new UnauthenticatedError();
     return {
       emailConfirmed: user.authSubject !== null,
       hasPassword: passwords > 0,
+      twoStep,
       devices: sessions.map((session) => ({
         id: session.id,
         label: session.deviceLabel,

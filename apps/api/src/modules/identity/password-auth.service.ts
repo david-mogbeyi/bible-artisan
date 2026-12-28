@@ -4,28 +4,26 @@ import {
   AccountDeletedError,
   EmailTakenError,
   InvalidCredentialsError,
-  RateLimitedError,
 } from '../../common/errors/domain-errors';
 import type { Database } from '../../database/database';
 import { DATABASE } from '../../database/database.module';
 import { User } from '../../database/models/user.model';
 import { UserPassword } from '../../database/models/user-password.model';
 import type { SignedInUser } from './auth.service';
+import { countAttempt } from './attempt-limit';
 import { hashPassword, verifyPassword } from './password-hash';
 import { NotificationEmailService } from './email/notification-email.service';
 import { SessionService } from './session.service';
+import { TwoStepService } from './two-step/two-step.service';
 
 /** Sign-in tries an account takes within the window before it answers 429. */
 export const PASSWORD_MAX_ATTEMPTS = 10;
-export const PASSWORD_ATTEMPT_WINDOW_MINUTES = 15;
 
 /** The browser asking to sign in: the session it already has, if any, and what to call it. */
 export interface SignInClient {
   presentedToken: string | undefined;
   deviceLabel: string | null;
 }
-
-const WINDOW_SQL = `interval '${PASSWORD_ATTEMPT_WINDOW_MINUTES} minutes'`;
 
 /**
  * Email and password accounts and sign-in (ADR 0001, "email and password sign-in" addendum).
@@ -38,6 +36,7 @@ export class PasswordAuthService {
     @Inject(DATABASE) private readonly db: Database,
     private readonly sessions: SessionService,
     private readonly emails: NotificationEmailService,
+    private readonly twoStep: TwoStepService,
   ) {}
 
   /**
@@ -68,11 +67,13 @@ export class PasswordAuthService {
 
   /**
    * Checks the password and issues a fresh session, revoking the presented one. A wrong password,
-   * an unknown email and an account without a password read the same and take as long.
+   * an unknown email and an account without a password read the same and take as long. Only the
+   * right password learns that a code is needed too; the count of tries stands until both are right.
    */
   async signIn(
     email: string,
     password: string,
+    code: string | undefined,
     client: SignInClient,
   ): Promise<{ user: SignedInUser; token: string }> {
     const [account] = await this.db.query<SignedInUser & { passwordHash: string | null }>(
@@ -86,6 +87,7 @@ export class PasswordAuthService {
     if (!account?.passwordHash || !correct) throw new InvalidCredentialsError();
 
     const { passwordHash, ...user } = account;
+    await this.twoStep.checkSignIn(user.id, code);
     return this.db.transaction(async (transaction) => {
       await this.holdPassword(user.id, passwordHash, 'KEY SHARE', transaction);
       if (!(await this.sessions.knowsDevice(user.id, client.deviceLabel, transaction))) {
@@ -171,7 +173,8 @@ export class PasswordAuthService {
     password: string,
     stored: string | null,
   ): Promise<boolean> {
-    if (userId && stored) await this.countAttempt(userId);
+    if (userId && stored)
+      await countAttempt(this.db, 'user_password', userId, PASSWORD_MAX_ATTEMPTS);
     try {
       return await verifyPassword(password, stored);
     } catch (error) {
@@ -199,31 +202,5 @@ export class PasswordAuthService {
       client.deviceLabel,
     );
     return { user, token };
-  }
-
-  /**
-   * Counts one try, atomically and BEFORE the password is checked, so guesses sent at once can't
-   * exceed the limit. A window that has passed starts again at one.
-   */
-  private async countAttempt(userId: string): Promise<void> {
-    const counted = await this.db.query(
-      `UPDATE user_password
-          SET failed_attempts = CASE WHEN attempts_since <= now() - ${WINDOW_SQL} THEN 1
-                                     ELSE failed_attempts + 1 END,
-              attempts_since = CASE WHEN failed_attempts = 0
-                                      OR attempts_since <= now() - ${WINDOW_SQL} THEN now()
-                                    ELSE attempts_since END
-        WHERE user_id = $1
-          AND (failed_attempts < $2 OR attempts_since <= now() - ${WINDOW_SQL})
-        RETURNING user_id`,
-      { bind: [userId, PASSWORD_MAX_ATTEMPTS], type: QueryTypes.SELECT },
-    );
-    if (counted.length > 0) return;
-    const [wait] = await this.db.query<{ seconds: number }>(
-      `SELECT ceil(extract(epoch FROM attempts_since + ${WINDOW_SQL} - now()))::int AS seconds
-         FROM user_password WHERE user_id = $1`,
-      { bind: [userId], type: QueryTypes.SELECT },
-    );
-    throw new RateLimitedError(Math.max(1, wait?.seconds ?? 1));
   }
 }

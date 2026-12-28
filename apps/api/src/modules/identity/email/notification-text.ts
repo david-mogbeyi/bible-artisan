@@ -16,6 +16,7 @@ export function notificationText(
   { deviceLabel, webUrl, supportEmail }: NotificationContext,
 ): { subject: string; text: string } {
   const help = supportEmail ? ` If you can't, write to ${supportEmail}.` : '';
+  const takenOver = `If you didn't, someone else may be in your account.${supportEmail ? ` Write to ${supportEmail}.` : ''}`;
   switch (kind) {
     case 'email_changed':
       return {
@@ -23,9 +24,7 @@ export function notificationText(
         text: paragraphs(
           'Your Bible Artisan account now uses a different email address. You can no longer sign in with this one.',
           "If you changed it, there's nothing to do.",
-          supportEmail
-            ? `If you didn't, someone else may be in your account. Write to ${supportEmail}.`
-            : "If you didn't, someone else may be in your account.",
+          takenOver,
         ),
       };
     case 'password_changed':
@@ -35,6 +34,24 @@ export function notificationText(
           'A new password was set for your Bible Artisan account, and your other devices were signed out.',
           "If that was you, there's nothing to do.",
           `If it wasn't, choose a new password now with "Forgot password?" at ${webUrl}/sign-in.${help}`,
+        ),
+      };
+    case 'two_step_on':
+      return {
+        subject: 'Two-step sign-in is on',
+        text: paragraphs(
+          'Signing in to your Bible Artisan account now also takes a code from an authenticator app.',
+          "If you turned it on, there's nothing to do. Keep your recovery codes somewhere safe.",
+          takenOver,
+        ),
+      };
+    case 'two_step_off':
+      return {
+        subject: 'Two-step sign-in is off',
+        text: paragraphs(
+          'Signing in to your Bible Artisan account now takes only your password.',
+          "If you turned it off, there's nothing to do.",
+          `If you didn't, change your password now at ${webUrl}/settings.${help}`,
         ),
       };
     case 'new_sign_in':

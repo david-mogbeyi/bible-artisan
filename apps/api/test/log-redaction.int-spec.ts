@@ -365,6 +365,17 @@ describe('content-redacted operational logs', () => {
         '/v1/me/email',
         { challengeId: track(randomUUID()), code: '482913', password: secret('password') },
       ],
+      ['post', '/v1/me/two-step/start', { password: secret('password') }],
+      [
+        'delete',
+        '/v1/me/two-step',
+        { password: secret('password'), code: track(`sentinel-${randomUUID().slice(0, 8)}`) },
+      ],
+      [
+        'post',
+        '/v1/me/two-step/recovery-codes',
+        { password: secret('password'), code: track(`sentinel-${randomUUID().slice(0, 8)}`) },
+      ],
     ] as const;
     for (const [method, route, body] of attempts) {
       const res = await withPrivateChannels(http()[method](`${route}${query()}`), cookie).send(

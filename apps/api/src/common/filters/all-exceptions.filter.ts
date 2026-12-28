@@ -34,6 +34,7 @@ import {
   StudyLifecycleError,
   StudyUnchangedError,
   TagLimitExceededError,
+  TwoStepError,
   UnauthenticatedError,
   ValidationError,
 } from '../errors/domain-errors';
@@ -159,6 +160,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (
       exception instanceof OtpError ||
       exception instanceof InvalidCredentialsError ||
+      exception instanceof TwoStepError ||
       exception instanceof EmailTakenError ||
       exception instanceof IdempotencyKeyReusedError ||
       exception instanceof ReferenceInvalidError ||

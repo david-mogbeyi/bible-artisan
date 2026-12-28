@@ -22,6 +22,7 @@ import { PasswordAuthService, type SignInClient } from './password-auth.service'
 import { hashPassword } from './password-hash';
 import { NotificationEmailService } from './email/notification-email.service';
 import { SessionService } from './session.service';
+import { TwoStepService } from './two-step/two-step.service';
 
 /** PRD §29: resend no sooner than 60 s. */
 export const OTP_RESEND_INTERVAL_MS = 60_000;
@@ -49,6 +50,7 @@ export class AuthService {
     private readonly sessions: SessionService,
     private readonly passwords: PasswordAuthService,
     private readonly emails: NotificationEmailService,
+    private readonly twoStep: TwoStepService,
   ) {}
 
   /** `email` is already normalized by the contract schema (trimmed, lower-cased). */
@@ -126,17 +128,24 @@ export class AuthService {
    * Sets a new password for the email `code` was sent to: for an account that forgot its password
    * or, having signed in with emailed codes, never chose one. Whoever was signed in before may
    * have known the old password, so every session of the account ends; then a new one starts here.
+   *
+   * With two-step sign-in on, the emailed code alone must not sign anyone in: the token is null and
+   * the user signs in with the new password and a code. A device of the account that is still signed
+   * in went through that already, so it stays.
    */
   async resetPassword(
     challengeId: string,
     code: string,
     password: string,
     client: SignInClient,
-  ): Promise<{ user: SignedInUser; token: string }> {
+  ): Promise<{ user: SignedInUser; token: string | null }> {
     const now = new Date();
     const { challenge, result } = await this.checkCode(challengeId, code, now);
     // The code is spent by now, so this waits however busy the server is.
     const passwordHash = await hashPassword(password, Infinity);
+    const signedIn = client.presentedToken
+      ? await this.sessions.resolve(client.presentedToken, now)
+      : null;
 
     return this.db.transaction(async (transaction) => {
       const user = await this.redeem(challenge, result.subject, now, transaction);
@@ -150,6 +159,9 @@ export class AuthService {
       await this.emails.notify(user.id, 'password_changed', transaction);
       if (client.presentedToken) {
         await this.sessions.revoke(client.presentedToken, transaction, now);
+      }
+      if (signedIn?.userId !== user.id && (await this.twoStep.isOn(user.id, transaction))) {
+        return { user, token: null };
       }
       const { token } = await this.sessions.create(user.id, transaction, now, client.deviceLabel);
       return { user, token };

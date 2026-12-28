@@ -15,6 +15,8 @@ import { PreferencesController } from './preferences.controller';
 import { PreferencesService } from './preferences.service';
 import { SessionGuard } from './session.guard';
 import { SessionService } from './session.service';
+import { TwoStepController } from './two-step/two-step.controller';
+import { TwoStepService } from './two-step/two-step.service';
 import { UserAiConsentService } from './user-ai-consent.service';
 
 /**
@@ -24,9 +26,10 @@ import { UserAiConsentService } from './user-ai-consent.service';
  */
 @Module({
   imports: [MutationModule, NotificationEmailModule],
-  controllers: [AuthController, MeController, PreferencesController],
+  controllers: [AuthController, MeController, TwoStepController, PreferencesController],
   providers: [
     AuthService,
+    TwoStepService,
     PasswordAuthService,
     PreferencesService,
     SessionService,
