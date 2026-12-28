@@ -10,6 +10,7 @@ import type {
 } from '@bible-artisan/contracts';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { StillBlock } from '@/components/scene/block';
 import { ApiError } from '@/lib/api-client';
 import { captureAnchor } from '@/lib/anchors';
 import { type ChapterTarget, fetchPassage, passageQueryKey } from '@/lib/bible';
@@ -359,7 +360,7 @@ export function BibleReader({
           </div>
         </details>
       ) : (
-        pickers
+        <div className="card p-4 sm:px-5">{pickers}</div>
       )}
 
       {/* One live region, mounted from the first render; only its text changes. */}
@@ -375,13 +376,25 @@ export function BibleReader({
       ) : null}
 
       {!referenceId ? (
-        <p className="text-muted">
+        <p
+          className={
+            compact
+              ? 'text-muted'
+              : 'scene-stage scene-ground flex flex-col items-center gap-2 px-6 pt-4 pb-8 text-center'
+          }
+        >
+          {compact ? null : <StillBlock type="scripture" className="w-48" />}
           Enter a reference such as Romans 9:1, or choose a book and chapter, to start reading.
         </p>
       ) : null}
 
       {shown ? (
-        <article aria-labelledby="passage-heading" className="flex flex-col gap-3">
+        <article
+          aria-labelledby="passage-heading"
+          className={
+            compact ? 'flex flex-col gap-3' : 'card flex flex-col gap-4 bg-raise p-4 sm:p-7'
+          }
+        >
           <header className="flex flex-col gap-1">
             <h2
               id="passage-heading"

@@ -169,7 +169,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
             aria-describedby={inputError ? errorId : undefined}
             autoComplete="off"
             maxLength={200}
-            className="min-w-0 flex-1 rounded border border-line bg-canvas px-3 py-2"
+            className="min-w-0 flex-1"
           />
           <button type="submit" className="btn">
             Go
@@ -191,7 +191,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
               id={bookId}
               value={book}
               onChange={(event) => setBook(event.target.value)}
-              className="min-w-0 rounded border border-line bg-canvas px-2 py-1"
+              className="min-w-0"
             >
               <option value="">All books</option>
               {translation.books.map((b) => (
@@ -234,7 +234,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
       {search ? (
         <section aria-labelledby={`${inputId}-results`} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id={`${inputId}-results`} className="text-2xl">
+            <h2 id={`${inputId}-results`} className="text-xl">
               Search results
             </h2>
             <button
@@ -262,6 +262,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
               <ol role="list" className="flex flex-col gap-3">
                 {items.map((result) => (
                   <li
+                    className="verse-card"
                     key={`${result.reference.bookCode} ${result.reference.chapter}:${result.reference.verse}`}
                   >
                     <button
@@ -275,11 +276,11 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
                           verse: result.reference.verse,
                         })
                       }
-                      className="font-semibold text-link underline"
+                      className="font-sans text-sm font-semibold text-link underline"
                     >
                       {result.reference.label}
                     </button>
-                    <p className="font-serif text-lg">
+                    <p>
                       <HighlightedText result={result} />
                     </p>
                   </li>

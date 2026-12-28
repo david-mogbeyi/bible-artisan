@@ -278,7 +278,7 @@ export function PhraseForm({
           setProblem(false);
           set({ verse: value.verse, word: Number(event.target.value) });
         }}
-        className="max-w-full rounded border border-line bg-canvas px-2 py-2"
+        className="max-w-full"
       >
         {wordsAt(value.verse).map((w, i) => (
           <option key={`${i}-${w.start}`} value={i}>
@@ -294,7 +294,7 @@ export function PhraseForm({
       onSubmit={submit}
       onKeyDown={onKeyDown}
       aria-label="Select a phrase"
-      className="flex flex-col gap-3 rounded border border-line px-3 py-2"
+      className="flex flex-col gap-3 rounded-card border border-line bg-surface px-3 py-2"
     >
       <div className="flex flex-wrap items-end gap-2">
         {verseSelect('from', from, setFrom)}
