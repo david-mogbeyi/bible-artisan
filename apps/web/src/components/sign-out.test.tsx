@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 import type { ReactNode } from 'react';
+import { onlineManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ME_QUERY_KEY } from '@/lib/auth';
@@ -109,6 +110,32 @@ describe('SignOut', () => {
     responses.push(jsonResponse(204, null));
     press('Sign out anyway');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
+  });
+
+  it('offline, says so at once and never signs out by itself later', async () => {
+    onlineManager.setOnline(false);
+    try {
+      responses.push(new TypeError('Failed to fetch'));
+      setup();
+      fireEvent.click(button());
+      await screen.findByRole('dialog', { name: SIGN_OUT_COPY.failedTitle });
+      press('Stay signed in');
+    } finally {
+      act(() => onlineManager.setOnline(true));
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(replace).not.toHaveBeenCalled();
+  });
+
+  it('looks again on another try: edits made since the first are asked about', async () => {
+    responses.push(new TypeError('Failed to fetch'));
+    setup();
+    fireEvent.click(button());
+    await screen.findByRole('dialog', { name: SIGN_OUT_COPY.failedTitle });
+    act(() => void trackWrite('PATCH', '/studies/aaaaaaaa-2222-4333-8444-555555555555'));
+    press('Try again');
+    expect(await screen.findByRole('dialog', { name: 'Sign out?' })).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it('asks while a save is on its way', async () => {

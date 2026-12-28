@@ -35,6 +35,9 @@ export function SignOut({ accountId }: { accountId: string }) {
 
   const logout = useMutation({
     mutationFn: signOut,
+    // Offline it fails at once. Waiting for the connection would sign out, and clear the offline
+    // queue, long after the check below, and so without asking about edits made since.
+    networkMode: 'always',
     // Only a confirmed logout counts as signed out: if the request failed, the session may still
     // be live, so the user stays here and is told, rather than being shown a sign-in page.
     onSuccess: async () => {
@@ -79,7 +82,9 @@ export function SignOut({ accountId }: { accountId: string }) {
           onStay={close}
           onSignOut={() => {
             close();
-            logout.mutate();
+            // Trying again looks again: there may be new edits since the first try.
+            if (stop.kind === 'failed') void start();
+            else logout.mutate();
           }}
         />
       ) : null}
