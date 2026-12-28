@@ -26,6 +26,7 @@ import {
   startOtp,
 } from '@/lib/auth';
 import { dateFormat } from '@/lib/dates';
+import { GoogleSetting, useGoogleResult } from './google-setting';
 import { same, Setting, SettingForm, useFirstField } from './setting-form';
 import { TwoStepSetting } from './two-step-setting';
 
@@ -33,7 +34,7 @@ const LOAD_COPY = same("Couldn't load how you sign in.");
 const DEVICE_COPY = same("Couldn't sign that device out.");
 const DEVICES_COPY = same("Couldn't sign your other devices out.");
 
-type Open = 'confirm' | 'email' | 'password' | 'forgot' | 'two-step' | null;
+type Open = 'confirm' | 'email' | 'password' | 'forgot' | 'two-step' | 'google' | null;
 
 /**
  * How the account signs in: its email, its password and the devices it is signed in on. One form is
@@ -46,8 +47,13 @@ export function AccountSettings({ me }: { me: MeResponse }) {
   const [open, setOpen] = useState<Open>(null);
   /** Recovery codes are on their way or on the page: nothing here may close them. */
   const [held, setHeld] = useState(false);
-  const [notice, setNotice] = useState('');
+  const googleResult = useGoogleResult();
+  const [notice, setNotice] = useState(googleResult);
   const noticeRef = useRef<HTMLParagraphElement>(null);
+  // Back from Google: start where it says what came of it.
+  useEffect(() => {
+    if (googleResult) noticeRef.current?.focus();
+  }, [googleResult]);
 
   function show(next: Open) {
     setNotice('');
@@ -143,7 +149,13 @@ export function AccountSettings({ me }: { me: MeResponse }) {
             <ForgotPassword
               email={me.email}
               onCancel={cancel}
-              onDone={() => done('Your password is saved. Your other devices are signed out.')}
+              onDone={() =>
+                done(
+                  hasPassword && security.data?.google.connected
+                    ? 'Your password is saved. Your other devices are signed out and Google is disconnected.'
+                    : 'Your password is saved. Your other devices are signed out.',
+                )
+              }
             />
           ) : null}
         </Setting>
@@ -156,6 +168,17 @@ export function AccountSettings({ me }: { me: MeResponse }) {
             open={open === 'two-step'}
             onOpen={() => show('two-step')}
             onHold={setHeld}
+            onCancel={cancel}
+            onDone={done}
+          />
+        ) : null}
+
+        {security.data?.google.available || security.data?.google.connected ? (
+          <GoogleSetting
+            security={security.data}
+            open={open === 'google'}
+            disabled={held}
+            onOpen={() => show('google')}
             onCancel={cancel}
             onDone={done}
           />

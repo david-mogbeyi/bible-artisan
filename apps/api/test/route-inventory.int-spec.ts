@@ -45,11 +45,15 @@ const OWNER_ISOLATION = 'owner-isolation.int-spec.ts';
 const ROUTES: Record<string, Access> = {
   'GET /v1/health': { access: 'public', why: 'readiness probe, check states only' },
   'GET /v1/health/live': { access: 'public', why: 'liveness probe, no data' },
+  'GET /v1/about': { access: 'public', why: 'about this server, no user data' },
   'GET /v1/openapi.json': { access: 'public', why: 'API description, no user data' },
   'POST /v1/auth/password/sign-up': { access: 'public', why: 'creates an account' },
   'POST /v1/auth/password/sign-in': { access: 'public', why: 'signs in' },
   'POST /v1/auth/password/reset': { access: 'public', why: 'sets a password with a code' },
   'POST /v1/auth/otp/start': { access: 'public', why: 'emails a code' },
+  'GET /v1/auth/options': { access: 'public', why: 'the ways to sign in, no user data' },
+  'GET /v1/auth/google/start': { access: 'public', why: 'sends the browser to Google' },
+  'GET /v1/auth/google/callback': { access: 'public', why: 'signs in with what Google answers' },
   'POST /v1/auth/logout': { access: 'public', why: 'revokes whatever session the cookie names' },
   'GET /v1/me': {
     access: 'private',
@@ -117,6 +121,20 @@ const ROUTES: Record<string, Access> = {
     crossUserTest: {
       file: 'two-step.int-spec.ts',
       test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
+  'POST /v1/me/google/start': {
+    access: 'private',
+    crossUserTest: {
+      file: 'google-sign-in.int-spec.ts',
+      test: 'connects and disconnects Google for the signed-in user alone',
+    },
+  },
+  'DELETE /v1/me/google': {
+    access: 'private',
+    crossUserTest: {
+      file: 'google-sign-in.int-spec.ts',
+      test: 'connects and disconnects Google for the signed-in user alone',
     },
   },
   'DELETE /v1/me/devices': {

@@ -1,6 +1,7 @@
 'use client';
 
 import { RequireAuth } from '@/components/require-auth';
+import { AboutSettings } from './about-settings';
 import { AccountDataSettings } from './account-data-settings';
 import { AccountSettings } from './account-settings';
 import { AiConsentSettings } from './ai-consent-settings';
@@ -16,6 +17,7 @@ export function SettingsPage() {
           <AccountSettings me={me} />
           <PreferenceSettings />
           <AiConsentSettings />
+          <AboutSettings />
           <AccountDataSettings me={me} />
         </main>
       )}

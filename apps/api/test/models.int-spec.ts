@@ -114,6 +114,7 @@ describe('Sequelize models against the real schema', () => {
       timezone: null,
       readingSize: 'standard',
       defaultEditionId: null,
+      googleSubject: null,
       signInEmails: true,
       reminderEmails: false,
       lastReminderAt: null,

@@ -160,6 +160,48 @@ export const twoStepStatusSchema = z.object({
 
 export type TwoStepStatus = z.infer<typeof twoStepStatusSchema>;
 
+/** `GET /auth/options`: ways to sign in besides an email and password. */
+export const signInOptionsResponseSchema = z.object({ google: z.boolean() });
+
+export type SignInOptionsResponse = z.infer<typeof signInOptionsResponseSchema>;
+
+/**
+ * Why Google sign-in ended without signing in or connecting. The API sends the browser back to
+ * `/sign-in?problem=` or `/settings?google=` with one of these.
+ */
+export const GOOGLE_PROBLEMS = [
+  /** The user went back. */
+  'cancelled',
+  /** Google, or the way back from it, did not work. */
+  'failed',
+  /** An account with that email exists, and this Google account is not connected to it. */
+  'existing',
+  /** Google has not verified the email. */
+  'unverified',
+  /** The account also needs a two-step code, which only the password form takes. */
+  'two-step',
+  'deleted',
+  /** The Google account is connected to another account. */
+  'taken',
+] as const;
+
+export type GoogleProblem = (typeof GOOGLE_PROBLEMS)[number];
+
+/** `POST /me/google/start`. */
+export const connectGoogleRequestSchema = z.object({ password: typedPasswordSchema });
+
+export type ConnectGoogleRequest = z.infer<typeof connectGoogleRequestSchema>;
+
+/** Where to send the browser. */
+export const startGoogleResponseSchema = z.object({ url: z.url() });
+
+export type StartGoogleResponse = z.infer<typeof startGoogleResponseSchema>;
+
+/** `DELETE /me/google`. */
+export const disconnectGoogleRequestSchema = z.object({ password: typedPasswordSchema });
+
+export type DisconnectGoogleRequest = z.infer<typeof disconnectGoogleRequestSchema>;
+
 /** One place the account is signed in. `label` is e.g. "Chrome on Mac"; null when unknown. */
 export const signedInDeviceSchema = z.object({
   id: z.uuid(),
@@ -178,6 +220,7 @@ export const accountSecurityResponseSchema = z.object({
   /** False for an account that signed in with emailed codes and never chose a password. */
   hasPassword: z.boolean(),
   twoStep: twoStepStatusSchema,
+  google: z.object({ available: z.boolean(), connected: z.boolean() }),
   devices: z.array(signedInDeviceSchema),
 });
 

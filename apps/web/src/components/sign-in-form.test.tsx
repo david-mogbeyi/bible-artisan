@@ -35,13 +35,20 @@ function envelope(status: number, code: string, headers: Record<string, string> 
   );
 }
 
-let fetchMock: ReturnType<typeof vi.fn>;
+let fetchMock: ReturnType<typeof vi.fn<typeof fetch>>;
+/** What `GET /auth/options` says; apart from `fetchMock`, which sees the form's own requests. */
+let google: boolean;
 
 beforeEach(() => {
   search = new URLSearchParams();
   replace.mockReset();
-  fetchMock = vi.fn();
-  vi.stubGlobal('fetch', fetchMock);
+  fetchMock = vi.fn<typeof fetch>();
+  google = false;
+  vi.stubGlobal('fetch', (input: string, init?: RequestInit) =>
+    input.endsWith('/auth/options')
+      ? Promise.resolve(jsonResponse(200, { google }))
+      : fetchMock(input, init),
+  );
 });
 
 afterEach(() => {
@@ -60,7 +67,7 @@ const valueOf = (label: string) => screen.getByLabelText<HTMLInputElement>(label
 /** Every request made so far, as `[path, body]`. */
 function sent(): [string, unknown][] {
   return fetchMock.mock.calls.map(([url, init]) => [
-    String(url).replace(/^.*\/v1/, ''),
+    (url as string).replace(/^.*\/v1/, ''),
     JSON.parse((init as RequestInit).body as string),
   ]);
 }
@@ -378,5 +385,46 @@ describe('SignInForm', () => {
     press('Sign in');
     expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong. Try again.');
     expect([valueOf('Email address'), valueOf('Password')]).toStrictEqual([EMAIL, PASSWORD]);
+  });
+
+  it('offers Google only when the server has it, and only where one signs in or up', async () => {
+    google = true;
+    search = new URLSearchParams({ next: '/studies/42?tab=thread' });
+    const { container } = renderWithQuery(<SignInForm />);
+    const link = await screen.findByRole('link', { name: 'Continue with Google' });
+    const url = new URL((link as HTMLAnchorElement).href);
+    expect(url.pathname).toBe('/v1/auth/google/start');
+    expect(url.searchParams.get('next')).toBe('/studies/42?tab=thread');
+    await expectNoA11yViolations(container);
+    press('Forgot password?');
+    expect(screen.queryByRole('link', { name: 'Continue with Google' })).toBeNull();
+    press('Back to sign in');
+    expect(screen.getByRole('link', { name: 'Continue with Google' })).toBeTruthy();
+  });
+
+  it.each([
+    ['existing', /already an account with that email/],
+    ['two-step', /uses two-step sign-in/],
+    ['cancelled', /didn't finish signing in/],
+  ])('says why Google sent the reader back (%s)', (problem, words) => {
+    search = new URLSearchParams({ problem });
+    renderWithQuery(<SignInForm />);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toMatch(words);
+    expect(document.activeElement).toBe(alert);
+  });
+
+  it('says before a new password is saved that it disconnects Google', async () => {
+    google = true;
+    fetchMock.mockResolvedValueOnce(started());
+    renderWithQuery(<SignInForm />);
+    await askForCode();
+    expect(await screen.findByText(/This also disconnects Google/)).toBeTruthy();
+  });
+
+  it('shows nothing for a problem it does not know', () => {
+    search = new URLSearchParams({ problem: 'toString' });
+    renderWithQuery(<SignInForm />);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });

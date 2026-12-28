@@ -4,6 +4,8 @@ import {
   type ChangeEmailRequest,
   type ChangePasswordRequest,
   type ConfirmEmailRequest,
+  type ConnectGoogleRequest,
+  type DisconnectGoogleRequest,
   type EnableTwoStepRequest,
   meResponseSchema,
   otpStartResponseSchema,
@@ -11,7 +13,11 @@ import {
   type OtpStartResponse,
   type RecoveryCodesResponse,
   recoveryCodesResponseSchema,
+  type SignInOptionsResponse,
+  signInOptionsResponseSchema,
   type StartEmailChangeRequest,
+  type StartGoogleResponse,
+  startGoogleResponseSchema,
   type StartTwoStepRequest,
   type StartTwoStepResponse,
   startTwoStepResponseSchema,
@@ -55,6 +61,13 @@ export function resetPassword(
     method: 'POST',
     body: JSON.stringify({ challengeId, code, password }),
   });
+}
+
+/** TanStack Query key for the ways to sign in besides a password (`GET /v1/auth/options`). */
+export const SIGN_IN_OPTIONS_QUERY_KEY = ['sign-in-options'] as const;
+
+export function fetchSignInOptions(): Promise<SignInOptionsResponse> {
+  return apiFetch('/auth/options', signInOptionsResponseSchema);
 }
 
 /** Emails a code: to choose a new password, confirm the email or confirm deleting the account. */
@@ -135,6 +148,18 @@ export function disableTwoStep(body: TwoStepProofRequest): Promise<undefined> {
     method: 'DELETE',
     body: JSON.stringify(body),
   });
+}
+
+/** Answers with the page of Google's to open. Google sends the browser back to Settings. */
+export function startGoogle(body: ConnectGoogleRequest): Promise<StartGoogleResponse> {
+  return apiFetch('/me/google/start', startGoogleResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function disconnectGoogle(body: DisconnectGoogleRequest): Promise<undefined> {
+  return apiFetch('/me/google', z.undefined(), { method: 'DELETE', body: JSON.stringify(body) });
 }
 
 /** Signs out one device, or every device but this one. */

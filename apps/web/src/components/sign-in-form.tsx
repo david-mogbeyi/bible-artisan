@@ -7,8 +7,10 @@ import {
   passwordSignUpRequestSchema,
 } from '@bible-artisan/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { GoogleButton, googleProblem, GoogleResetNote } from '@/components/google-button';
 import { PasswordField } from '@/components/password-field';
 import { StillBlock } from '@/components/scene/block';
 import { ApiError } from '@/lib/api-client';
@@ -81,7 +83,7 @@ export function SignInForm() {
   const [challengeId, setChallengeId] = useState('');
   const [resendAt, setResendAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(() => googleProblem(searchParams.get('problem')));
   // Bumped on every failure so a repeated identical message still moves focus to the alert.
   const [errorCount, setErrorCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -323,6 +325,7 @@ export function SignInForm() {
             />
           )}
 
+          {mode === 'reset' ? <GoogleResetNote /> : null}
           {mode === 'forgot' ? countdown : null}
           <button
             type="submit"
@@ -379,6 +382,17 @@ export function SignInForm() {
             </FormLink>
           </div>
         )}
+        {mode === 'sign-in' || mode === 'sign-up' ? (
+          <GoogleButton next={safeNext(searchParams.get('next'))} />
+        ) : null}
+        {mode === 'sign-in' || mode === 'sign-up' ? (
+          <p className="text-sm text-muted">
+            Your studies stay private.{' '}
+            <Link href="/privacy" className="text-link underline">
+              About and privacy
+            </Link>
+          </p>
+        ) : null}
       </div>
       <StudyIllustration />
     </main>
