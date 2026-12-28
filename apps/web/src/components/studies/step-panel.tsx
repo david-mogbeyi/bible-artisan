@@ -558,7 +558,7 @@ function PictureChooser({
               title={name}
               aria-disabled={busy}
               onClick={() => void choose(picture)}
-              className="grid aspect-square place-items-center rounded-control border border-line-strong bg-raise hover:bg-white aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-current"
+              className="grid aspect-square place-items-center rounded-control border border-line-strong bg-raise hover:bg-white aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-(--color-current)"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
               <img

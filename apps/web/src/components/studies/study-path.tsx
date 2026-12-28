@@ -97,7 +97,7 @@ export function StudyPath({
                       isCurrent
                         ? 'border-accent bg-accent text-white ring-3 ring-gilt'
                         : done
-                          ? 'border-accent bg-accent-soft text-accent-hover group-hover/step:bg-current'
+                          ? 'border-accent bg-accent-soft text-accent-hover group-hover/step:bg-(--color-current)'
                           : 'border-line-strong bg-raise text-ink group-hover/step:border-accent'
                     }`}
                   >
