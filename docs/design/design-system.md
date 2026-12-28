@@ -55,6 +55,9 @@ study). `StillBlock` with `scene-ground` and `still-label` draws an item outside
 `StudyCard` a study in a list, with a folder that keeps its colour everywhere. Icons are lucide, 16px beside text (20px on the spine),
 hidden from screen readers when the words are there.
 
+Every `select` opens a list in this look (`base-select` in `globals.css`; a browser without it shows its
+own). Give a select whose value changes length a fixed width.
+
 ## The scene
 
 - `apps/web/src/lib/scene.ts` holds the geometry: the block, the angled grid (130 by 75) and how a wire runs.

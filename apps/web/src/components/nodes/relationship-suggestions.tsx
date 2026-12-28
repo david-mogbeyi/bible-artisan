@@ -186,7 +186,7 @@ function SuggestionsPanel({
               id={pickId}
               value={otherId}
               onChange={(event) => setOtherId(event.target.value)}
-              className="btn btn-sm"
+              className="max-w-full"
             >
               {others.map((other) => (
                 <option key={other.id} value={other.id}>
@@ -361,7 +361,7 @@ function SuggestionItem({
               id={typeId}
               value={type}
               onChange={(event) => setType(event.target.value as EdgeType)}
-              className="btn btn-sm"
+              className="max-w-full"
             >
               {EDGE_TYPES.map((option) => (
                 <option key={option} value={option}>

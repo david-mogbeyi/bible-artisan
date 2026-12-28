@@ -303,7 +303,7 @@ export function NotesPanel({
               id={ids.target}
               value={attachTo}
               onChange={(event) => setTarget(event.target.value)}
-              className="w-full"
+              className="w-56"
             >
               <option value="study">This study</option>
               {(nodes.data?.items ?? []).map((node) => (

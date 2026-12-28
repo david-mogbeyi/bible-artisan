@@ -157,6 +157,109 @@ body {
     padding-inline-end: 2.125rem;
     text-overflow: ellipsis;
   }
+
+  /* The open list, in our own look. It is still the browser's select (its keyboard, its name to a
+     screen reader, its form value): a browser without `base-select` shows its own list instead. */
+  @supports (appearance: base-select) {
+    select:not([multiple], [size]),
+    select:not([multiple], [size])::picker(select) {
+      appearance: base-select;
+    }
+    /* A long value fades out in the gap before the arrow (text-overflow does not reach it); one
+       that fits ends before the gap. */
+    select:not([multiple], [size]) {
+      position: relative;
+      align-items: center;
+      overflow: clip;
+      overflow-clip-margin: content-box 0.75rem;
+      padding-inline-end: 2.5rem;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    select:not([multiple], [size])::after {
+      content: '';
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: 1.75rem;
+      inline-size: 0.75rem;
+      background: linear-gradient(to right, transparent, var(--color-raise));
+      pointer-events: none;
+    }
+    select::picker-icon {
+      display: none;
+    }
+    select:not([multiple], [size]):open {
+      border-color: var(--color-accent);
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231f315d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10 4-4 4 4'/%3E%3C/svg%3E");
+    }
+    select::picker(select) {
+      box-sizing: border-box;
+      max-inline-size: min(28rem, calc(100vw - 1rem));
+      /* 25rem at most, and never more than the room beside the field, so it can't cover it. */
+      block-size: calc-size(fit-content, min(size, 25rem));
+      max-block-size: stretch;
+      margin-block: 0.375rem;
+      margin-inline-end: 0.5rem;
+      padding: 0.375rem;
+      overflow: hidden auto;
+      overscroll-behavior: contain;
+      scrollbar-width: thin;
+      border: 1px solid var(--color-line);
+      border-radius: 14px;
+      background: var(--color-raise);
+      box-shadow: var(--shadow-popover);
+      color: var(--color-ink);
+      font-family: var(--font-sans);
+      font-size: 15px;
+      font-weight: 400;
+      text-align: start;
+    }
+    select option {
+      display: flex;
+      align-items: center;
+      min-block-size: 2.25rem;
+      padding: 0.3125rem 0.625rem;
+      border-radius: 8px;
+      line-height: 1.35;
+      white-space: normal;
+      cursor: pointer;
+    }
+    select option:hover,
+    select option:focus-visible {
+      background: var(--color-accent-soft);
+    }
+    select option:checked {
+      background: var(--color-current);
+      color: var(--color-accent-hover);
+      font-weight: 700;
+    }
+    select option:disabled {
+      background: none;
+      color: var(--color-muted);
+      cursor: default;
+    }
+    /* The tick stands at the end, so every name starts on the same line. */
+    select option::checkmark {
+      content: '';
+      order: 1;
+      flex: none;
+      inline-size: 1rem;
+      block-size: 1rem;
+      margin-inline-start: auto;
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231f315d' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E")
+        center / contain no-repeat;
+    }
+    select optgroup {
+      color: var(--color-muted);
+      font-size: 13px;
+      font-weight: 700;
+    }
+    select optgroup option {
+      color: var(--color-ink);
+      font-size: 15px;
+      font-weight: 400;
+    }
+  }
   input[type='checkbox'],
   input[type='radio'] {
     accent-color: var(--color-accent);
