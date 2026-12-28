@@ -295,7 +295,7 @@ export function AddFromDialog({
         cancel();
       }}
       onClose={closedNatively}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-6 text-ink shadow-popover backdrop:bg-binding/50"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-6 text-ink shadow-popover backdrop:bg-black/40"
     >
       <h2 id={titleId} className="text-xl">
         {ADD_FROM_COPY.title}

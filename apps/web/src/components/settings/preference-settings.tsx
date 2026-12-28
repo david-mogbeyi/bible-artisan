@@ -39,10 +39,8 @@ export function PreferenceSettings() {
   const [notice, setNotice] = useState('');
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="card flex flex-col gap-4 p-5">
-      <h2 id={`${id}-heading`} className="text-xl">
-        Preferences
-      </h2>
+    <section aria-labelledby={`${id}-heading`} className="settings-section">
+      <h2 id={`${id}-heading`}>Preferences</h2>
       {preferences.isPending ? <p>Loading your preferences…</p> : null}
       {preferences.isError ? (
         <ProblemAlert
@@ -120,7 +118,7 @@ function PreferencesForm({
     <form
       aria-labelledby={labelledBy}
       noValidate
-      className="flex flex-col gap-4"
+      className="flex w-full flex-col gap-5"
       onSubmit={(event) => {
         event.preventDefault();
         if (save.isPending) return;

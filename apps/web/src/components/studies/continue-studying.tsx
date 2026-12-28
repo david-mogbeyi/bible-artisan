@@ -62,30 +62,30 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
   const { studyId, openQuestions } = resume;
   const firstOpen = openQuestions.items[0];
   return (
-    <section aria-labelledby={headingId} className="card flex flex-col gap-4 p-4 sm:p-5">
+    <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="flex min-w-0 flex-col gap-0.5">
           <h2 id={headingId} className="section-label">
             Continue studying
           </h2>
-          <p className="text-xl leading-snug font-display font-bold tracking-tight break-words">
+          <p className="text-lg leading-snug font-medium tracking-tight break-words">
             {resume.title}
           </p>
           <p className="text-[13px] text-muted">
             Last activity {formatNodeTime(resume.lastActivityAt)}
           </p>
         </div>
-        <nav aria-label="Continue studying" className="flex flex-wrap items-center gap-x-5 gap-y-2">
+        <nav aria-label="Continue studying" className="flex flex-wrap items-center gap-2">
           <Link href={resumeHref(studyId, resume.target)} className="btn btn-primary no-underline">
             Resume from last point
           </Link>
-          <Link href={studyHref(studyId)} className="link">
+          <Link href={studyHref(studyId)} className="btn no-underline">
             Open graph
           </Link>
           {firstOpen ? (
             <Link
               href={studyContextHref(studyId, firstOpen.nodeId, resume.activeBranch?.id ?? null)}
-              className="link"
+              className="btn no-underline"
             >
               Explore open questions
             </Link>

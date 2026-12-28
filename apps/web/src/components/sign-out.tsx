@@ -27,7 +27,7 @@ type Step =
   | { kind: 'failed' };
 
 /**
- * Sign out, on the spine and in the phone's menu, so from any page. It asks first only when work
+ * Sign out, in the sidebar and in the phone's menu, so from any page. It asks first only when work
  * would be lost: something on the page not saved yet, or offline note edits still waiting (BIB-36),
  * which can be downloaded. A dialog holds the page from the click until the answer: nothing can be
  * typed that the check has not seen, and nothing can close the menu this is in before a failure shows.
@@ -77,7 +77,7 @@ export function SignOut({ accountId }: { accountId: string }) {
         onClick={() => void start()}
         className="place w-full cursor-pointer text-left"
       >
-        <LogOut aria-hidden="true" className="size-5 shrink-0" />
+        <LogOut aria-hidden="true" className="size-[18px] shrink-0" />
         Sign out
       </button>
       {step ? (
@@ -98,9 +98,9 @@ export function SignOut({ accountId }: { accountId: string }) {
 }
 
 const DIALOG =
-  'm-auto max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-popover backdrop:bg-binding/50';
+  'm-auto max-w-md rounded-card border border-line bg-surface p-6 text-ink shadow-popover backdrop:bg-black/40';
 
-/** Outside the spine, whose colours it does not share. The way that loses nothing has the focus. */
+/** The way that loses nothing has the focus. */
 function SignOutDialog({
   step,
   onStay,

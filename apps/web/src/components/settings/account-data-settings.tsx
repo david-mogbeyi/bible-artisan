@@ -42,14 +42,13 @@ const CODE_ERRORS: Record<string, string> = {
 export function AccountDataSettings({ me }: { me: MeResponse }) {
   return (
     <>
-      <div className="card p-5">
-        <ExportControls
-          label="Export all your data"
-          description="Every study with its notes, versions and history, and your account details."
-          create={createAccountExport}
-          copy={EXPORT_COPY}
-        />
-      </div>
+      <ExportControls
+        className="settings-section"
+        label="Export all your data"
+        description="Every study with its notes, versions and history, and your account details."
+        create={createAccountExport}
+        copy={EXPORT_COPY}
+      />
       <DeleteAccount me={me} />
     </>
   );
@@ -85,10 +84,8 @@ function DeleteAccount({ me }: { me: MeResponse }) {
   const buttonClass = 'btn btn-sm';
 
   return (
-    <section aria-labelledby={`${codeId}-heading`} className="card flex flex-col gap-3 p-5">
-      <h2 id={`${codeId}-heading`} className="text-xl">
-        Delete your account
-      </h2>
+    <section aria-labelledby={`${codeId}-heading`} className="settings-section">
+      <h2 id={`${codeId}-heading`}>Delete your account</h2>
       <p>
         This permanently deletes your account, every study, note and export. You are signed out
         everywhere at once, and your data is removed within {ACCOUNT_PURGE_WITHIN_DAYS} days. It

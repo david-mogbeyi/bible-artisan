@@ -62,15 +62,15 @@ export function PrivacyPage() {
       <p>
         <Link
           href="/"
-          className="inline-flex items-center gap-2 rounded-control font-display text-[18px] font-bold tracking-tight text-ink no-underline"
+          className="inline-flex items-center gap-2 rounded-control text-[15px] font-bold tracking-tight text-ink no-underline"
         >
           {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
-          <img src="/scene/cairn.webp" alt="" width={36} height={36} className="-my-1" />
+          <img src="/scene/cairn.webp" alt="" width={28} height={28} />
           Bible Artisan
         </Link>
       </p>
       <h1>About and privacy</h1>
-      <div className="card flex flex-col gap-7 p-5 sm:p-7">
+      <div className="flex flex-col gap-8">
         <p>
           Bible Artisan is a private place to study the Bible: read, ask, connect what you find, and
           pick up where you left off. This page says what the app keeps about you, where it goes and
@@ -177,12 +177,7 @@ export function PrivacyPage() {
                 <li key={id}>
                   {attribution}{' '}
                   {noticeUrl ? (
-                    <a
-                      href={noticeUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-link underline"
-                    >
+                    <a href={noticeUrl} target="_blank" rel="noopener noreferrer" className="link">
                       About the {name}
                       <span className="sr-only"> (opens in a new tab)</span>
                     </a>
@@ -197,7 +192,7 @@ export function PrivacyPage() {
           <Part title="Help">
             <p>
               Write to{' '}
-              <a href={`mailto:${about.data.supportEmail}`} className="text-link underline">
+              <a href={`mailto:${about.data.supportEmail}`} className="link">
                 {about.data.supportEmail}
               </a>
               .
@@ -212,7 +207,7 @@ export function PrivacyPage() {
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-lg">{title}</h2>
+      <h2 className="text-base">{title}</h2>
       {children}
     </section>
   );

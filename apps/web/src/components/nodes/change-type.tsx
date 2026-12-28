@@ -233,7 +233,7 @@ export function ChangeTypeButton(props: ChangeTypeProps) {
           event.preventDefault();
           close();
         }}
-        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-6 shadow-popover text-ink backdrop:bg-binding/50"
+        className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-line bg-surface p-6 shadow-popover text-ink backdrop:bg-black/40"
       >
         <h2 id={titleId} className="text-xl">
           Change this {noun(node.type)} to…

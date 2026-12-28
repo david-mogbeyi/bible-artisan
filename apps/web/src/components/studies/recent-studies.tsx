@@ -35,7 +35,7 @@ export function RecentStudies() {
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={headingId} className="text-xl">
+        <h2 id={headingId} className="text-base">
           Recent studies
         </h2>
         <Link href="/studies" className="link text-sm">
@@ -46,7 +46,7 @@ export function RecentStudies() {
         items.length === 0 ? (
           <p className="well text-muted">No studies yet.</p>
         ) : (
-          <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          <ul className="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
             {items.map((item) => (
               <StudyCard key={item.id} study={item} />
             ))}

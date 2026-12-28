@@ -13,7 +13,7 @@ export function SettingsPage() {
   return (
     <RequireAuth>
       {(me) => (
-        <main className="page !max-w-[46rem]">
+        <main className="page">
           <h1>Settings</h1>
           <AccountSettings me={me} />
           <PreferenceSettings />
