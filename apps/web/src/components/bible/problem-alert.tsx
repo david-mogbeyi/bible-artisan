@@ -71,10 +71,7 @@ export function ProblemAlert({
   const retry = isRetryable(kind) && onRetry;
 
   return (
-    <div
-      role="alert"
-      className="flex flex-wrap items-center gap-3 rounded border border-accent px-3 py-2"
-    >
+    <div role="alert" className="panel flex flex-wrap items-center gap-3 px-3 py-2">
       <p>
         {message}
         {retry && waiting ? ` You can retry in ${wait} ${wait === 1 ? 'second' : 'seconds'}.` : ''}
@@ -86,7 +83,7 @@ export function ProblemAlert({
           onClick={() => {
             if (!waiting) onRetry();
           }}
-          className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           Retry
         </button>

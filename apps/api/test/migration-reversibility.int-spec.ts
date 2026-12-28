@@ -80,6 +80,10 @@ const INSIGHTS_REFUSED =
   'AI insights drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
 /** BIB-50's operational request metrics: derived counters, so its `down` needs no opt-in. */
 const OPS_METRICS_MIGRATION = '20261115170000_create_operational_request_metric.ts';
+/** The study scene's node pictures migration. */
+const PICTURES_MIGRATION = '20261228120000_add_node_pictures.ts';
+const PICTURES_REFUSED =
+  'node picture drop refused: pictures are stored (set ALLOW_STUDY_DATA_DROP=1)';
 
 const DOMAIN_TABLES = [
   'account_deletion',
@@ -108,6 +112,7 @@ const DOMAIN_TABLES = [
   'study_edge',
   'study_event',
   'study_node',
+  'study_node_picture',
   'study_node_position',
   'study_summary',
   'study_summary_schedule',
@@ -286,11 +291,12 @@ describe('migration reversibility', () => {
         { bind: [userId], type: QueryTypes.SELECT },
       );
     try {
-      // BIB-50's metrics table holds no user data, so its `down` runs without the opt-in; take it
-      // down first so the newest remaining step is the first destructive one.
+      // No picture is stored here and BIB-50's metrics table holds no user data, so both `down`s
+      // run without the opt-in; take them down first so the newest remaining step is the first
+      // destructive one.
       await migrator.down({ to: OPS_METRICS_MIGRATION });
       const before = await recordedMigrations(db);
-      expect(before).toStrictEqual(shippedMigrationNames().slice(0, -1));
+      expect(before).toStrictEqual(shippedMigrationNames().slice(0, -2));
       const tablesBefore = await publicTables(db, DOMAIN_TABLES);
       const columnsBefore = await columns([
         'study',
@@ -372,6 +378,8 @@ describe('migration reversibility', () => {
         { type: QueryTypes.SELECT },
       );
     try {
+      // The newer node pictures step goes down first; none is stored, so it needs no opt-in.
+      await migrator.down({ to: PICTURES_MIGRATION });
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(OPS_METRICS_MIGRATION);
       const checksBefore = await checks();
@@ -385,7 +393,7 @@ describe('migration reversibility', () => {
       await migrator.down();
       expect(await publicTables(db, ['operational_request_metric'])).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual(before);
+      expect(await recordedMigrations(db)).toStrictEqual([...before, PICTURES_MIGRATION]);
       expect(await publicTables(db, ['operational_request_metric'])).toStrictEqual([
         'operational_request_metric',
       ]);
@@ -403,7 +411,8 @@ describe('migration reversibility', () => {
         ['ai_suggestion.accepted_node_id'].includes(column),
       );
     try {
-      // The newer operational metrics step (BIB-50) goes down first; it needs no opt-in.
+      // The newer node pictures and operational metrics (BIB-50) steps go down first; neither
+      // needs the opt-in here.
       await migrator.down({ to: OPS_METRICS_MIGRATION });
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(INSIGHTS_MIGRATION);
@@ -418,7 +427,11 @@ describe('migration reversibility', () => {
       expect(await publicTables(db, ['study_summary', 'study_summary_schedule'])).toStrictEqual([]);
       expect(await acceptedNode()).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([...before, OPS_METRICS_MIGRATION]);
+      expect(await recordedMigrations(db)).toStrictEqual([
+        ...before,
+        OPS_METRICS_MIGRATION,
+        PICTURES_MIGRATION,
+      ]);
       expect(await publicTables(db, ['study_summary', 'study_summary_schedule'])).toStrictEqual([
         'study_summary',
         'study_summary_schedule',
@@ -804,6 +817,7 @@ describe('migration reversibility', () => {
         SUGGESTIONS_MIGRATION,
         INSIGHTS_MIGRATION,
         OPS_METRICS_MIGRATION,
+        PICTURES_MIGRATION,
       ]);
       expect(await columns(['study_edge'])).toContain('study_edge.deleted_with_node_id');
     } finally {
@@ -850,8 +864,56 @@ describe('migration reversibility', () => {
         SUGGESTIONS_MIGRATION,
         INSIGHTS_MIGRATION,
         OPS_METRICS_MIGRATION,
+        PICTURES_MIGRATION,
       ]);
       expect(await derivedSchema()).toStrictEqual(schemaBefore);
+    } finally {
+      await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
+      await migrator.up();
+    }
+  });
+
+  it('reverts and re-applies the node pictures only with the study-data opt-in while one is stored; the table and its keys, FKs and CHECK come back', async () => {
+    const userId = await seedStudyData();
+    const migrator = createMigrator(db);
+    const pictureSchema = async () =>
+      (
+        await db.query<{ name: string }>(
+          `SELECT conname AS name FROM pg_constraint
+            WHERE conrelid = 'study_node_picture'::regclass AND contype <> 'n' ORDER BY name`,
+          { type: QueryTypes.SELECT },
+        )
+      ).map((row) => row.name);
+    const names = [
+      'study_node_picture_name_check',
+      'study_node_picture_node_fk',
+      'study_node_picture_pkey',
+      'study_node_picture_study_owner_fk',
+    ];
+    try {
+      expect(await pictureSchema()).toStrictEqual(names);
+      const before = await recordedMigrations(db);
+      expect(before.at(-1)).toBe(PICTURES_MIGRATION);
+      await db.query(
+        `INSERT INTO study_node_picture (study_id, owner_id, node_id, picture)
+         SELECT study_id, owner_id, id, 'ship' FROM study_node WHERE owner_id = $1`,
+        { bind: [userId], type: QueryTypes.INSERT },
+      );
+      const refused = await migrator.down().catch((e: unknown) => e);
+      expect((refused as { cause?: unknown }).cause).toMatchObject({
+        message: PICTURES_REFUSED,
+        parent: expect.objectContaining({ code: '23000' }),
+      });
+      expect(await recordedMigrations(db)).toStrictEqual(before);
+      await withStudyDataDropAllowed(() => migrator.down());
+      expect(await publicTables(db, ['study_node_picture'])).toStrictEqual([]);
+      await migrator.up();
+      expect(await recordedMigrations(db)).toStrictEqual(before);
+      expect(await pictureSchema()).toStrictEqual(names);
+      // With nothing stored, no opt-in is needed.
+      await migrator.down();
+      await migrator.up();
+      expect(await recordedMigrations(db)).toStrictEqual(before);
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
       await migrator.up();

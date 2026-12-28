@@ -50,16 +50,16 @@ export const NODE_ACTION_COPY = {
   unmark: "Remove 'Established by me'",
   marked: 'Marked as established by me.',
   unmarked: "'Established by me' removed.",
-  markConflict: 'This node changed somewhere else. Reload to see it.',
+  markConflict: 'This item changed somewhere else. Reload to see it.',
   markUnknown: "Couldn't confirm the change was saved. Retry won't save it twice.",
   markFailed: "Couldn't save the change.",
   editClears: "Saving changes clears 'Established by me'. You can mark it again after saving.",
   savedCleared: "Saved. 'Established by me' was cleared.",
-  duplicateGone: 'This node is no longer in the study.',
-  deleteConflict: 'This node changed somewhere else. Review it, then delete again.',
-  deleteGone: 'This node was already deleted.',
-  deleteUnknown: "Couldn't confirm the node was deleted. Retry won't delete it twice.",
-  deleteFailed: "Couldn't delete the node.",
+  duplicateGone: 'This item is no longer in the study.',
+  deleteConflict: 'This item changed somewhere else. Review it, then delete again.',
+  deleteGone: 'This item was already deleted.',
+  deleteUnknown: "Couldn't confirm the item was deleted. Retry won't delete it twice.",
+  deleteFailed: "Couldn't delete the item.",
 } as const;
 
 /** "Duplicated Conclusion. The copy has no relationships. It starts Tentative, …" */
@@ -79,13 +79,13 @@ export function duplicatedText(type: StudyNodeType, sourceEstablished: boolean):
 export function EstablishedMarker() {
   return (
     <p>
-      <span className="rounded border border-ink px-1">{ESTABLISHED_TEXT}</span>{' '}
+      <span className="chip">{ESTABLISHED_TEXT}</span>{' '}
       <span className="text-sm">{NODE_ACTION_COPY.establishedHelp}</span>
     </p>
   );
 }
 
-const buttonClass = 'rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60';
+const buttonClass = 'btn btn-sm';
 
 /**
  * An observation's "Mark as established by me" / "Remove 'Established by me'" (BIB-62): one PATCH
@@ -425,7 +425,7 @@ export function DeleteNodeButton({
         onClick={openDialog}
         className={buttonClass}
       >
-        Delete node…
+        Delete item…
       </button>
       {problem ? <ProblemLine problem={problem} /> : null}
       <dialog
@@ -441,10 +441,10 @@ export function DeleteNodeButton({
           event.preventDefault();
           closeDialog();
         }}
-        className="m-auto max-w-md rounded border border-muted bg-canvas p-6 text-ink backdrop:bg-black/40"
+        className="m-auto max-w-md rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
       >
-        <h2 id={titleId} className="font-serif text-2xl">
-          Delete this node?
+        <h2 id={titleId} className="text-2xl">
+          Delete this item?
         </h2>
         <div id={textId} className="mt-2 flex flex-col gap-2">
           <p className="break-words">
@@ -453,13 +453,13 @@ export function DeleteNodeButton({
           {open && !impact ? (
             <p>
               {graph.isError
-                ? "Couldn't check what else this affects. The node and its relationships will still be restorable."
+                ? "Couldn't check what else this affects. The item and its relationships will still be restorable."
                 : 'Checking what this affects…'}
             </p>
           ) : null}
           {impact ? <ImpactText impact={impact} /> : null}
           <p>
-            Notes attached to it stay, under Orphaned notes. You can restore it from Deleted nodes.
+            Notes attached to it stay, under Orphaned notes. You can restore it from Deleted items.
           </p>
         </div>
         {inDialogProblem ? (
@@ -483,7 +483,7 @@ export function DeleteNodeButton({
             onClick={() => {
               if (!request.pending) void run();
             }}
-            className="rounded bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+            className="btn btn-primary btn-sm"
           >
             {request.pending ? 'Deleting…' : 'Delete'}
           </button>

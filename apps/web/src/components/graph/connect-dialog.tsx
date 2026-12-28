@@ -32,20 +32,20 @@ import { studyQueryKey } from '@/lib/studies';
 import { edgeKey, useUndoRecorder } from '@/lib/undo';
 
 export const CONNECT_COPY = {
-  title: 'Connect nodes',
-  chooseNode: 'Choose a node',
+  title: 'Connect items',
+  chooseNode: 'Choose an item',
   chooseType: 'Choose a relationship',
-  needFrom: 'Choose the node the relationship starts from.',
+  needFrom: 'Choose the item the relationship starts from.',
   needType: 'Choose a relationship.',
-  needTo: 'Choose the node the relationship points to.',
-  sameNode: 'Choose two different nodes.',
-  noOther: 'Add another node first.',
+  needTo: 'Choose the item the relationship points to.',
+  sameNode: 'Choose two different items.',
+  noOther: 'Add another item first.',
   added: 'Relationship added.',
   existing:
-    "These nodes already have this relationship. Your note wasn't added; edit the relationship to change its note.",
+    "These items already have this relationship. Your note wasn't added; edit the relationship to change its note.",
   conflict:
     'The study changed somewhere else, so the relationship was not added. Press Connect again.',
-  gone: 'That node is no longer in this study.',
+  gone: 'That item is no longer in this study.',
   limit: 'This study holds the most relationships it can (6,000), so this one was not added.',
   unknownAdd: "Couldn't confirm the relationship was added. Retry won't add it twice.",
   failedAdd: "Couldn't add the relationship.",
@@ -210,7 +210,7 @@ export function ConnectDialog({
       if (edge.outcome === 'created') {
         record(
           {
-            label: 'Connect nodes',
+            label: 'Connect items',
             action: { op: 'removeEdge', edgeId: edge.id },
           },
           { [edgeKey(edge.id)]: edge.revision },
@@ -251,20 +251,16 @@ export function ConnectDialog({
         cancel();
       }}
       onClose={closedNatively}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded border border-muted bg-canvas p-6 text-ink backdrop:bg-black/40"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
     >
-      <h2 id={titleId} className="font-serif text-2xl">
+      <h2 id={titleId} className="text-2xl">
         {CONNECT_COPY.title}
       </h2>
       {nodes.length < 2 ? (
         <div className="mt-4 flex flex-col gap-3">
           <p>{CONNECT_COPY.noOther}</p>
           <div>
-            <button
-              type="button"
-              onClick={cancel}
-              className="rounded border border-muted px-3 py-1"
-            >
+            <button type="button" onClick={cancel} className="btn btn-sm">
               Cancel
             </button>
           </div>
@@ -320,7 +316,7 @@ export function ConnectDialog({
                   setFromId(to);
                   setToId(from);
                 }}
-                className="rounded border border-muted px-3 py-1"
+                className="btn btn-sm"
               >
                 Swap direction
               </button>
@@ -345,7 +341,7 @@ export function ConnectDialog({
               onClick={(event) => {
                 if (request.pending) event.preventDefault();
               }}
-              className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+              className="btn btn-primary btn-sm"
             >
               {request.pending ? 'Connecting…' : 'Connect'}
             </button>
@@ -353,7 +349,7 @@ export function ConnectDialog({
               type="button"
               aria-disabled={request.pending ? true : undefined}
               onClick={cancel}
-              className="rounded border border-muted px-3 py-1 aria-disabled:opacity-60"
+              className="btn btn-sm"
             >
               Cancel
             </button>
@@ -393,7 +389,7 @@ function NodeSelect({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="w-full rounded border border-muted bg-canvas px-2 py-1"
+        className="w-full rounded border border-line bg-canvas px-2 py-1"
       >
         <option value="">{CONNECT_COPY.chooseNode}</option>
         {nodes.map((node) => (

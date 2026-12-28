@@ -359,7 +359,7 @@ export function BibleReader({
       {shown ? (
         <article aria-labelledby="passage-heading" className="flex flex-col gap-3">
           <header className="flex flex-col gap-1">
-            <h2 id="passage-heading" ref={headingRef} tabIndex={-1} className="font-serif text-3xl">
+            <h2 id="passage-heading" ref={headingRef} tabIndex={-1} className="text-3xl">
               {chapterTitle(shown)}
             </h2>
             <Attribution edition={shown.edition} />
@@ -380,7 +380,7 @@ export function BibleReader({
                 ref={phraseToggleRef}
                 aria-expanded={showPhraseForm}
                 onClick={() => (showPhraseForm ? closePhraseForm() : setPhraseFormOpen(passageKey))}
-                className="rounded border border-accent px-3 py-1 text-accent"
+                className="btn btn-sm"
               >
                 Select a phrase
               </button>
@@ -686,7 +686,7 @@ export function Attribution({ edition }: { edition: BibleEditionAttribution }) {
             href={edition.noticeUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="text-accent underline"
+            className="text-link underline"
           >
             About this translation <span className="sr-only">(opens in a new tab)</span>
           </a>
@@ -707,22 +707,14 @@ function ChapterLinks({
   return (
     <nav aria-label="Chapters" className="flex flex-wrap justify-between gap-3">
       {previous ? (
-        <button
-          type="button"
-          onClick={() => onGo(previous)}
-          className="rounded border border-accent px-3 py-2 text-accent"
-        >
+        <button type="button" onClick={() => onGo(previous)} className="btn">
           Previous chapter: {previous.bookName} {previous.chapter}
         </button>
       ) : (
         <span />
       )}
       {next ? (
-        <button
-          type="button"
-          onClick={() => onGo(next)}
-          className="rounded border border-accent px-3 py-2 text-accent"
-        >
+        <button type="button" onClick={() => onGo(next)} className="btn">
           Next chapter: {next.bookName} {next.chapter}
         </button>
       ) : null}
@@ -768,7 +760,7 @@ function TranslationPicker({
           id={id}
           value={value}
           onChange={(event) => setDraft(event.target.value)}
-          className="rounded border border-muted bg-canvas px-2 py-2"
+          className="w-full"
         >
           {translations.map((t) => (
             <option key={t.id} value={t.id}>
@@ -777,7 +769,7 @@ function TranslationPicker({
           ))}
         </select>
       </div>
-      <button type="submit" className="rounded border border-accent px-3 py-2 text-accent">
+      <button type="submit" className="btn">
         Apply
       </button>
     </form>
@@ -830,7 +822,7 @@ function ChapterPicker({
           id={bookId}
           value={book}
           onChange={(event) => setEdit({ book: event.target.value, chapter: 1 })}
-          className="rounded border border-muted bg-canvas px-2 py-2"
+          className="w-full"
         >
           {translation.books.map((b) => (
             <option key={b.code} value={b.code}>
@@ -847,7 +839,7 @@ function ChapterPicker({
           id={chapterId}
           value={chapter}
           onChange={(event) => setEdit({ book, chapter: Number(event.target.value) })}
-          className="rounded border border-muted bg-canvas px-2 py-2"
+          className="w-full"
         >
           {Array.from({ length: chapterCount }, (_, i) => i + 1).map((n) => (
             <option key={n} value={n}>
@@ -856,7 +848,7 @@ function ChapterPicker({
           ))}
         </select>
       </div>
-      <button type="submit" className="rounded border border-accent px-3 py-2 text-accent">
+      <button type="submit" className="btn">
         Open
       </button>
     </form>

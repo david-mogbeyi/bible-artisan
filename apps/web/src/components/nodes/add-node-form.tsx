@@ -34,7 +34,7 @@ import {
 export const ADD_NODE_COPY = {
   notReference: "That isn't a Bible reference. Try a book and chapter, for example Rom 9:1.",
   resolveFailed: "Couldn't check the passage. Try again.",
-  unresolved: 'Resolve the passage before creating the node.',
+  unresolved: 'Resolve the passage before creating the item.',
 } as const;
 
 type Passage =
@@ -212,7 +212,7 @@ export function AddNodeForm({
   return (
     <section
       aria-labelledby={`${ids.form}-heading`}
-      className="flex flex-col gap-4 rounded border border-muted p-4"
+      className="flex flex-col gap-4 rounded border border-line p-4"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -220,8 +220,8 @@ export function AddNodeForm({
         }
       }}
     >
-      <h3 id={`${ids.form}-heading`} className="font-serif text-xl">
-        Add a node
+      <h3 id={`${ids.form}-heading`} className="text-xl">
+        Add an item
       </h3>
       <form
         noValidate
@@ -276,12 +276,12 @@ export function AddNodeForm({
                 }}
                 aria-describedby={`${ids.passage}-status${errors.referenceId ? ` ${ids.passage}-error` : ''}`}
                 aria-invalid={errors.referenceId ? true : undefined}
-                className="min-w-0 flex-1 rounded border border-muted bg-canvas px-2 py-1"
+                className="min-w-0 flex-1 rounded border border-line bg-canvas px-2 py-1"
               />
               <button
                 type="button"
                 onClick={() => void checkPassage(passageText)}
-                className="rounded border border-accent px-3 py-1 text-accent"
+                className="btn btn-sm"
               >
                 Resolve
               </button>
@@ -311,7 +311,7 @@ export function AddNodeForm({
                       <button
                         type="button"
                         onClick={() => pickCandidate(candidate)}
-                        className="rounded border border-accent px-3 py-1 text-accent"
+                        className="btn btn-sm"
                       >
                         {candidate.bookName}
                       </button>
@@ -390,15 +390,11 @@ export function AddNodeForm({
             onClick={(event) => {
               if (pending || scriptureBlocked) event.preventDefault();
             }}
-            className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+            className="btn btn-primary btn-sm"
           >
             {pending ? 'Creating…' : 'Create'}
           </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-muted px-3 py-1"
-          >
+          <button type="button" onClick={onCancel} className="btn btn-sm">
             Cancel
           </button>
         </div>

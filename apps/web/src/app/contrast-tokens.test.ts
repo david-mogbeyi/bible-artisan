@@ -51,6 +51,9 @@ const white = '#ffffff';
 const badge = over(muted, canvas, 0.2);
 const highlights = ['yellow', 'green', 'blue', 'pink'].map((name) => token(`highlight-${name}`));
 
+const papers = ['canvas', 'sheet', 'surface', 'raise'] as const;
+const types = ['scripture', 'observation', 'thought', 'question', 'conclusion', 'source'] as const;
+
 type Pair = [name: string, fg: string, bg: string];
 
 describe('design token contrast (BIB-53)', () => {
@@ -63,6 +66,24 @@ describe('design token contrast (BIB-53)', () => {
     ['ink on white (sign-in inputs)', ink, white],
     ['ink on the AI badge (bg-muted/20)', ink, badge],
     ['muted on the AI badge (bg-muted/20)', muted, badge],
+    ...papers.flatMap((paper): Pair[] =>
+      ['ink', 'muted', 'accent', 'link', 'danger', 'success', 'warning'].map((text) => [
+        `${text} on ${paper}`,
+        token(text),
+        token(paper),
+      ]),
+    ),
+    ...types.map((type): Pair => [
+      `${type} on its own tint`,
+      token(`node-${type}`),
+      token(`node-${type}-soft`),
+    ]),
+    ['ink on leaf (primary buttons)', ink, token('leaf')],
+    ['accent on its tint', accent, token('accent-soft')],
+    ['danger on its tint', token('danger'), token('danger-soft')],
+    ['ink on Scripture paper', ink, token('verse')],
+    ['muted on Scripture paper (attribution)', muted, token('verse')],
+    ['ink on the reader’s own words', ink, token('note')],
     ...highlights.map((fill): Pair => [`ink on highlight ${fill}`, ink, fill]),
     ...highlights.map((fill): Pair => [`muted on highlight ${fill}`, muted, fill]),
   ])('%s reaches 4.5:1 for text', (_name, fg, bg) => {
@@ -71,16 +92,23 @@ describe('design token contrast (BIB-53)', () => {
 
   it.each<Pair>([
     ['muted borders and graph edges on canvas', muted, canvas],
-    ['accent focus outline on canvas', accent, canvas],
-    ['accent focus outline on white', accent, white],
+    ...papers.flatMap((paper): Pair[] => [
+      [`control edges on ${paper}`, token('line-strong'), token(paper)],
+      [`focus ring on ${paper}`, token('focus'), token(paper)],
+    ]),
   ])('%s reaches 3:1 for non-text', (_name, fg, bg) => {
     expect(contrast(fg, bg)).toBeGreaterThanOrEqual(3);
   });
 
   it('draws graph edges and focus with the tokens, not React Flow’s low-contrast defaults', () => {
     expect(css).toContain('--xy-edge-stroke: var(--color-muted)');
+    expect(css).toMatch(/\n:focus-visible \{\s*outline: 3px solid var\(--color-focus\)/);
+    // A focused item is ringed on its block and its label instead of round its empty box.
     expect(css).toMatch(
-      /\.react-flow \.react-flow__node\.selectable:focus-visible \{\s*outline: 2px solid var\(--color-accent\)/,
+      /__node-study\.selectable:focus-visible \.scene-outline \{\s*stroke: var\(--color-focus\)/,
+    );
+    expect(css).toMatch(
+      /__node-study\.selectable:focus-visible \.scene-label \{\s*outline: 3px solid var\(--color-focus\)/,
     );
   });
 

@@ -37,7 +37,7 @@ function withMarks(text: string, marks: readonly NoteMark[] | undefined): ReactN
             href={href}
             rel={NOTE_LINK_REL}
             target={NOTE_LINK_TARGET}
-            className="text-accent underline"
+            className="text-link underline"
           >
             {node}
           </a>
@@ -58,7 +58,7 @@ interface Context {
 }
 
 /** What a mention of a deleted node reads as (BIB-58): its label and that it was deleted. */
-export const DELETED_MENTION_SUFFIX = ' (deleted node)';
+export const DELETED_MENTION_SUFFIX = ' (deleted item)';
 
 function inline(content: readonly NoteInline[] | undefined, context: Context): ReactNode[] {
   const { studyId } = context;
@@ -77,7 +77,7 @@ function inline(content: readonly NoteInline[] | undefined, context: Context): R
         );
       }
       return (
-        <Link key={index} href={studyNodeHref(studyId, nodeId)} className="text-accent underline">
+        <Link key={index} href={studyNodeHref(studyId, nodeId)} className="text-link underline">
           {label}
         </Link>
       );
@@ -88,7 +88,7 @@ function inline(content: readonly NoteInline[] | undefined, context: Context): R
         <Link
           key={index}
           href={bibleHref(node.attrs.referenceId, studyId)}
-          className="text-accent underline"
+          className="text-link underline"
         >
           {node.attrs.label}
         </Link>
@@ -107,14 +107,14 @@ function block(node: NoteBlock, key: number, context: Context): ReactNode {
     case 'heading': {
       const Heading = (['h3', 'h4', 'h5'] as const)[node.attrs.level - 1] ?? 'h5';
       return (
-        <Heading key={key} className="font-serif font-semibold">
+        <Heading key={key} className="font-semibold">
           {inline(node.content, context)}
         </Heading>
       );
     }
     case 'blockquote':
       return (
-        <blockquote key={key} className="border-l-4 border-muted pl-3">
+        <blockquote key={key} className="border-l-4 border-line pl-3">
           {blocks(node.content)}
         </blockquote>
       );

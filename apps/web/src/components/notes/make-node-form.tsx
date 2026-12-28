@@ -23,17 +23,17 @@ type ConvertType = 'observation' | 'thought';
 
 /** Fixed copy for converting a note excerpt (BIB-57): never the excerpt or the note's text. */
 export const MAKE_NODE_COPY = {
-  button: 'Make node…',
+  button: 'Make item…',
   noSelection: 'Select some text in the note first.',
-  unsaved: 'Wait until the note is saved, then choose Make node again.',
+  unsaved: 'Wait until the note is saved, then choose Make item again.',
   created: (type: ConvertType) =>
     `Created ${type === 'observation' ? 'an Observation' : 'a Thought'} from this note.`,
   conflict:
-    'This study changed somewhere else, so the node was not created. Reload, then try again.',
-  noteTrashed: 'This note is in the trash, so no node was made from it. Restore it first.',
+    'This study changed somewhere else, so the item was not created. Reload, then try again.',
+  noteTrashed: 'This note is in the trash, so no item was made from it. Restore it first.',
   notFound: "This note isn't available any more. Reload the study.",
-  empty: 'Add some text for the node.',
-  tooLong: `A node can hold at most ${MAX_NODE_TEXT_LENGTH.toLocaleString('en-US')} characters. Shorten the text first.`,
+  empty: 'Add some text for the item.',
+  tooLong: `An item can hold at most ${MAX_NODE_TEXT_LENGTH.toLocaleString('en-US')} characters. Shorten the text first.`,
 } as const;
 
 /**
@@ -135,18 +135,18 @@ export function MakeNodeForm({
       setProblem({ text: NODE_ADD_COPY.limit, retry: false });
     } else if (reason.kind === 'unknown') {
       setProblem({
-        text: "Couldn't confirm the node was created. Retry won't create it twice.",
+        text: "Couldn't confirm the item was created. Retry won't create it twice.",
         retry: true,
       });
     } else {
-      setProblem({ text: "Couldn't create the node.", retry: false });
+      setProblem({ text: "Couldn't create the item.", retry: false });
     }
   }
 
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="flex flex-col gap-3 rounded border border-muted p-3"
+      className="flex flex-col gap-3 rounded border border-line p-3"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -155,7 +155,7 @@ export function MakeNodeForm({
       }}
     >
       <h3 id={`${id}-heading`} className="font-medium">
-        Make a node from the selected text
+        Make an item from the selected text
       </h3>
       <form
         noValidate
@@ -203,7 +203,7 @@ export function MakeNodeForm({
           </fieldset>
         ) : null}
         <TextAreaField
-          label="Node text"
+          label="Item text"
           value={text}
           onChange={setText}
           max={MAX_NODE_TEXT_LENGTH}
@@ -226,15 +226,11 @@ export function MakeNodeForm({
             onClick={(event) => {
               if (add.pending) event.preventDefault();
             }}
-            className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+            className="btn btn-primary btn-sm"
           >
-            {add.pending ? 'Creating…' : 'Create node'}
+            {add.pending ? 'Creating…' : 'Create item'}
           </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="rounded border border-muted px-3 py-1"
-          >
+          <button type="button" onClick={onCancel} className="btn btn-sm">
             Cancel
           </button>
         </div>

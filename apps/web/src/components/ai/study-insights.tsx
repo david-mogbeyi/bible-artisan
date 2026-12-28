@@ -74,7 +74,7 @@ export function StudyInsights({ studyId, active }: { studyId: string; active: bo
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="self-start rounded border border-muted px-3 py-1"
+        className="self-start rounded border border-line px-3 py-1"
       >
         {open ? INSIGHTS_COPY.close : INSIGHTS_COPY.open}
       </button>
@@ -94,7 +94,7 @@ function InsightsPanel({ id, studyId, active }: { id: string; studyId: string; a
     <section
       id={id}
       aria-labelledby={headingId}
-      className="flex flex-col gap-4 rounded border border-dashed border-muted p-3"
+      className="flex flex-col gap-4 rounded border border-dashed border-line p-3"
     >
       <h3 id={headingId} className="font-medium">
         {INSIGHTS_COPY.heading}
@@ -199,7 +199,7 @@ function InsightSection({
           type="button"
           disabled={asking}
           onClick={() => ask.mutate()}
-          className="self-start rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+          className="btn btn-sm self-start"
         >
           {copy.ask}
         </button>
@@ -338,7 +338,7 @@ function InsightItem({
   const busy = accept.isPending || reject.isPending;
   const expired = status === 'expired';
   return (
-    <li className="flex flex-col gap-1 rounded border border-dashed border-accent p-3">
+    <li className="well flex flex-col gap-1 p-3">
       <p className="break-words">
         <span className="mr-2 rounded bg-muted/20 px-1 text-sm font-medium">
           {INSIGHTS_COPY.badge}
@@ -361,7 +361,7 @@ function InsightItem({
         {item.kind === 'proposal' && item.proposal.capability === 'passages' ? (
           <Link
             href={bibleHref(item.proposal.reference.referenceId, studyId)}
-            className="text-accent underline"
+            className="text-link underline"
           >
             {INSIGHTS_COPY.openPassage} <span className="sr-only">{title}</span>
           </Link>
@@ -371,7 +371,7 @@ function InsightItem({
             type="button"
             disabled={busy}
             onClick={() => accept.mutate()}
-            className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+            className="btn btn-sm"
           >
             {acceptLabel} <span className="sr-only">{title}</span>
           </button>

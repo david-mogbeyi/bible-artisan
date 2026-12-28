@@ -1,12 +1,13 @@
 import type {
   GraphResponse,
+  NodePicture,
   ResumeResponse,
   SaveViewStateRequest,
   SaveViewStateResponse,
 } from '@bible-artisan/contracts';
 import type { QueryClient } from '@tanstack/react-query';
 import { ApiError } from './api-client';
-import { graphQueryKey } from './graph';
+import { graphQueryKey, saveNodePicture } from './graph';
 import { fetchResume, resumeQueryKey, saveViewState } from './resume';
 
 /**
@@ -115,5 +116,44 @@ export function patchViewState(
     }
     noteViewRevision(queryClient, studyId, saved.viewState.viewRevision);
     return saved;
+  });
+}
+
+/**
+ * Puts a picture on a passage's block (null: its usual one) in the study's lane, and shows it once
+ * it is saved. Like a view-state save, a stale revision (another tab moved something) is resent
+ * once on the current one: the picture is the user's own latest choice.
+ */
+export function changeNodePicture(
+  queryClient: QueryClient,
+  studyId: string,
+  nodeId: string,
+  picture: NodePicture | null,
+): Promise<void> {
+  return inViewLane(studyId, async () => {
+    const attempt = (expectedRevision: number) =>
+      saveNodePicture(studyId, nodeId, { expectedRevision, picture }, crypto.randomUUID());
+    let saved;
+    try {
+      saved = await attempt(currentViewRevision(queryClient, studyId));
+    } catch (error) {
+      const current = conflictRevision(error);
+      if (current === null) throw error;
+      noteViewRevision(queryClient, studyId, current);
+      saved = await attempt(current);
+    }
+    const { viewRevision } = saved;
+    queryClient.setQueryData<GraphResponse>(graphQueryKey(studyId), (old) =>
+      old
+        ? {
+            ...old,
+            pictures: [
+              ...old.pictures.filter((entry) => entry.nodeId !== nodeId),
+              ...(picture ? [{ nodeId, picture }] : []),
+            ],
+          }
+        : old,
+    );
+    noteViewRevision(queryClient, studyId, viewRevision);
   });
 }

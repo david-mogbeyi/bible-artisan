@@ -100,6 +100,8 @@ import {
 import {
   graphResponseSchema,
   MAX_POSITIONS_PER_REQUEST,
+  saveNodePictureRequestSchema,
+  saveNodePictureResponseSchema,
   savePositionsRequestSchema,
   savePositionsResponseSchema,
 } from './graph';
@@ -956,7 +958,7 @@ function buildDocument(): OpenApiDocument {
       },
       '/studies/{studyId}/graph': {
         get: {
-          description: `Returns one consistent snapshot of the study's graph, read in one transaction: every live node (exactly the GET /nodes items), every live edge between live nodes without its note, the study's branches (id, root, revision and live member node ids, oldest membership first), the stored positions of live nodes, contentRevision and viewRevision (the layout's revision, 1 before the first position save). Library-independent metadata only. Archived and trashed studies stay readable. ${NODE_OWNERSHIP}`,
+          description: `Returns one consistent snapshot of the study's graph, read in one transaction: every live node (exactly the GET /nodes items), every live edge between live nodes without its note, the study's branches (id, root, revision and live member node ids, oldest membership first), the stored positions and chosen pictures of live nodes, contentRevision and viewRevision (the layout's revision, 1 before the first position save). Library-independent metadata only. Archived and trashed studies stay readable. ${NODE_OWNERSHIP}`,
           security: sessionCookie,
           parameters: [studyIdParam],
           responses: {
@@ -984,6 +986,21 @@ function buildDocument(): OpenApiDocument {
           requestBody: jsonBody('SavePositionsRequest'),
           responses: {
             200: jsonResponse('The new view revision', 'SavePositionsResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/studies/{studyId}/nodes/{nodeId}/picture': {
+        put: {
+          description: `Sets the picture on a live Scripture node's block in the study scene, or removes it with null (the default picture shows again). Presentation, like a position: expectedRevision is the view revision (missing 428, stale 409 with currentRevision), and the study revision and contentRevision never move. A node that is not a live Scripture node of this study is 404 with nothing written. One internal node_picture_saved event. An archived study is 422 STUDY_ARCHIVED and a trashed one 422 STUDY_TRASHED. Send an Idempotency-Key: a retry with the same key and body replays the original response. ${NODE_OWNERSHIP}`,
+          security: sessionCookie,
+          parameters: [idempotencyKeyHeader, studyIdParam, uuidPathParam('nodeId')],
+          requestBody: jsonBody('SaveNodePictureRequest'),
+          responses: {
+            200: jsonResponse(
+              'The stored picture and the new view revision',
+              'SaveNodePictureResponse',
+            ),
             default: errorResponse,
           },
         },
@@ -1087,6 +1104,8 @@ function buildDocument(): OpenApiDocument {
         GraphResponse: toSchema(graphResponseSchema),
         SavePositionsRequest: toInputSchema(savePositionsRequestSchema),
         SavePositionsResponse: toSchema(savePositionsResponseSchema),
+        SaveNodePictureRequest: toInputSchema(saveNodePictureRequestSchema),
+        SaveNodePictureResponse: toSchema(saveNodePictureResponseSchema),
         StudyLimitsResponse: toSchema(studyLimitsResponseSchema),
         CreateExportRequest: toSchema(createExportRequestSchema),
         ExportResponse: toSchema(exportResponseSchema),

@@ -231,7 +231,7 @@ export function StudyLifecycleActions({
     send('trash');
   }
 
-  const buttonClass = 'rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60';
+  const buttonClass = 'btn btn-sm';
   const busy = pending ? true : undefined;
   const leaving = {
     'aria-disabled': pending || blocked ? true : undefined,
@@ -240,11 +240,9 @@ export function StudyLifecycleActions({
 
   return (
     <section aria-label="Study status" className="flex flex-col gap-3">
-      {study.lifecycle === 'archived' ? (
-        <p className="rounded border border-accent px-3 py-2">{ARCHIVED_BANNER}</p>
-      ) : null}
+      {study.lifecycle === 'archived' ? <p className="panel px-3 py-2">{ARCHIVED_BANNER}</p> : null}
       {study.lifecycle === 'trashed' && study.purgeAt !== null ? (
-        <p className="rounded border border-accent px-3 py-2">
+        <p className="panel px-3 py-2">
           In trash. It will be permanently deleted on {formatPurgeDate(study.purgeAt)}.
         </p>
       ) : null}
@@ -303,10 +301,7 @@ export function StudyLifecycleActions({
 
       <div ref={alertRef} tabIndex={-1} className="flex flex-col gap-2 outline-none">
         {stale ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-3 rounded border border-accent px-3 py-2"
-          >
+          <div role="alert" className="panel flex flex-wrap items-center gap-3 px-3 py-2">
             <p>{stale}</p>
             <button
               type="button"
@@ -344,9 +339,9 @@ export function StudyLifecycleActions({
           event.preventDefault();
           closeTrashDialog();
         }}
-        className="m-auto max-w-md rounded border border-muted bg-canvas p-6 text-ink backdrop:bg-black/40"
+        className="m-auto max-w-md rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
       >
-        <h2 id={dialogTitleId} className="font-serif text-2xl">
+        <h2 id={dialogTitleId} className="text-2xl">
           Move this study to trash?
         </h2>
         <p id={dialogTextId} className="mt-2">
@@ -357,11 +352,7 @@ export function StudyLifecycleActions({
           <button ref={cancelRef} type="button" onClick={closeTrashDialog} className={buttonClass}>
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={confirmTrash}
-            className="rounded bg-accent px-3 py-1 text-canvas"
-          >
+          <button type="button" onClick={confirmTrash} className="btn btn-primary btn-sm">
             Move to trash
           </button>
         </div>

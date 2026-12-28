@@ -50,9 +50,9 @@ describe('graph view store: selection history and view mode (BIB-29)', () => {
     expect(store.getState().selectedNodeIds).toStrictEqual(['a']);
   });
 
-  it('starts in List View below 900 px and in Graph otherwise', () => {
+  it('starts in the scene at every width', () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
-    expect(createGraphViewStore().getState().viewMode).toBe('list');
+    expect(createGraphViewStore().getState().viewMode).toBe('graph');
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
     expect(createGraphViewStore().getState().viewMode).toBe('graph');
   });

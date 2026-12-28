@@ -229,7 +229,7 @@ describe('Home sign-out with unsynced offline edits (BIB-36)', () => {
 describe('Home navigation', () => {
   it('offers New study and Read the Bible', async () => {
     await renderSignedIn();
-    const nav = screen.getByRole('navigation', { name: 'Main' });
+    const nav = screen.getByRole('navigation', { name: 'Quick actions' });
     expect(within(nav).getByRole('link', { name: 'New study' }).getAttribute('href')).toBe(
       '/studies/new',
     );
@@ -260,14 +260,15 @@ describe('Home recent studies', () => {
     );
     await renderSignedIn();
     const section = screen.getByRole('region', { name: 'Recent studies' });
-    const links = await within(section).findAllByRole('link');
+    await within(section).findByRole('link', { name: 'Study 1' });
+    const links = within(section).getAllByRole('link');
     expect(links.map((link) => [link.textContent, link.getAttribute('href')])).toStrictEqual([
+      ['All studies', '/studies'],
       ['Study 1', `/studies/${study(1).id}`],
       ['Study 2', `/studies/${study(2).id}`],
       ['Study 3', `/studies/${study(3).id}`],
-      ['All studies', '/studies'],
     ]);
-    expect(within(section).getByText('· Pinned')).toBeTruthy();
+    expect(within(section).getByText('Pinned')).toBeTruthy();
     const request = fetchMock.mock.calls
       .map(([input]) => String(input))
       .find((input) => input.includes('/studies?'));
@@ -289,7 +290,7 @@ describe('Home recent studies', () => {
         within(section)
           .getAllByRole('link')
           .map((link) => link.textContent),
-      ).toStrictEqual(['Study 9', 'Study 1', 'All studies']),
+      ).toStrictEqual(['All studies', 'Study 9', 'Study 1']),
     );
   });
 

@@ -1,5 +1,6 @@
 import { TAB_INSTANCE_HEADER } from '@bible-artisan/contracts';
 import type { z } from 'zod';
+import { trackWrite } from './save-status';
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000/v1';
 
@@ -63,6 +64,18 @@ export async function apiFetch<T>(
   schema: z.ZodType<T>,
   init?: RequestInit,
 ): Promise<T> {
+  const settle = trackWrite(init?.method, path);
+  try {
+    const result = await request(path, schema, init);
+    settle(true);
+    return result;
+  } catch (error) {
+    settle(false);
+    throw error;
+  }
+}
+
+async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
     credentials: 'include',

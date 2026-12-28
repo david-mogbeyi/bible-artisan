@@ -6,11 +6,11 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { listNodes, nodesQueryKey } from '@/lib/nodes';
 
 export const MENTION_COPY = {
-  button: 'Mention node…',
-  loading: 'Loading the study’s nodes…',
-  failed: "Couldn't load the study's nodes. Try again.",
-  empty: 'This study has no nodes to mention yet.',
-  choose: 'Choose a node to mention.',
+  button: 'Mention item…',
+  loading: 'Loading the study’s items…',
+  failed: "Couldn't load the study's items. Try again.",
+  empty: 'This study has no items to mention yet.',
+  choose: 'Choose an item to mention.',
   inserted: 'Mention added.',
 } as const;
 
@@ -55,7 +55,7 @@ export function MentionNodeForm({
 
   return (
     <form
-      aria-label="Mention a node"
+      aria-label="Mention an item"
       noValidate
       onSubmit={submit}
       onKeyDown={(event) => {
@@ -64,7 +64,7 @@ export function MentionNodeForm({
           onCancel();
         }
       }}
-      className="flex flex-col gap-2 rounded border border-muted p-3 sm:flex-row sm:flex-wrap sm:items-end"
+      className="flex flex-col gap-2 rounded border border-line p-3 sm:flex-row sm:flex-wrap sm:items-end"
     >
       {nodes.isPending ? (
         <p role="status">{MENTION_COPY.loading}</p>
@@ -74,7 +74,7 @@ export function MentionNodeForm({
         <p>{MENTION_COPY.empty}</p>
       ) : (
         <label htmlFor={id} className="flex flex-col text-sm">
-          Node
+          Item
           <select
             id={id}
             ref={select}
@@ -85,9 +85,9 @@ export function MentionNodeForm({
             }}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? `${id}-problem` : undefined}
-            className="max-w-full rounded border border-muted bg-canvas px-2 py-1"
+            className="max-w-full rounded border border-line bg-canvas px-2 py-1"
           >
-            <option value="">Choose a node</option>
+            <option value="">Choose an item</option>
             {items.map((item) => (
               <option key={item.id} value={item.id}>
                 {`${NODE_TYPE_NAMES[item.type]}: ${item.label}`}
@@ -96,14 +96,10 @@ export function MentionNodeForm({
           </select>
         </label>
       )}
-      <button type="submit" className="rounded border border-muted px-2 py-1 text-sm">
+      <button type="submit" className="btn btn-sm text-sm">
         Insert mention
       </button>
-      <button
-        type="button"
-        onClick={onCancel}
-        className="rounded border border-muted px-2 py-1 text-sm"
-      >
+      <button type="button" onClick={onCancel} className="btn btn-sm text-sm">
         Cancel
       </button>
       {problem ? (

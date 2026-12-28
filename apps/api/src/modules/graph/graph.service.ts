@@ -6,6 +6,8 @@ import {
   MAX_EDGES_PER_STUDY,
   MAX_NODES_PER_STUDY,
   type StudyLimitsResponse,
+  saveNodePictureRequestSchema,
+  type SaveNodePictureResponse,
   savePositionsRequestSchema,
   type SavePositionsResponse,
 } from '@bible-artisan/contracts';
@@ -21,6 +23,7 @@ import type { Database } from '../../database/database';
 import { StudyBranchMember } from '../../database/models/study-branch-member.model';
 import { StudyEdge } from '../../database/models/study-edge.model';
 import { StudyNode } from '../../database/models/study-node.model';
+import { StudyNodePicture } from '../../database/models/study-node-picture.model';
 import { StudyNodePosition } from '../../database/models/study-node-position.model';
 import { StudyViewState } from '../../database/models/study-view-state.model';
 import { AccountStorageService } from '../study/account-storage.service';
@@ -35,6 +38,15 @@ import { NodesService } from './nodes.service';
  * BIB-55's visibility column. Pan, zoom, selection, filters and focus write no event.
  */
 export const NODE_POSITION_SAVED = 'node_position_saved';
+
+/** `node_picture_saved {cleared, viewRevision}`: internal-only, naming the node by id. */
+export const NODE_PICTURE_SAVED = 'node_picture_saved';
+
+const UPSERT_PICTURE_SQL = `
+  INSERT INTO study_node_picture (study_id, owner_id, node_id, picture)
+  VALUES ($1, $2, $3, $4)
+  ON CONFLICT (study_id, node_id)
+  DO UPDATE SET picture = EXCLUDED.picture, updated_at = now()`;
 
 /**
  * One statement for the whole batch: insert or overwrite the sent nodes' positions, leaving every
@@ -140,6 +152,11 @@ export class GraphService {
           attributes: ['nodeId', 'x', 'y'],
           order: [['nodeId', 'ASC']],
         });
+        const pictures = await StudyNodePicture.findAll({
+          where: scope,
+          attributes: ['nodeId', 'picture'],
+          order: [['nodeId', 'ASC']],
+        });
         const viewState = await StudyViewState.findOne({
           where: scope,
           attributes: ['revision'],
@@ -168,6 +185,9 @@ export class GraphService {
           positions: positions
             .filter((position) => live.has(position.nodeId))
             .map((position) => ({ nodeId: position.nodeId, x: position.x, y: position.y })),
+          pictures: pictures
+            .filter((row) => live.has(row.nodeId))
+            .map((row) => ({ nodeId: row.nodeId, picture: row.picture })),
         };
       },
     );
@@ -213,6 +233,54 @@ export class GraphService {
           payload: { nodeCount: nodeIds.length, viewRevision: viewState.revision },
         });
         const response: SavePositionsResponse = {
+          viewRevision: viewState.revision,
+          lastEventSequence: event.sequence,
+        };
+        return { status: 200, body: response };
+      },
+    });
+  }
+
+  /**
+   * `PUT /studies/:studyId/nodes/:nodeId/picture`: like a position save, but one live Scripture
+   * node's picture (another type, or a node that is not live here, is the same 404). `null`
+   * removes the row, so the node shows its default again.
+   */
+  savePicture(
+    ownerId: string,
+    studyId: string,
+    nodeId: string,
+    mutation: MutationRequestInfo,
+  ): Promise<MutationResult> {
+    const expectedRevision = requireExpectedRevision(mutation.body);
+    const { picture } = parseBody(saveNodePictureRequestSchema, mutation.body);
+    return this.mutations.execute(ownerId, mutation, {
+      studyId,
+      bumpsContentRevision: false,
+      work: async (m) => {
+        const viewState = await this.viewRevisionCheck(m, expectedRevision);
+        const scope = { studyId: m.studyId, ownerId: m.ownerId };
+        const live = await StudyNode.count({
+          where: { ...scope, id: nodeId, type: 'scripture', deletedAt: null },
+        });
+        if (live !== 1) throw new NotFoundError();
+        if (picture === null) {
+          await StudyNodePicture.destroy({ where: { ...scope, nodeId } });
+        } else {
+          await this.db.query(UPSERT_PICTURE_SQL, {
+            bind: [m.studyId, m.ownerId, nodeId, picture],
+            type: QueryTypes.INSERT,
+            transaction: m.transaction,
+          });
+        }
+        const event = await m.appendEvent({
+          eventType: NODE_PICTURE_SAVED,
+          nodeId,
+          payload: { cleared: picture === null, viewRevision: viewState.revision },
+        });
+        const response: SaveNodePictureResponse = {
+          nodeId,
+          picture,
           viewRevision: viewState.revision,
           lastEventSequence: event.sequence,
         };

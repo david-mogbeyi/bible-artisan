@@ -207,16 +207,16 @@ function BibleWorkspace() {
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-4 py-8">
       <nav aria-label="Site">
-        <Link href="/" className="text-accent underline">
+        <Link href="/" className="text-link underline">
           Home
         </Link>
       </nav>
-      <h1 className="font-serif text-4xl">Bible</h1>
+      <h1 className="text-3xl">Bible</h1>
       {studyId ? (
         study.data ? (
           <p>
             Reading in the study{' '}
-            <Link href={`/studies/${study.data.id}`} className="text-accent underline">
+            <Link href={`/studies/${study.data.id}`} className="text-link underline">
               {study.data.title}
             </Link>
             . Your highlights in it are shown on the text.

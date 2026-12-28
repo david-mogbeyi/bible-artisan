@@ -120,7 +120,7 @@ export function SelectionBar({
   return (
     <section
       aria-label="Selection"
-      className="flex flex-col gap-2 rounded border border-muted px-3 py-2"
+      className="flex flex-col gap-2 rounded border border-line px-3 py-2"
     >
       {/* Announced through the reader's live region (`selectionAnnouncement`), not here. */}
       <p className="truncate font-semibold">{selectionSummary(passage, payload)}</p>
@@ -136,7 +136,7 @@ export function SelectionBar({
           onClick={() => {
             if (!captureOff) onCapture();
           }}
-          className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           Capture
         </button>
@@ -146,7 +146,7 @@ export function SelectionBar({
           onClick={() => {
             if (!clearOff) onClear();
           }}
-          className="rounded border border-muted px-3 py-1 aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           Clear selection
         </button>
@@ -244,7 +244,7 @@ export function PhraseForm({
           setProblem(false);
           set({ verse, word: which === 'from' ? 0 : Math.max(0, wordsAt(verse).length - 1) });
         }}
-        className="rounded border border-muted bg-canvas px-2 py-2"
+        className="w-full"
       >
         {verses.map((v) => (
           <option key={v.verse} value={v.verse}>
@@ -270,7 +270,7 @@ export function PhraseForm({
           setProblem(false);
           set({ verse: value.verse, word: Number(event.target.value) });
         }}
-        className="max-w-full rounded border border-muted bg-canvas px-2 py-2"
+        className="max-w-full rounded border border-line bg-canvas px-2 py-2"
       >
         {wordsAt(value.verse).map((w, i) => (
           <option key={`${i}-${w.start}`} value={i}>
@@ -286,7 +286,7 @@ export function PhraseForm({
       onSubmit={submit}
       onKeyDown={onKeyDown}
       aria-label="Select a phrase"
-      className="flex flex-col gap-3 rounded border border-muted px-3 py-2"
+      className="flex flex-col gap-3 rounded border border-line px-3 py-2"
     >
       <div className="flex flex-wrap items-end gap-2">
         {verseSelect('from', from, setFrom)}
@@ -298,10 +298,10 @@ export function PhraseForm({
       </div>
       {problem ? <p role="alert">The phrase must end after it starts.</p> : null}
       <div className="flex flex-wrap gap-2">
-        <button type="submit" className="rounded border border-accent px-3 py-1 text-accent">
+        <button type="submit" className="btn btn-sm">
           Select phrase
         </button>
-        <button type="button" onClick={onCancel} className="rounded border border-muted px-3 py-1">
+        <button type="button" onClick={onCancel} className="btn btn-sm">
           Cancel
         </button>
       </div>

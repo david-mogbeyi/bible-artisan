@@ -2,6 +2,9 @@ import {
   type GraphResponse,
   graphResponseSchema,
   IDEMPOTENCY_KEY_HEADER,
+  type SaveNodePictureRequest,
+  type SaveNodePictureResponse,
+  saveNodePictureResponseSchema,
   type SavePositionsRequest,
   type SavePositionsResponse,
   savePositionsResponseSchema,
@@ -44,6 +47,24 @@ export function savePositions(
     headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
     body: JSON.stringify(body),
   });
+}
+
+/** `PUT /studies/:id/nodes/:nodeId/picture`. `expectedRevision` is the **view** revision. */
+export function saveNodePicture(
+  studyId: string,
+  nodeId: string,
+  body: SaveNodePictureRequest,
+  idempotencyKey: string,
+): Promise<SaveNodePictureResponse> {
+  return apiFetch(
+    `${studyPath(studyId)}/nodes/${encodeURIComponent(nodeId)}/picture`,
+    saveNodePictureResponseSchema,
+    {
+      method: 'PUT',
+      headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+      body: JSON.stringify(body),
+    },
+  );
 }
 
 /**

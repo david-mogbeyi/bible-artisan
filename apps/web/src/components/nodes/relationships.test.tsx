@@ -135,7 +135,7 @@ function renderFor(nodeId: string, { editable = true } = {}) {
     onShowNode: vi.fn(),
   };
   const self = NODES.find((n) => n.id === nodeId);
-  if (!self) throw new Error('unknown node');
+  if (!self) throw new Error('unknown item');
   const rendered = renderWithQuery(
     <Relationships
       studyId={STUDY_ID}

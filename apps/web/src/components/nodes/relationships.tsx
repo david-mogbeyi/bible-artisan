@@ -57,7 +57,7 @@ export const RELATIONSHIPS_COPY = {
   unknownSave: "Couldn't confirm the edit was saved. Retry won't save it twice.",
   failedSave: "Couldn't save the edit.",
   reloadConfirm: 'Replace your draft with the version saved elsewhere?',
-  removeConfirm: 'Remove this relationship? Both nodes stay.',
+  removeConfirm: 'Remove this relationship? Both items stay.',
   removed: 'Relationship removed.',
   removeConflict: 'This relationship changed somewhere else, so it was not removed.',
   unknownRemove: "Couldn't confirm the relationship was removed. Retry won't remove it twice.",
@@ -67,7 +67,7 @@ export const RELATIONSHIPS_COPY = {
 } as const;
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This node's relationships aren't available.",
+  notFound: "This item's relationships aren't available.",
   refused: "Couldn't load the relationships.",
   unavailable: "Couldn't load the relationships.",
 };
@@ -141,7 +141,7 @@ export function Relationships({
 
   const labelOf = (nodeId: string): string => {
     const other = nodes.find((candidate) => candidate.id === nodeId);
-    return other ? nodeOptionText(other) : 'another node in this study';
+    return other ? nodeOptionText(other) : 'another item in this study';
   };
   const self = thisNode(node.type);
   /** The sentence for `type` between this node and `otherId`, this node first unless `reversed`. */
@@ -177,7 +177,7 @@ export function Relationships({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h4 id={headingId} className="font-serif text-lg">
+      <h4 id={headingId} className="text-lg">
         Relationships
       </h4>
       <p role="status" aria-live="polite" className="sr-only">
@@ -234,7 +234,7 @@ export function Relationships({
               setAnnouncement('');
               setConnecting(true);
             }}
-            className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+            className="btn btn-sm"
           >
             Connect
           </button>
@@ -330,7 +330,7 @@ function RelationshipItem({
   };
 
   return (
-    <li ref={itemRef} tabIndex={-1} className="flex flex-col gap-2 rounded border border-muted p-3">
+    <li ref={itemRef} tabIndex={-1} className="flex flex-col gap-2 rounded border border-line p-3">
       <p className="break-words">{sentence(edge.type, otherId, reversed)}</p>
       <p className="text-sm text-muted">
         {EDGE_TYPE_NAMES[edge.type]} · {ORIGIN_TEXT[edge.origin]}
@@ -351,7 +351,7 @@ function RelationshipItem({
               type="button"
               ref={editButton}
               onClick={() => setMode('edit')}
-              className="rounded border border-accent px-3 py-1 text-accent"
+              className="btn btn-sm"
             >
               Edit <span className="sr-only">relationship with {otherLabel}</span>
             </button>
@@ -359,7 +359,7 @@ function RelationshipItem({
               type="button"
               ref={removeButton}
               onClick={() => setMode('remove')}
-              className="rounded border border-muted px-3 py-1"
+              className="btn btn-sm"
             >
               Remove <span className="sr-only">relationship with {otherLabel}</span>
             </button>
@@ -532,11 +532,11 @@ function EditRelationship({
           onClick={(event) => {
             if (request.pending) event.preventDefault();
           }}
-          className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+          className="btn btn-primary btn-sm"
         >
           {request.pending ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded border border-muted px-3 py-1">
+        <button type="button" onClick={onCancel} className="btn btn-sm">
           Cancel
         </button>
       </div>
@@ -621,11 +621,11 @@ function RemoveRelationship({
           ref={confirmButton}
           aria-disabled={request.pending ? true : undefined}
           onClick={() => void remove()}
-          className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+          className="btn btn-primary btn-sm"
         >
           {request.pending ? 'Removing…' : 'Remove'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded border border-muted px-3 py-1">
+        <button type="button" onClick={onCancel} className="btn btn-sm">
           Cancel
         </button>
       </div>

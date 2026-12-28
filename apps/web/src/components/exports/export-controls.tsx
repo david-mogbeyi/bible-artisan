@@ -40,11 +40,11 @@ export function ExportControls({
     onSuccess: (created) => downloadExport(created),
   });
   const busy = exporting.isPending;
-  const buttonClass = 'rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60';
+  const buttonClass = 'btn btn-sm';
 
   return (
     <section aria-label={label} className="flex flex-col gap-2">
-      <h2 className="font-serif text-xl">{label}</h2>
+      <h2 className="text-xl">{label}</h2>
       {description ? <p className="text-sm text-muted">{description}</p> : null}
       <div className="flex flex-wrap gap-3">
         {(['markdown', 'json'] as const).map((format) => (

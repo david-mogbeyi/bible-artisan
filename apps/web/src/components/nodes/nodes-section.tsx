@@ -2,11 +2,11 @@
 
 import {
   type CreateNodeResponse,
-  NODE_ORIGIN_NAMES,
   NODE_TYPE_NAMES,
   type NodeRestoreResponse,
   type StudyResponse,
 } from '@bible-artisan/contracts';
+import { ItemSummary } from './node-type-style';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
@@ -20,8 +20,9 @@ import {
 } from '@/lib/add-node';
 import { invalidateGraph } from '@/lib/graph';
 import { useGraphView, useGraphViewStore } from '@/lib/graph-store';
-import { listNodes, nodeStateText, nodesQueryKey, notAboutNodes } from '@/lib/nodes';
+import { listNodes, nodesQueryKey, notAboutNodes } from '@/lib/nodes';
 import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
+import { useUnsavedWork } from '@/lib/save-status';
 import { useUndoEvents } from '@/lib/undo';
 import { AddNodeForm } from './add-node-form';
 import {
@@ -42,16 +43,15 @@ interface DeletedStatus {
 }
 
 export const NODES_COPY = {
-  loading: 'Loading nodes…',
-  empty: 'No nodes yet. Add a passage, question, observation, thought, conclusion or source.',
-  readOnly: 'This study is read-only, so its nodes are too.',
+  loading: 'Loading items…',
+  empty: 'No items yet. Add a passage, question, observation, thought, conclusion or source.',
+  readOnly: 'This study is read-only, so its items are too.',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
-  held: "Your edit to this node isn't saved, so it stays open. Save or cancel it to follow the graph selection.",
+  held: "Your edit to this item isn't saved, so it stays open. Save or cancel it to follow the graph selection.",
 } as const;
 
 /** "Duplicate", the text badge a deliberate duplicate Scripture node carries (never color alone). */
-export const DUPLICATE_BADGE = 'Duplicate';
 
 /** A passage the study already held, focused instead of added again. */
 interface Revisit {
@@ -64,9 +64,9 @@ interface Revisit {
 }
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This study's nodes aren't available.",
-  refused: "Couldn't load the nodes.",
-  unavailable: "Couldn't load the nodes.",
+  notFound: "This study's items aren't available.",
+  refused: "Couldn't load the items.",
+  unavailable: "Couldn't load the items.",
 };
 
 /**
@@ -135,6 +135,8 @@ export function NodesSection({
     focusLockedAlert.current = true;
     lock();
   };
+
+  useUnsavedWork(detailUnsaved);
 
   useEffect(() => {
     if (!locked || !focusLockedAlert.current) return;
@@ -277,8 +279,8 @@ export function NodesSection({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="font-serif text-2xl">
-        {nodes.data ? `Nodes (${items.length.toLocaleString('en-US')})` : 'Nodes'}
+      <h2 id={headingId} className="text-2xl">
+        {nodes.data ? `Items (${items.length.toLocaleString('en-US')})` : 'Items'}
       </h2>
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -309,9 +311,9 @@ export function NodesSection({
               setRevisit(null);
               setAdding(true);
             }}
-            className="rounded border border-accent px-3 py-1 text-accent"
+            className="btn btn-sm"
           >
-            Add node
+            Add item
           </button>
         </div>
       ) : null}
@@ -346,26 +348,15 @@ export function NodesSection({
       ) : (
         <ul className="flex flex-col gap-2">
           {items.map((node) => {
-            const state = nodeStateText(node);
             return (
               <li key={node.id}>
                 <button
                   type="button"
                   aria-pressed={shownId === node.id}
                   onClick={() => select(node.id, false)}
-                  className="flex w-full flex-col items-start rounded border border-muted px-3 py-2 text-left aria-pressed:border-2 aria-pressed:border-accent aria-pressed:font-semibold"
+                  className="btn flex w-full !justify-start !p-2 text-left !font-normal"
                 >
-                  <span className="text-sm">
-                    {NODE_TYPE_NAMES[node.type]} · {NODE_ORIGIN_NAMES[node.origin]}
-                    {state ? ` · ${state}` : ''}
-                    {node.canonicalNodeId ? (
-                      <>
-                        {' · '}
-                        <span className="rounded border border-ink px-1">{DUPLICATE_BADGE}</span>
-                      </>
-                    ) : null}
-                  </span>{' '}
-                  <span className="break-words">{node.label}</span>
+                  <ItemSummary node={node} />
                 </button>
               </li>
             );
@@ -405,7 +396,7 @@ export function NodesSection({
               onClick={() =>
                 restore.restore(deletedStatus.nodeId, deletedStatus.revision, deletedStatus.label)
               }
-              className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+              className="btn btn-sm"
             >
               Restore
             </button>
@@ -524,7 +515,7 @@ function RevisitStatus({
           type="button"
           aria-disabled={add.pending ? true : undefined}
           onClick={() => void addCopy()}
-          className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           {NODE_ADD_COPY.separateCopy}
         </button>

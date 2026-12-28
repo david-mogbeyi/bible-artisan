@@ -84,6 +84,7 @@ export const GRAPH: GraphResponse = {
     { nodeId: D, x: 300, y: 200 },
     { nodeId: C, x: 600, y: 0 },
   ],
+  pictures: [],
 };
 
 function nodeDetail(node: NodeSummary | undefined) {

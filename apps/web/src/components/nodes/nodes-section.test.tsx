@@ -153,7 +153,7 @@ function renderSection(study: StudyResponse = STUDY) {
 
 /** Opens Add node; the Type radio group has focus. */
 async function openAdd() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Add node' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
   const group = screen.getByRole('group', { name: 'Type' });
   expect(document.activeElement).toBe(within(group).getByRole('radio', { name: 'Thought' }));
   return group;
@@ -201,7 +201,7 @@ describe('NodesSection', () => {
       }),
     );
     renderSection();
-    expect(await screen.findByRole('heading', { name: 'Nodes (6)' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Items (6)' })).toBeTruthy();
     expect(
       within(screen.getByRole('list'))
         .getAllByRole('button')
@@ -237,7 +237,7 @@ describe('NodesSection', () => {
       <NodesSection study={{ ...STUDY, id: NODE_ID }} onReload={() => Promise.resolve()} />,
     );
     expect(textOf(await within(other.container).findByRole('alert'))).toContain(
-      "Couldn't load the nodes.",
+      "Couldn't load the items.",
     );
     expect(within(other.container).getByRole('button', { name: 'Retry' })).toBeTruthy();
   });
@@ -476,7 +476,7 @@ describe('NodesSection', () => {
         within(original).getByRole('heading', { name: 'Scripture' }),
       ),
     );
-    expect(screen.queryByRole('heading', { name: 'Add a node' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Add an item' })).toBeNull();
     // Shown next to "Add a separate copy" and announced in the section's polite live region.
     const said = screen.getAllByText(NODE_ADD_COPY.focused('Romans 9:1'));
     expect(said.map((el) => el.getAttribute('role'))).toStrictEqual(['status', null]);
@@ -771,12 +771,12 @@ describe('NodesSection', () => {
     await openAdd();
     fireEvent.keyDown(screen.getByRole('radio', { name: 'Thought' }), { key: 'Escape' });
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add node' })),
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add item' })),
     );
     await openAdd();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() =>
-      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add node' })),
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Add item' })),
     );
   });
 
@@ -1089,7 +1089,7 @@ describe('NodesSection', () => {
     );
     const region = await screen.findByRole('region', { name: 'Thought' });
     expect(screen.getByText(NODES_COPY.readOnly)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Add node' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add item' })).toBeNull();
     expect(within(region).queryByRole('button', { name: 'Edit' })).toBeNull();
   });
 
@@ -1102,7 +1102,7 @@ describe('NodesSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     const alert = await screen.findByRole('alert');
     expect(textOf(alert)).toBe(`${NODES_COPY.locked}Reload`);
-    expect(screen.queryByRole('button', { name: 'Add node' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add item' })).toBeNull();
     fireEvent.click(within(alert).getByRole('button', { name: 'Reload' }));
     expect(onReload).toHaveBeenCalledTimes(1);
   });

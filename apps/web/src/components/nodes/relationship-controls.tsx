@@ -21,7 +21,7 @@ import { classifyError, isRetryable } from '@/lib/api-errors';
 /** The server's relationship rules, said next to "Relationship". */
 export const EDGE_RULE_COPY = {
   targetNotQuestion: 'This relationship must point to a question.',
-  exists: 'These nodes already have a relationship of that type.',
+  exists: 'These items already have a relationship of that type.',
 } as const;
 
 const MORE_EDGE_TYPES = EDGE_TYPES.filter(
@@ -129,7 +129,7 @@ export function TypeSelect({
         onChange={(event) => onChange(event.target.value as EdgeType | '')}
         aria-invalid={error ? true : undefined}
         aria-describedby={described || undefined}
-        className="w-full rounded border border-muted bg-canvas px-2 py-1"
+        className="w-full rounded border border-line bg-canvas px-2 py-1"
       >
         {placeholder ? <option value="">{placeholder}</option> : null}
         {types ? (

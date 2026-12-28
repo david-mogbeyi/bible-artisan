@@ -164,7 +164,7 @@ describe('UndoControls (BIB-63)', () => {
         queryKey: nodeQueryKey(STUDY_ID, OBS),
         queryFn: () => fetchNode(STUDY_ID, OBS),
       });
-      return <p>{node.isError ? "This node isn't available." : 'Detail open'}</p>;
+      return <p>{node.isError ? "This item isn't available." : 'Detail open'}</p>;
     }
     renderWithQuery(
       <>
@@ -177,7 +177,7 @@ describe('UndoControls (BIB-63)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Undo: Add observation' }));
     expect(await screen.findByText(UNDO_COPY.undid('Add observation'))).toBeTruthy();
     expect(screen.getByText('Nothing selected')).toBeTruthy();
-    expect(screen.queryByText("This node isn't available.")).toBeNull();
+    expect(screen.queryByText("This item isn't available.")).toBeNull();
     expect(requests.map((r) => `${r.method} ${r.path}`)).toStrictEqual([
       `GET /studies/${STUDY_ID}/nodes/${OBS}`,
       `DELETE /studies/${STUDY_ID}/nodes/${OBS}`,

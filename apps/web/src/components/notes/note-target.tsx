@@ -41,7 +41,7 @@ export function NoteScriptureTarget({ note, studyId }: { note: NoteResponse; stu
     <section
       aria-label="Attached passage"
       className={`flex flex-col gap-2 rounded border px-3 py-2 ${
-        target.problem ? 'border-accent' : 'border-muted'
+        target.problem ? 'border-accent' : 'border-line'
       }`}
     >
       {target.problem ? (
@@ -56,7 +56,7 @@ export function NoteScriptureTarget({ note, studyId }: { note: NoteResponse; stu
       {target.reference ? (
         <Link
           href={bibleHref(target.reference.id, studyId)}
-          className="self-start text-accent underline"
+          className="self-start text-link underline"
         >
           {target.problem ? 'Reselect' : 'Read'}{' '}
           <span className="sr-only">{target.reference.label}</span>

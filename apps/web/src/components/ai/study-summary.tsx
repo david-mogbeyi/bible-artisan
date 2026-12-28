@@ -118,7 +118,7 @@ export function StudySummaryPanel({
     const quote = 'quote' in ref && ref.quote ? ` — “${ref.quote}”` : '';
     const follow = (label: string, onClick: () => void) => (
       <>
-        <button type="button" onClick={onClick} className="text-accent underline">
+        <button type="button" onClick={onClick} className="text-link underline">
           {label}
         </button>
         {quote}
@@ -130,7 +130,7 @@ export function StudySummaryPanel({
         if (!ref.referenceId) return `${ref.label}${quote}`;
         return (
           <>
-            <Link href={bibleHref(ref.referenceId, studyId)} className="text-accent underline">
+            <Link href={bibleHref(ref.referenceId, studyId)} className="text-link underline">
               {ref.label}
             </Link>
             {quote}
@@ -157,7 +157,7 @@ export function StudySummaryPanel({
   const current = data?.summary ?? null;
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="font-serif text-2xl">
+      <h2 id={headingId} className="text-2xl">
         {SUMMARY_COPY.heading}
       </h2>
       {/* A passive panel: failing to load it is not an alert about the user's action. */}
@@ -174,13 +174,13 @@ export function StudySummaryPanel({
           onClick={() => {
             if (!generating && !ask.isPending) ask.mutate();
           }}
-          className="self-start rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+          className="btn btn-sm self-start"
         >
           {current ? SUMMARY_COPY.regenerate : SUMMARY_COPY.generate}
         </button>
       ) : null}
       {current ? (
-        <article className="flex flex-col gap-3 rounded border border-dashed border-muted p-3">
+        <article className="flex flex-col gap-3 rounded border border-dashed border-line p-3">
           <p>
             <span className="rounded bg-muted/20 px-1 text-sm font-medium">
               {SUMMARY_COPY.badge}

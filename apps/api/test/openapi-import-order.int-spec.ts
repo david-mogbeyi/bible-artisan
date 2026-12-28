@@ -94,6 +94,8 @@ describe('GET /v1/openapi.json when the contracts barrel was loaded before AppMo
       'GraphResponse',
       'SavePositionsRequest',
       'SavePositionsResponse',
+      'SaveNodePictureRequest',
+      'SaveNodePictureResponse',
       'StudyLimitsResponse',
       'CreateExportRequest',
       'ExportResponse',

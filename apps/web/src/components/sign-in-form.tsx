@@ -133,15 +133,10 @@ export function SignInForm() {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-16">
-      <h1 className="font-serif text-4xl">Sign in</h1>
+      <h1 className="text-3xl">Sign in</h1>
 
       {error ? (
-        <div
-          ref={errorRef}
-          role="alert"
-          tabIndex={-1}
-          className="rounded border border-accent px-3 py-2 text-ink"
-        >
+        <div ref={errorRef} role="alert" tabIndex={-1} className="panel px-3 py-2 text-ink">
           {error}
         </div>
       ) : null}
@@ -164,13 +159,13 @@ export function SignInForm() {
             required
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="rounded border border-muted bg-white px-3 py-2"
+            className="w-full"
           />
           {countdown}
           <button
             type="submit"
             disabled={send.isPending || waitSeconds > 0}
-            className="rounded bg-accent px-4 py-2 text-white disabled:opacity-60"
+            className="btn btn-primary"
           >
             {send.isPending ? 'Sending…' : 'Send code'}
           </button>
@@ -191,13 +186,9 @@ export function SignInForm() {
             required
             value={code}
             onChange={(e) => setCode(e.target.value)}
-            className="rounded border border-muted bg-white px-3 py-2 tracking-widest"
+            className="tracking-widest"
           />
-          <button
-            type="submit"
-            disabled={verify.isPending}
-            className="rounded bg-accent px-4 py-2 text-white disabled:opacity-60"
-          >
+          <button type="submit" disabled={verify.isPending} className="btn btn-primary">
             {verify.isPending ? 'Signing in…' : 'Sign in'}
           </button>
           {countdown}
@@ -206,14 +197,14 @@ export function SignInForm() {
               type="button"
               onClick={() => send.mutate()}
               disabled={send.isPending || waitSeconds > 0}
-              className="rounded border border-accent px-4 py-2 text-accent disabled:opacity-60"
+              className="btn"
             >
               Send a new code
             </button>
             <button
               type="button"
               onClick={changeEmail}
-              className="rounded px-4 py-2 text-accent underline"
+              className="rounded px-4 py-2 text-link underline"
             >
               Use a different email
             </button>

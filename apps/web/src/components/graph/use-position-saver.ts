@@ -12,7 +12,8 @@ import { ApiError } from '@/lib/api-client';
 import { classifyError, isRetryable } from '@/lib/api-errors';
 import { fetchGraph, graphQueryKey, savePositions } from '@/lib/graph';
 import { useGraphViewStore } from '@/lib/graph-store';
-import type { XY } from '@/lib/graph-view';
+import { toStored, type XY } from '@/lib/graph-view';
+import { useReportedSave } from '@/lib/save-status';
 import { currentViewRevision, inViewLane, noteViewRevision } from '@/lib/view-revision';
 
 /** PRD section 27: drag positions save 300 ms after the movement ends. */
@@ -63,6 +64,12 @@ const LIFECYCLE_CODES = new Set(['STUDY_ARCHIVED', 'STUDY_TRASHED']);
  * revision keeps them queued and offers Reload. "Layout saved" is shown only after the server's
  * 200 and only when nothing else is queued. Leaving (unmount, `pagehide`) sends what is queued at
  * once; a save held for Retry or in conflict makes the browser ask before the page goes.
+ *
+ * `others` are the places the scene chose itself for items nobody has moved. They are kept too, so
+ * the next visit looks the same, but only after the user's own moves are saved, and only where the
+ * server still has no position: the graph is read again first, so a layout made in another tab is
+ * never written over. Keeping them is a convenience: a failure says nothing and is tried again after
+ * the next move.
  */
 export function usePositionSaver(studyId: string, onLocked: () => void) {
   const store = useGraphViewStore();
@@ -70,6 +77,9 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
   const [status, setStatus] = useState<LayoutSaveStatus>({ state: 'idle' });
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const inFlight = useRef(false);
+  /** Places the scene chose itself, still to be kept (see `others` above). */
+  const others = useRef<Record<string, XY>>({});
+  const keepingOthers = useRef(false);
   /** A request whose outcome is unknown: nothing else is sent until it is resent (Retry). */
   const frozen = useRef<Frozen | null>(null);
 
@@ -107,6 +117,71 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
     [queryClient, studyId],
   );
 
+  const keepOthers = useCallback(async () => {
+    if (keepingOthers.current || Object.keys(others.current).length === 0) return;
+    keepingOthers.current = true;
+    // The user's own moves always go first; the save that takes them starts this again.
+    const userIsMoving = () => inFlight.current || store.getState().pendingIds.size > 0;
+    /**
+     * What the server last said, kept apart from the shared graph cache: other saves raise the
+     * cache's revision without refreshing its positions. Based on this alone, any write this has
+     * not seen (another tab's, or a view-state save) answers 409, and the graph is read again.
+     */
+    interface Known {
+      revision: number;
+      live: Set<string>;
+      placed: Set<string>;
+    }
+    let known: Known | null = null;
+    let conflicts = 0;
+    try {
+      for (;;) {
+        if (userIsMoving()) return;
+        if (!known) {
+          // Read outside the view lane: nothing the user does waits for it.
+          const graph = await refetchGraph();
+          known = {
+            revision: graph.viewRevision,
+            live: new Set(graph.nodes.map((node) => node.id)),
+            placed: new Set(graph.positions.map((p) => p.nodeId)),
+          };
+        }
+        const { revision, live, placed }: Known = known;
+        const saved = await inViewLane(studyId, async () => {
+          if (userIsMoving()) return 'later' as const;
+          const { localPositions } = store.getState();
+          const positions = Object.entries(others.current)
+            .filter(([id]) => live.has(id) && !placed.has(id) && !localPositions[id])
+            .slice(0, MAX_POSITIONS_PER_REQUEST)
+            .map(([nodeId, at]) => ({ nodeId, ...toStored(at) }));
+          if (positions.length === 0) return 'done' as const;
+          const response = await savePositions(
+            studyId,
+            { expectedRevision: revision, positions },
+            crypto.randomUUID(),
+          );
+          acknowledge(response.viewRevision, positions);
+          return { revision: response.viewRevision, ids: positions.map((p) => p.nodeId) };
+        }).catch((error: unknown) => {
+          conflicts += 1;
+          if (!(error instanceof ApiError) || error.status !== 409 || conflicts > 2) throw error;
+          return 'stale' as const;
+        });
+        if (saved === 'later') return;
+        if (saved === 'done') break;
+        known =
+          saved === 'stale'
+            ? null
+            : { revision: saved.revision, live, placed: new Set([...placed, ...saved.ids]) };
+      }
+      others.current = {};
+    } catch {
+      // A convenience: nothing is said, and the next move tries again.
+    } finally {
+      keepingOthers.current = false;
+    }
+  }, [acknowledge, refetchGraph, store, studyId]);
+
   // `flush` and `send` call each other; a ref breaks the cycle without re-creating either.
   const flushRef = useRef<(options?: SendOptions) => Promise<void>>(async () => {});
 
@@ -142,7 +217,10 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
             });
             inFlight.current = false;
             if (store.getState().pendingIds.size > 0) await flushRef.current();
-            else setStatus({ state: 'saved' });
+            else {
+              setStatus({ state: 'saved' });
+              void keepOthers();
+            }
             return;
           } catch (error) {
             const ids = request.body.positions.map((p) => p.nodeId);
@@ -161,7 +239,10 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
                 return;
               }
               const local = store.getState().localPositions;
-              const positions = request.body.positions.map((p) => ({ ...p, ...local[p.nodeId] }));
+              const positions = request.body.positions.map((p) => {
+                const latest = local[p.nodeId];
+                return latest ? { ...p, ...toStored(latest) } : p;
+              });
               request = {
                 body: { expectedRevision: viewRevision(), positions },
                 key: crypto.randomUUID(),
@@ -207,7 +288,7 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
         }
       }
     },
-    [acknowledge, onLocked, refetchGraph, store, studyId, viewRevision],
+    [acknowledge, keepOthers, onLocked, refetchGraph, store, studyId, viewRevision],
   );
 
   const flush = useCallback(
@@ -220,7 +301,7 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
       const local = store.getState().localPositions;
       const positions = ids.flatMap((id) => {
         const p = local[id];
-        return p ? [{ nodeId: id, x: p.x, y: p.y }] : [];
+        return p ? [{ nodeId: id, ...toStored(p) }] : [];
       });
       if (positions.length === 0) return;
       await send(
@@ -257,6 +338,9 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
   // Unacknowledged layout (a save in flight, held for Retry, or in conflict): the browser asks
   // before the page goes, as the note editor does (PRD section 27).
   const unsaved = UNSAVED_STATES.has(status.state);
+  useReportedSave(
+    status.state === 'conflict' ? 'failed' : status.state === 'removed' ? 'idle' : status.state,
+  );
   useEffect(() => {
     if (!unsaved) return;
     const warn = (event: BeforeUnloadEvent) => {
@@ -272,7 +356,14 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
    * whose nodes go together in one request (after any earlier moves that don't fit with them).
    */
   const save = useCallback(
-    (positions: Record<string, XY>, { arrangement = false }: { arrangement?: boolean } = {}) => {
+    (
+      positions: Record<string, XY>,
+      {
+        arrangement = false,
+        others: rest = {},
+      }: { arrangement?: boolean; others?: Record<string, XY> } = {},
+    ) => {
+      others.current = { ...others.current, ...rest };
       store.getState().move(positions, { together: arrangement });
       // Queued is not saved: never leave "Layout saved" up while a move waits for its debounce.
       setStatus((current) =>
@@ -299,6 +390,7 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
   /** Takes the server's layout: forgets local positions and refetches. */
   const reload = useCallback(async () => {
     frozen.current = null;
+    others.current = {};
     store.getState().forget(Object.keys(store.getState().localPositions));
     setStatus({ state: 'idle' });
     await queryClient.invalidateQueries({ queryKey: graphQueryKey(studyId) });

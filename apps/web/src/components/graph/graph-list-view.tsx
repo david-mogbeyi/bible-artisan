@@ -1,20 +1,15 @@
 'use client';
 
-import {
-  type GraphEdge,
-  NODE_ORIGIN_NAMES,
-  NODE_TYPE_NAMES,
-  type NodeSummary,
-} from '@bible-artisan/contracts';
+import { type GraphEdge, type NodeSummary } from '@bible-artisan/contracts';
+import { ItemSummary } from '@/components/nodes/node-type-style';
 import { type Ref, useId, useMemo } from 'react';
-import { DUPLICATE_BADGE } from '@/components/nodes/nodes-section';
 import { otherEnd, sentenceFrom } from '@/lib/edges';
-import { nodeOptionText, nodeStateText } from '@/lib/nodes';
+import { nodeOptionText } from '@/lib/nodes';
 import { CONNECT_COPY } from './connect-dialog';
 
 export const LIST_VIEW_COPY = {
-  heading: 'Nodes and relationships',
-  noneVisible: 'No nodes match the current view options.',
+  heading: 'Items and relationships',
+  noneVisible: 'No items match the current view options.',
   noRelationships: 'No relationships.',
 } as const;
 
@@ -72,7 +67,7 @@ export function GraphListView({
   const alone = nodes.length < 2;
   const nameOf = (id: string) => {
     const node = byId.get(id);
-    return node ? nodeOptionText(node) : 'another node in this study';
+    return node ? nodeOptionText(node) : 'another item in this study';
   };
 
   return (
@@ -86,11 +81,10 @@ export function GraphListView({
         <ul className="flex flex-col gap-3">
           {shown.map((node) => {
             const name = nodeOptionText(node);
-            const state = nodeStateText(node);
             const related = touching.get(node.id) ?? [];
             const relatedId = `${headingId}-${node.id}`;
             return (
-              <li key={node.id} className="flex flex-col gap-2 rounded border border-muted p-3">
+              <li key={node.id} className="flex flex-col gap-2 rounded border border-line p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="flex items-center gap-2">
                     <input
@@ -104,20 +98,9 @@ export function GraphListView({
                     type="button"
                     aria-pressed={single === node.id}
                     onClick={() => onOpen(node.id)}
-                    className="flex min-w-0 grow basis-40 flex-col items-start rounded border border-muted px-3 py-2 text-left aria-pressed:border-2 aria-pressed:border-accent aria-pressed:font-semibold"
+                    className="btn flex min-w-0 grow basis-40 !justify-start !p-2 text-left !font-normal"
                   >
-                    <span className="text-sm">
-                      <span className="sr-only">Open</span> {NODE_TYPE_NAMES[node.type]} ·{' '}
-                      {NODE_ORIGIN_NAMES[node.origin]}
-                      {state ? ` · ${state}` : ''}
-                      {node.canonicalNodeId ? (
-                        <>
-                          {' · '}
-                          <span className="rounded border border-ink px-1">{DUPLICATE_BADGE}</span>
-                        </>
-                      ) : null}
-                    </span>{' '}
-                    <span className="break-words">{node.label}</span>
+                    <ItemSummary node={node} verb="Open" />
                   </button>
                   {canConnect ? (
                     <>
@@ -128,7 +111,7 @@ export function GraphListView({
                         disabled={alone}
                         aria-describedby={alone ? loneId : undefined}
                         onClick={(event) => onConnect(node.id, event.currentTarget)}
-                        className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+                        className="btn btn-sm"
                       >
                         Connect…
                       </button>

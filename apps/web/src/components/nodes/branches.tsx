@@ -168,7 +168,7 @@ export function Branches({
 
   return (
     <fieldset aria-labelledby={legendId} className="flex flex-col gap-3">
-      <legend id={legendId} className="font-serif text-lg">
+      <legend id={legendId} className="text-lg">
         Branches
       </legend>
       <p role="status" aria-live="polite" className="sr-only">
@@ -233,7 +233,7 @@ export function Branches({
             type="button"
             aria-disabled={pending ? true : undefined}
             onClick={() => void start()}
-            className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+            className="btn btn-sm"
           >
             Start a branch here
           </button>

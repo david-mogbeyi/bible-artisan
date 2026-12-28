@@ -25,7 +25,7 @@ afterEach(() => {
 /** "Question: What is conscience?": how List View and the Connect dialog name a node. */
 const name = (id: string) => {
   const node = NODES.find((n) => n.id === id);
-  if (!node) throw new Error('unknown node');
+  if (!node) throw new Error('unknown item');
   return nodeOptionText(node);
 };
 const checkbox = (id: string) =>
@@ -36,7 +36,7 @@ const sentences = (id: string) =>
   within(row(id))
     .queryAllByRole('listitem')
     .map((item) => textOf(item.querySelector('span')));
-const status = () => screen.getByText(/^Showing \d+ of \d+ nodes/);
+const status = () => screen.getByText(/^Showing \d+ of \d+ items/);
 const listHeading = () => screen.getByRole('heading', { name: LIST_VIEW_COPY.heading });
 const canvas = () => screen.getByRole('group', { name: 'Study graph' });
 /** A canvas node by its accessible name (type, label and status). */
@@ -96,12 +96,12 @@ describe('Graph List View (BIB-29)', () => {
 
   it("lists exactly the canvas's visible set under the same summary line, keeps a relationship to a filtered node, and changes nothing stored", async () => {
     await openPage(STUDY, { list: false });
-    fireEvent.click(screen.getByRole('button', { name: 'Sources', pressed: true }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Source' }));
     const onCanvas = NODES.filter((n) =>
       within(canvas()).queryByRole('group', { name: nodeAccessibleName(n) }),
     ).map((n) => n.id);
     fireEvent.click(screen.getByRole('button', { name: 'List' }));
-    expect(textOf(status())).toBe('Showing 4 of 5 nodes · 1 hidden by filters');
+    expect(textOf(status())).toBe('Showing 4 of 5 items · 1 hidden by filters');
     const listed = screen
       .getAllByRole('checkbox', { name: /^Select / })
       .map((box) => NODES.find((n) => box === checkbox(n.id))?.id);
@@ -112,7 +112,7 @@ describe('Graph List View (BIB-29)', () => {
     // Focus around the question: the observation is one hop away, everything else hidden.
     fireEvent.click(within(row(Q)).getByRole('button', { name: /^Open / }));
     fireEvent.click(screen.getByRole('button', { name: 'Focus' }));
-    expect(textOf(status())).toContain('Showing 2 of 5 nodes');
+    expect(textOf(status())).toContain('Showing 2 of 5 items');
     expect(
       screen.getAllByRole('checkbox', { name: /^Select / }).map((box) => box.closest('li')),
     ).toStrictEqual([row(Q), row(O)]);
@@ -122,7 +122,7 @@ describe('Graph List View (BIB-29)', () => {
       fireEvent.click(screen.getByRole('checkbox', { name: type }));
     }
     expect(screen.getByText(LIST_VIEW_COPY.noneVisible)).toBeTruthy();
-    expect(textOf(status())).toBe('Showing 0 of 5 nodes · 5 hidden by filters · 1 selected');
+    expect(textOf(status())).toBe('Showing 0 of 5 items · 5 hidden by filters · 1 selected');
     expect(api.mutations()).toStrictEqual([]);
     // Switching views reads nothing again.
     expect(api.graphReads).toBe(1);
@@ -183,10 +183,10 @@ describe('Graph List View (BIB-29)', () => {
   it('steps Back and Forward through selected nodes, keeps focus on the button, and sends nothing', async () => {
     await openPage();
     const back = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Back to previously selected node',
+      name: 'Back to previously selected item',
     });
     const forward = screen.getByRole<HTMLButtonElement>('button', {
-      name: 'Forward to next selected node',
+      name: 'Forward to next selected item',
     });
     expect(back.disabled).toBe(true);
     expect(forward.disabled).toBe(true);
@@ -229,7 +229,7 @@ describe('Graph List View (BIB-29)', () => {
     fireEvent.change(screen.getByRole('textbox', { name: /^Text/ }), {
       target: { value: 'An unsaved thought' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Back to previously selected node' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to previously selected item' }));
     await waitFor(() => expect(checkbox(Q).checked).toBe(true));
     expect(screen.getByText(NODES_COPY.held)).toBeTruthy();
     expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: /^Text/ }).value).toBe(
@@ -264,15 +264,15 @@ describe('Graph List View (BIB-29)', () => {
     expect(textOf(status())).toContain('1 selected');
     fireEvent.click(within(row(O)).getByRole('button', { name: /^Open / }));
     expect(await screen.findByRole('heading', { name: 'Observation' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Back to previously selected node' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to previously selected item' }));
     expect(await screen.findByRole('heading', { name: 'Question' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Connect/ })).toBeNull();
   });
 
-  it('starts in List View below 900 px, with Connect… still offered', async () => {
+  it('offers List View below 900 px, with Connect… still there and nothing to arrange', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
     renderWithQuery(<GraphSection study={STUDY} />);
-    expect(await screen.findByRole('button', { name: 'List', pressed: true })).toBeTruthy();
+    fireEvent.click(await screen.findByRole('button', { name: 'List', pressed: false }));
     expect(listHeading()).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Study graph' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Arrange selection' })).toBeNull();

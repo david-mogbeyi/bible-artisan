@@ -15,7 +15,7 @@ import {
 } from './use-branch-members';
 
 const count = (n: number) => n.toLocaleString('en-US');
-const nodesText = (n: number) => `${count(n)} ${n === 1 ? 'node' : 'nodes'}`;
+const nodesText = (n: number) => `${count(n)} ${n === 1 ? 'item' : 'items'}`;
 
 /**
  * The canvas toolbar's "Branches" disclosure (BIB-60): one row per branch, named by its root and
@@ -107,9 +107,9 @@ export function BranchesMenu({
   }
 
   return (
-    <details className="relative">
-      <summary className="cursor-pointer rounded border border-muted px-2 py-1">Branches</summary>
-      <div className="mt-2 flex max-w-[min(90vw,40rem)] flex-col gap-3 rounded border border-muted bg-canvas p-2">
+    <details>
+      <summary className="btn btn-sm list-none">Branches</summary>
+      <div className="mt-2 flex flex-col gap-3 border-l-2 border-line pl-3">
         {branches.length === 0 ? (
           <p className="text-sm">{BRANCH_COPY.toolbarEmpty}</p>
         ) : (
@@ -135,7 +135,7 @@ export function BranchesMenu({
                         type="button"
                         aria-pressed={collapsed}
                         onClick={() => store.getState().toggleCollapsed(branch.id)}
-                        className="rounded border border-muted px-2 py-1 aria-pressed:border-2 aria-pressed:border-accent aria-pressed:font-semibold"
+                        className="btn btn-sm"
                       >
                         Collapse <span className="sr-only">{name}</span>
                       </button>
@@ -143,7 +143,7 @@ export function BranchesMenu({
                         type="button"
                         aria-pressed={solo}
                         onClick={() => store.getState().setSoloBranch(solo ? null : branch.id)}
-                        className="rounded border border-muted px-2 py-1 aria-pressed:border-2 aria-pressed:border-accent aria-pressed:font-semibold"
+                        className="btn btn-sm"
                       >
                         Show only <span className="sr-only">{name}</span>
                       </button>
@@ -156,13 +156,13 @@ export function BranchesMenu({
                               tooMany ? rowLimitId : arrangeInList ? listReasonId : undefined
                             }
                             onClick={(event) => onArrange(branch, event.currentTarget)}
-                            className="rounded border border-muted px-2 py-1 disabled:opacity-50"
+                            className="btn btn-sm"
                           >
                             Arrange <span className="sr-only">{name}</span>
                           </button>
                           {tooMany ? (
                             <span id={rowLimitId} className="text-sm">
-                              Arrange works on up to {MAX_ARRANGE_NODES} nodes.
+                              Arrange works on up to {MAX_ARRANGE_NODES} items.
                             </span>
                           ) : null}
                         </>
@@ -192,7 +192,7 @@ export function BranchesMenu({
                 id={selectId}
                 value={chosen?.id ?? ''}
                 onChange={(event) => setTarget(event.target.value)}
-                className="max-w-full rounded border border-muted bg-canvas px-2 py-1"
+                className="max-w-full rounded border border-line bg-canvas px-2 py-1"
               >
                 {branches.map((branch) => (
                   <option key={branch.id} value={branch.id}>
@@ -205,7 +205,7 @@ export function BranchesMenu({
                 disabled={selected === 0}
                 aria-disabled={members.pending ? true : undefined}
                 onClick={() => void addSelected()}
-                className="rounded border border-accent px-2 py-1 text-accent disabled:opacity-50 aria-disabled:opacity-60"
+                className="btn btn-sm"
               >
                 Add
               </button>

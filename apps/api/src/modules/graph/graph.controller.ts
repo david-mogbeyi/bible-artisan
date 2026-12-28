@@ -1,4 +1,4 @@
-import { Controller, Get, Header, Param, Patch } from '@nestjs/common';
+import { Controller, Get, Header, Param, Patch, Put } from '@nestjs/common';
 import type { GraphResponse, StudyLimitsResponse } from '@bible-artisan/contracts';
 import { MutationRequest, type MutationRequestInfo } from '../../common/mutation/mutation-request';
 import { MutationResult } from '../../common/mutation/mutation.service';
@@ -42,5 +42,16 @@ export class GraphController {
     @MutationRequest() mutation: MutationRequestInfo,
   ): Promise<MutationResult> {
     return this.graph.savePositions(ownerId, studyId, mutation);
+  }
+
+  /** The picture on a Scripture node's block in the study scene: presentation, like a position. */
+  @Put('nodes/:nodeId/picture')
+  savePicture(
+    @CurrentUserId() ownerId: string,
+    @Param('studyId', ParseResourceIdPipe) studyId: string,
+    @Param('nodeId', ParseResourceIdPipe) nodeId: string,
+    @MutationRequest() mutation: MutationRequestInfo,
+  ): Promise<MutationResult> {
+    return this.graph.savePicture(ownerId, studyId, nodeId, mutation);
   }
 }

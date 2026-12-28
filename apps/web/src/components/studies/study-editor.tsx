@@ -562,20 +562,17 @@ export function StudyEditor({
     parts.filter((part): part is string => Boolean(part)).join(' ') || undefined;
   const original = study.originalQuestion;
   const mainIsOriginal = original === null || study.mainQuestion?.nodeId === original.nodeId;
-  const buttonClass = 'rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60';
+  const buttonClass = 'btn btn-sm';
 
   return (
     <section aria-labelledby={`${ids.title}-heading`} className="flex flex-col gap-5">
-      <h2 id={`${ids.title}-heading`} className="font-serif text-2xl">
+      <h2 id={`${ids.title}-heading`} className="text-2xl">
         Edit study
       </h2>
 
       <div ref={alertRef} tabIndex={-1} className="flex flex-col gap-2 outline-none">
         {conflict ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-3 rounded border border-accent px-3 py-2"
-          >
+          <div role="alert" className="panel flex flex-wrap items-center gap-3 px-3 py-2">
             <p>{conflict}</p>
             <button
               type="button"
@@ -588,7 +585,7 @@ export function StudyEditor({
           </div>
         ) : null}
         {notice ? (
-          <p role="alert" className="rounded border border-accent px-3 py-2">
+          <p role="alert" className="panel px-3 py-2">
             {notice}
           </p>
         ) : null}
@@ -638,7 +635,7 @@ export function StudyEditor({
               `${ids.title}-count`,
               Boolean(fieldErrors.title) && `${ids.title}-error`,
             )}
-            className="rounded border border-muted px-3 py-2"
+            className="w-full"
           />
           <p id={`${ids.title}-count`} className="text-sm text-muted">
             {draft.title.trim().length}/{MAX_STUDY_TITLE_LENGTH} characters
@@ -665,7 +662,7 @@ export function StudyEditor({
               `${ids.description}-count`,
               Boolean(fieldErrors.description) && `${ids.description}-error`,
             )}
-            className="rounded border border-muted px-3 py-2"
+            className="w-full"
           />
           <p id={`${ids.description}-count`} className="text-sm text-muted">
             {draft.description.trim().length.toLocaleString('en-US')}/
@@ -711,7 +708,7 @@ export function StudyEditor({
               `${ids.question}-hint`,
               Boolean(fieldErrors.newQuestion) && `${ids.question}-error`,
             )}
-            className="rounded border border-muted px-3 py-2"
+            className="w-full"
           />
           <p id={`${ids.question}-hint`} className="text-sm text-muted">
             Saving a new question makes it the main question. The original question is kept.
@@ -730,7 +727,7 @@ export function StudyEditor({
               {tags.map((tag) => (
                 <li
                   key={tag.key}
-                  className="flex items-center gap-1 rounded border border-muted px-2 py-1"
+                  className="flex items-center gap-1 rounded border border-line px-2 py-1"
                 >
                   <span className="break-all">{tag.name}</span>
                   {tag.savedId === null ? <span className="sr-only">(not saved yet)</span> : null}
@@ -768,7 +765,7 @@ export function StudyEditor({
                   `${ids.tag}-hint`,
                   Boolean(fieldErrors.tags) && `${ids.tag}-error`,
                 )}
-                className="rounded border border-muted px-3 py-2"
+                className="w-full"
               />
             </div>
             <button type="button" onClick={addTag} className={buttonClass}>
@@ -794,7 +791,7 @@ export function StudyEditor({
           <button
             type="submit"
             aria-disabled={pending ? true : undefined}
-            className="rounded bg-accent px-4 py-2 text-canvas aria-disabled:opacity-60"
+            className="btn btn-primary"
           >
             Save changes
           </button>

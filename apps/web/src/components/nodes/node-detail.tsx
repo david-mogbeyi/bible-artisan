@@ -62,7 +62,7 @@ import {
 import { Relationships } from './relationships';
 
 export const NODE_DETAIL_COPY = {
-  conflict: 'This node changed somewhere else, so your edit was not saved.',
+  conflict: 'This item changed somewhere else, so your edit was not saved.',
   unknown: "Couldn't confirm the edit was saved. Retry won't save it twice.",
   unchanged: 'No changes to save.',
   failed: "Couldn't save the edit.",
@@ -70,9 +70,9 @@ export const NODE_DETAIL_COPY = {
 } as const;
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This node isn't available.",
-  refused: "Couldn't load this node.",
-  unavailable: "Couldn't load this node.",
+  notFound: "This item isn't available.",
+  refused: "Couldn't load this item.",
+  unavailable: "Couldn't load this item.",
 };
 
 type EditableNode = Extract<NodeResponse, { type: 'observation' | 'thought' | 'source' }>;
@@ -180,7 +180,7 @@ export function NodeDetail({
   if (!node.data) {
     return (
       <p role="status" className="text-muted">
-        Loading the node…
+        Loading the item…
       </p>
     );
   }
@@ -195,9 +195,9 @@ export function NodeDetail({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded border border-muted p-4"
+      className="flex flex-col gap-3 rounded border border-line p-4"
     >
-      <h3 id={headingId} ref={heading} tabIndex={-1} className="font-serif text-xl">
+      <h3 id={headingId} ref={heading} tabIndex={-1} className="text-xl">
         {NODE_TYPE_NAMES[data.type]}
       </h3>
       {data.canonicalNodeId ? (
@@ -349,14 +349,9 @@ function DuplicateOf({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p>
-        <span className="rounded border border-ink px-1">Duplicate</span> of{' '}
-        {label ?? 'another node in this study'}
+        <span className="chip">Duplicate</span> of {label ?? 'another item in this study'}
       </p>
-      <button
-        type="button"
-        onClick={() => onShow(canonicalNodeId)}
-        className="rounded border border-accent px-3 py-1 text-accent"
-      >
+      <button type="button" onClick={() => onShow(canonicalNodeId)} className="btn btn-sm">
         Show the original
       </button>
     </div>
@@ -405,7 +400,7 @@ function ScriptureContent({
       <Row label="Passage">
         {reference.label}
         <span className="block">
-          <Link href={bibleHref(reference.id, studyId)} className="text-accent underline">
+          <Link href={bibleHref(reference.id, studyId)} className="text-link underline">
             Open in reader <span className="sr-only">{reference.label}</span>
           </Link>
         </span>
@@ -423,7 +418,7 @@ function SourceUrl({ url }: { url: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer nofollow"
-      className="text-accent underline"
+      className="text-link underline"
     >
       {url} <span className="sr-only">(opens in a new tab)</span>
     </a>
@@ -625,12 +620,7 @@ function EditNode({
   if (!editing) {
     return (
       <div>
-        <button
-          type="button"
-          ref={editButton}
-          onClick={open}
-          className="rounded border border-accent px-3 py-1 text-accent"
-        >
+        <button type="button" ref={editButton} onClick={open} className="btn btn-sm">
           Edit
         </button>
       </div>
@@ -713,11 +703,11 @@ function EditNode({
           onClick={(event) => {
             if (pending) event.preventDefault();
           }}
-          className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+          className="btn btn-primary btn-sm"
         >
           {pending ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" onClick={close} className="rounded border border-muted px-3 py-1">
+        <button type="button" onClick={close} className="btn btn-sm">
           Cancel
         </button>
       </div>

@@ -58,16 +58,18 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded border border-accent px-4 py-4"
+      className="card flex flex-col gap-5 border-l-4 border-l-accent p-5 sm:p-6"
     >
-      <h2 id={headingId} className="font-serif text-2xl">
-        Continue studying
-      </h2>
-      <p className="break-words font-medium">{resume.title}</p>
-      <p className="text-sm text-muted">Last activity {formatNodeTime(resume.lastActivityAt)}</p>
-      <dl className="flex flex-col gap-2">
+      <div className="flex flex-col gap-1">
+        <h2 id={headingId} className="section-label">
+          Continue studying
+        </h2>
+        <p className="break-words text-xl font-extrabold tracking-tight">{resume.title}</p>
+        <p className="text-sm text-muted">Last activity {formatNodeTime(resume.lastActivityAt)}</p>
+      </div>
+      <dl className="grid gap-x-8 gap-y-4 text-[15px] sm:grid-cols-2">
         <div>
-          <dt className="font-medium">Question</dt>
+          <dt className="section-label mb-0.5">Question</dt>
           <dd className="break-words">
             {resume.activeQuestion ? (
               <>
@@ -83,12 +85,12 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
         </div>
         {resume.activeBranch ? (
           <div>
-            <dt className="font-medium">Branch</dt>
+            <dt className="section-label mb-0.5">Branch</dt>
             <dd className="break-words">{resume.activeBranch.rootLabel ?? 'A branch'}</dd>
           </div>
         ) : null}
         <div>
-          <dt className="font-medium">Last passage</dt>
+          <dt className="section-label mb-0.5">Last passage</dt>
           <dd>
             {resume.lastPassage ? (
               resume.lastPassage.label
@@ -98,7 +100,7 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
           </dd>
         </div>
         <div>
-          <dt className="font-medium">Latest conclusion</dt>
+          <dt className="section-label mb-0.5">Latest conclusion</dt>
           <dd className="break-words">
             {resume.recentConclusion ? (
               <>
@@ -113,7 +115,7 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
           </dd>
         </div>
         <div>
-          <dt className="font-medium">Open questions ({openQuestions.total})</dt>
+          <dt className="section-label mb-0.5">Open questions ({openQuestions.total})</dt>
           <dd>
             {openQuestions.items.length > 0 ? (
               <ul className="flex flex-col gap-1">
@@ -121,7 +123,7 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
                   <li key={question.nodeId}>
                     <Link
                       href={studyNodeHref(studyId, question.nodeId)}
-                      className="break-words text-accent underline"
+                      className="break-words text-link underline"
                     >
                       {question.text}
                     </Link>
@@ -132,7 +134,7 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
               <span className="text-muted">None open</span>
             )}
             {openQuestions.total > openQuestions.items.length ? (
-              <Link href={studyHref(studyId)} className="text-accent underline">
+              <Link href={studyHref(studyId)} className="text-link underline">
                 View all open questions
               </Link>
             ) : null}
@@ -144,20 +146,20 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
           What you last had open was deleted, so this resumes at the nearest saved point.
         </p>
       ) : null}
-      <nav aria-label="Continue studying" className="flex flex-wrap gap-4">
-        <Link
-          href={resumeHref(studyId, resume.target)}
-          className="rounded border border-accent px-3 py-1 text-accent"
-        >
+      <nav
+        aria-label="Continue studying"
+        className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line pt-4"
+      >
+        <Link href={resumeHref(studyId, resume.target)} className="btn btn-primary no-underline">
           Resume from last point
         </Link>
-        <Link href={studyHref(studyId)} className="text-accent underline">
+        <Link href={studyHref(studyId)} className="text-link underline">
           Open graph
         </Link>
         {firstOpen ? (
           <Link
             href={studyContextHref(studyId, firstOpen.nodeId, resume.activeBranch?.id ?? null)}
-            className="text-accent underline"
+            className="text-link underline"
           >
             Explore open questions
           </Link>

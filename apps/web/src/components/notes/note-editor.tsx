@@ -117,7 +117,7 @@ export const INVALID_COPY: Record<NoteContentProblem, string> = {
   reference:
     "A Bible reference link in this note couldn't be verified, so this can't be saved. Remove it, or resolve the reference again. Your text is still here.",
   mention:
-    "A node mentioned in this note isn't part of this study any more, so this can't be saved. Remove the mention, or mention the node again. Your text is still here.",
+    "An item mentioned in this note isn't part of this study any more, so this can't be saved. Remove the mention, or mention the item again. Your text is still here.",
   structure: SAVE_COPY.invalid,
 };
 
@@ -325,7 +325,7 @@ const NOTE_EXTENSIONS = [
 ];
 
 const EDITOR_CLASS =
-  'min-h-40 rounded border border-muted bg-canvas p-3 focus:outline-2 focus:outline-accent [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:pl-3 [&_a]:underline';
+  'min-h-40 rounded border border-line bg-canvas p-3 focus:outline-2 focus:outline-accent [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:pl-3 [&_a]:underline';
 
 /** Pasted content with every text run cleaned (`cleanNoteText`); empty runs dropped. */
 function cleanFragment(fragment: Fragment): Fragment {
@@ -892,7 +892,7 @@ export function NoteEditor({
       aria-pressed={pressed}
       aria-keyshortcuts={shortcut}
       onClick={run}
-      className="rounded border border-muted px-2 py-1 text-sm aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-canvas"
+      className="btn btn-sm"
     >
       {label}
     </button>
@@ -951,7 +951,7 @@ export function NoteEditor({
             setLinkError(null);
             setLinkOpen((open) => !open);
           }}
-          className="rounded border border-muted px-2 py-1 text-sm aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-accent aria-pressed:font-semibold aria-pressed:text-canvas"
+          className="btn btn-sm"
         >
           Link
         </button>
@@ -961,7 +961,7 @@ export function NoteEditor({
           onClick={() => {
             if (!resolving && writable) void resolveSelection();
           }}
-          className="rounded border border-muted px-2 py-1 text-sm aria-disabled:opacity-60"
+          className="text-sm aria-disabled:opacity-60"
         >
           Resolve reference
         </button>
@@ -971,7 +971,7 @@ export function NoteEditor({
           aria-disabled={!writable || unsaved || !active?.hasSelection ? true : undefined}
           aria-expanded={makeNode !== null}
           onClick={openMakeNode}
-          className="rounded border border-muted px-2 py-1 text-sm aria-disabled:opacity-60"
+          className="btn btn-sm text-sm aria-disabled:opacity-60"
         >
           {MAKE_NODE_COPY.button}
         </button>
@@ -985,7 +985,7 @@ export function NoteEditor({
             setActionMessage(null);
             setMentionOpen((open) => !open);
           }}
-          className="rounded border border-muted px-2 py-1 text-sm aria-disabled:opacity-60"
+          className="text-sm aria-disabled:opacity-60"
         >
           {MENTION_COPY.button}
         </button>
@@ -994,7 +994,7 @@ export function NoteEditor({
           aria-disabled={!active?.canUndo}
           aria-keyshortcuts="Control+Z"
           onClick={() => active?.canUndo && editor?.chain().focus().undo().run()}
-          className="rounded border border-muted px-2 py-1 text-sm aria-disabled:opacity-60"
+          className="text-sm aria-disabled:opacity-60"
         >
           Undo
         </button>
@@ -1003,7 +1003,7 @@ export function NoteEditor({
           aria-disabled={!active?.canRedo}
           aria-keyshortcuts="Control+Shift+Z"
           onClick={() => active?.canRedo && editor?.chain().focus().redo().run()}
-          className="rounded border border-muted px-2 py-1 text-sm aria-disabled:opacity-60"
+          className="text-sm aria-disabled:opacity-60"
         >
           Redo
         </button>
@@ -1049,27 +1049,19 @@ export function NoteEditor({
               onChange={(event) => setLinkValue(event.target.value)}
               aria-invalid={linkError !== null}
               aria-describedby={linkError ? ids.linkError : undefined}
-              className="rounded border border-muted px-2 py-1"
+              className="btn btn-sm"
               autoFocus
             />
           </label>
-          <button type="submit" className="rounded border border-muted px-2 py-1 text-sm">
+          <button type="submit" className="btn btn-sm text-sm">
             Apply link
           </button>
           {active?.link ? (
-            <button
-              type="button"
-              onClick={removeLink}
-              className="rounded border border-muted px-2 py-1 text-sm"
-            >
+            <button type="button" onClick={removeLink} className="btn btn-sm text-sm">
               Remove link
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={cancelLink}
-            className="rounded border border-muted px-2 py-1 text-sm"
-          >
+          <button type="button" onClick={cancelLink} className="btn btn-sm text-sm">
             Cancel
           </button>
           {linkError ? (
@@ -1083,7 +1075,7 @@ export function NoteEditor({
       <EditorContent editor={editor} />
       {deletedMentions.length > 0 ? (
         <p className="text-sm">
-          {`This note mentions ${deletedMentions.length === 1 ? 'a node' : 'nodes'} deleted since: ${deletedMentions.join(', ')}.`}
+          {`This note mentions ${deletedMentions.length === 1 ? 'an item' : 'items'} deleted since: ${deletedMentions.join(', ')}.`}
         </p>
       ) : null}
 
@@ -1100,7 +1092,7 @@ export function NoteEditor({
           {stateText(state)}
         </p>
         {state.kind === 'failed' ? (
-          <button type="button" onClick={() => saver.flush()} className="text-accent underline">
+          <button type="button" onClick={() => saver.flush()} className="text-link underline">
             Retry
           </button>
         ) : null}
@@ -1110,26 +1102,26 @@ export function NoteEditor({
               href={`/sign-in?next=${encodeURIComponent('/studies')}`}
               target="_blank"
               rel="noopener"
-              className="text-accent underline"
+              className="text-link underline"
             >
               Sign in again (opens a new tab)
             </a>
             <button
               type="button"
               onClick={() => saver.reconnected()}
-              className="text-accent underline"
+              className="text-link underline"
             >
               Retry
             </button>
           </>
         ) : null}
         {state.kind === 'locked' ? (
-          <button type="button" onClick={onReloadStudy} className="text-accent underline">
+          <button type="button" onClick={onReloadStudy} className="text-link underline">
             Reload
           </button>
         ) : null}
         {state.kind === 'queue_full' ? (
-          <button type="button" onClick={downloadDraft} className="text-accent underline">
+          <button type="button" onClick={downloadDraft} className="text-link underline">
             Download draft
           </button>
         ) : null}
@@ -1140,13 +1132,13 @@ export function NoteEditor({
           <div className="grid gap-3 sm:grid-cols-2">
             <figure className="flex flex-col gap-1">
               <figcaption className="text-sm font-medium">Your version</figcaption>
-              <p className="whitespace-pre-wrap rounded border border-muted p-2 text-sm">
+              <p className="whitespace-pre-wrap rounded border border-line p-2 text-sm">
                 {mineAtConflict}
               </p>
             </figure>
             <figure className="flex flex-col gap-1">
               <figcaption className="text-sm font-medium">Version saved elsewhere</figcaption>
-              <p className="whitespace-pre-wrap rounded border border-muted p-2 text-sm">
+              <p className="whitespace-pre-wrap rounded border border-line p-2 text-sm">
                 {server ? notePlainText(server.content) : 'Loading the saved version…'}
               </p>
             </figure>
@@ -1158,25 +1150,17 @@ export function NoteEditor({
             </p>
           ) : null}
           <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => void reloadLatest()}
-              className="rounded border border-muted px-3 py-1"
-            >
+            <button type="button" onClick={() => void reloadLatest()} className="btn btn-sm">
               Keep server version
             </button>
-            <button
-              type="button"
-              onClick={() => void keepMine('keep_mine')}
-              className="rounded border border-muted px-3 py-1"
-            >
+            <button type="button" onClick={() => void keepMine('keep_mine')} className="btn btn-sm">
               Save my version
             </button>
             {combining ? (
               <button
                 type="button"
                 onClick={() => void keepMine('combined')}
-                className="rounded border border-accent px-3 py-1 text-accent"
+                className="btn btn-sm"
               >
                 Save combined version
               </button>
@@ -1187,7 +1171,7 @@ export function NoteEditor({
                   setCombining(true);
                   editor?.commands.focus();
                 }}
-                className="rounded border border-muted px-3 py-1"
+                className="btn btn-sm"
               >
                 Combine manually
               </button>
@@ -1223,7 +1207,7 @@ export function NoteEditor({
                     option.input,
                   )
                 }
-                className="rounded border border-accent px-2 py-1 text-sm text-accent"
+                className="btn btn-sm"
               >
                 {option.bookName}
               </button>
@@ -1234,7 +1218,7 @@ export function NoteEditor({
                 setCandidates(null);
                 editor?.commands.focus();
               }}
-              className="rounded border border-muted px-2 py-1 text-sm"
+              className="text-sm"
             >
               Cancel
             </button>
@@ -1247,7 +1231,7 @@ export function NoteEditor({
           type="button"
           aria-disabled={!canSaveVersion}
           onClick={() => canSaveVersion && saver.checkpoint()}
-          className="rounded border border-muted px-3 py-1 aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           Save version
         </button>
@@ -1256,7 +1240,7 @@ export function NoteEditor({
           aria-disabled={unsaved || trashing}
           aria-describedby={unsaved ? ids.status : undefined}
           onClick={() => void trash()}
-          className="rounded border border-muted px-3 py-1 aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           Move to trash
         </button>
@@ -1266,7 +1250,7 @@ export function NoteEditor({
           onClick={() => {
             if (!closing) void close().then((ok) => ok && onClose());
           }}
-          className="rounded border border-muted px-3 py-1"
+          className="btn btn-sm"
         >
           {closing ? 'Saving, then closing…' : 'Close note'}
         </button>
@@ -1276,7 +1260,7 @@ export function NoteEditor({
           <p className="text-sm font-medium text-accent">
             {closeProblem} {stateText(state)}
           </p>
-          <button type="button" onClick={discardAndClose} className="text-accent underline">
+          <button type="button" onClick={discardAndClose} className="text-link underline">
             Close without saving
           </button>
         </div>

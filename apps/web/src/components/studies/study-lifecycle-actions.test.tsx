@@ -21,6 +21,7 @@ const EMPTY_GRAPH = {
   edges: [],
   branches: [],
   positions: [],
+  pictures: [],
 };
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -130,6 +131,8 @@ async function renderStudy(study: object) {
   reads.push(jsonResponse(200, study));
   const rendered = renderWithQuery(<StudyPage />);
   await screen.findByRole('heading', { level: 1, name: ACTIVE.title });
+  // Archive and Move to trash live on the side panel's Study tab.
+  fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
   return rendered;
 }
 
@@ -225,7 +228,7 @@ describe('study lifecycle actions (BIB-22)', () => {
     ]);
     expect(screen.getByText(ARCHIVED_BANNER)).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Edit study' })).toBeNull();
-    expect(screen.getByText('What is conscience?')).toBeTruthy();
+    expect(screen.getAllByText('What is conscience?')).toHaveLength(2);
     await waitFor(() => expect(document.activeElement).toBe(unarchive));
     expect(status().textContent).toBe('Study archived. It is read-only until you unarchive it.');
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['studies', 'library'] });

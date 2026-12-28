@@ -31,6 +31,7 @@ const FILTER_LABELS: Record<ThreadFilter, string> = {
   questions: 'Questions',
   conclusions: 'Conclusions',
   navigation: 'Navigation',
+  path: 'Steps',
 };
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -65,7 +66,7 @@ export function ThreadPanel({ study }: { study: StudyResponse }) {
 
   return (
     <section aria-labelledby={ids.heading} className="flex flex-col gap-4">
-      <h2 id={ids.heading} className="font-serif text-2xl">
+      <h2 id={ids.heading} className="text-2xl">
         Study thread
       </h2>
       <div className="flex flex-wrap items-end gap-4">
@@ -77,7 +78,7 @@ export function ThreadPanel({ study }: { study: StudyResponse }) {
             id={ids.filter}
             value={filter}
             onChange={(event) => setFilter(event.target.value as ThreadFilter)}
-            className="rounded border border-muted bg-canvas px-2 py-1"
+            className="w-full"
           >
             {(Object.keys(FILTER_LABELS) as ThreadFilter[]).map((value) => (
               <option key={value} value={value}>
@@ -94,7 +95,7 @@ export function ThreadPanel({ study }: { study: StudyResponse }) {
             id={ids.order}
             value={order}
             onChange={(event) => setOrder(event.target.value as ThreadOrder)}
-            className="rounded border border-muted bg-canvas px-2 py-1"
+            className="w-full"
           >
             <option value="desc">Newest first</option>
             <option value="asc">Oldest first</option>
@@ -130,7 +131,7 @@ export function ThreadPanel({ study }: { study: StudyResponse }) {
               {/* BIB-33: where one study session (a tab's period of activity) gives way to
                   another, in reading order. Sessions are recorded only, never inferred. */}
               {startsNewSession(cards[index - 1], card) ? (
-                <p className="border-t border-muted pt-2 text-sm text-muted">
+                <p className="border-t border-line pt-2 text-sm text-muted">
                   {order === 'desc' ? 'Earlier study session' : 'Later study session'}
                 </p>
               ) : null}
@@ -144,7 +145,7 @@ export function ThreadPanel({ study }: { study: StudyResponse }) {
           type="button"
           onClick={() => void thread.fetchNextPage()}
           disabled={thread.isFetchingNextPage}
-          className="self-start rounded border border-muted px-3 py-1"
+          className="self-start rounded border border-line px-3 py-1"
         >
           {thread.isFetchingNextPage ? 'Loading more…' : 'Load more events'}
         </button>
@@ -179,7 +180,7 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
     graphView?.getState().select([nodeId], 'list', { focusDetail: true });
   };
   return (
-    <article className="flex flex-col gap-2 rounded border border-muted p-3">
+    <article className="flex flex-col gap-2 rounded border border-line p-3">
       <p className="break-words">{primary.displayText}</p>
       <p className="flex flex-wrap gap-x-3 text-sm text-muted">
         <time dateTime={primary.occurredAt}>{timeFormat.format(new Date(primary.occurredAt))}</time>
@@ -193,13 +194,13 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
           <Link
             href={`/studies/${encodeURIComponent(study.id)}?node=${encodeURIComponent(target.id)}`}
             onClick={(event) => showNode(event, target.id)}
-            className="text-accent underline"
+            className="text-link underline"
           >
             Show in study
           </Link>
         ) : null}
         {target?.kind === 'reference' && study.lifecycle === 'active' ? (
-          <Link href={bibleHref(target.id, study.id, primary.id)} className="text-accent underline">
+          <Link href={bibleHref(target.id, study.id, primary.id)} className="text-link underline">
             Open passage
           </Link>
         ) : null}
@@ -208,7 +209,7 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
           aria-expanded={open}
           aria-controls={detailsId}
           onClick={() => setOpen((value) => !value)}
-          className="text-accent underline"
+          className="text-link underline"
         >
           {open
             ? 'Hide details'

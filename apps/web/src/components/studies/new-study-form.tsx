@@ -325,14 +325,14 @@ export function NewStudyForm() {
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-12">
-      <h1 className="font-serif text-4xl">New study</h1>
+      <h1 className="text-3xl">New study</h1>
       <p className="text-muted">
         Start from a passage, a question, or both. You can change the title later.
       </p>
 
       <div ref={alertRef} tabIndex={-1} className="flex flex-col gap-2 outline-none">
         {formError ? (
-          <p role="alert" className="rounded border border-accent px-3 py-2">
+          <p role="alert" className="panel px-3 py-2">
             {formError}
           </p>
         ) : null}
@@ -361,7 +361,7 @@ export function NewStudyForm() {
               `${ids.title}-count`,
               Boolean(fieldErrors.title) && `${ids.title}-error`,
             )}
-            className="rounded border border-muted px-3 py-2"
+            className="w-full"
           />
           <p id={`${ids.title}-count`} className="text-sm text-muted">
             {title.trim().length}/{MAX_STUDY_TITLE_LENGTH} characters. Without a title, the study is
@@ -390,7 +390,7 @@ export function NewStudyForm() {
               `${ids.question}-count`,
               Boolean(fieldErrors.question) && `${ids.question}-error`,
             )}
-            className="rounded border border-muted px-3 py-2"
+            className="w-full"
           />
           <p id={`${ids.question}-count`} className="text-sm text-muted">
             {question.trim().length.toLocaleString('en-US')}/
@@ -428,7 +428,7 @@ export function NewStudyForm() {
                   `${ids.passage}-status`,
                   Boolean(passageMessage) && `${ids.passage}-error`,
                 )}
-                className="rounded border border-muted px-3 py-2"
+                className="w-full"
               />
             </div>
             <div className="flex flex-col gap-1">
@@ -441,7 +441,7 @@ export function NewStudyForm() {
                   lastCheck.current += 1;
                   setPassage({ state: 'unchecked' });
                 }}
-                className="rounded border border-muted px-3 py-2"
+                className="w-full"
               >
                 {editions.length === 0 ? <option value="">Loading…</option> : null}
                 {editions.map((edition) => (
@@ -473,7 +473,7 @@ export function NewStudyForm() {
                     <button
                       type="button"
                       onClick={() => pickCandidate(candidate)}
-                      className="rounded border border-accent px-3 py-1 text-accent"
+                      className="btn btn-sm"
                     >
                       {candidate.bookName}
                     </button>
@@ -509,7 +509,7 @@ export function NewStudyForm() {
           <button
             type="submit"
             aria-disabled={pending ? true : undefined}
-            className="rounded bg-accent px-4 py-2 text-canvas aria-disabled:opacity-60"
+            className="btn btn-primary"
           >
             Create study
           </button>
@@ -517,14 +517,14 @@ export function NewStudyForm() {
             type="button"
             aria-disabled={pending ? true : undefined}
             onClick={() => void submit(true)}
-            className="rounded border border-accent px-4 py-2 text-accent aria-disabled:opacity-60"
+            className="btn"
           >
             Start a blank study
           </button>
-          <Link href="/" className="text-accent underline">
+          <Link href="/" className="text-link underline">
             Cancel
           </Link>
-          <Link href="/bible" className="text-accent underline">
+          <Link href="/bible" className="text-link underline">
             Open the Bible first
           </Link>
         </div>

@@ -61,7 +61,7 @@ export function AiConsentSettings() {
 
   return (
     <section aria-labelledby="ai-settings-heading" className="flex flex-col gap-4">
-      <h2 id="ai-settings-heading" className="font-serif text-2xl">
+      <h2 id="ai-settings-heading" className="text-2xl">
         AI features
       </h2>
       {consent.isPending ? <p>Loading your AI settings…</p> : null}
@@ -71,7 +71,7 @@ export function AiConsentSettings() {
           <button
             type="button"
             onClick={() => void consent.refetch()}
-            className="self-start rounded border border-accent px-3 py-1 text-accent"
+            className="btn btn-sm self-start"
           >
             Try again
           </button>
@@ -134,7 +134,7 @@ function ConsentBody({
         type="button"
         disabled={saving}
         onClick={() => onChange(!state.enabled)}
-        className="self-start rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+        className="btn btn-sm self-start"
       >
         {saving
           ? 'Saving…'

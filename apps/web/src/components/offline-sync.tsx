@@ -141,7 +141,7 @@ export function OfflineSync({ accountId }: { accountId: string }) {
         <button
           type="button"
           onClick={() => downloadDrafts(entryDrafts(entries))}
-          className="text-accent underline"
+          className="text-link underline"
         >
           {OFFLINE_SYNC_COPY.download}
         </button>
@@ -153,7 +153,7 @@ export function OfflineSync({ accountId }: { accountId: string }) {
                 void dropFailedEntry(entry.id);
               }
             }}
-            className="text-accent underline"
+            className="text-link underline"
           >
             {OFFLINE_SYNC_COPY.discard}
           </button>

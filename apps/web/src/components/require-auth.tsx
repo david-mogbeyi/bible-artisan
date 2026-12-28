@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { fetchMe, ME_QUERY_KEY } from '@/lib/auth';
+import { AppShell } from './app-shell';
 import { OfflineSync } from './offline-sync';
 
 const isUnauthenticated = (error: unknown): boolean =>
@@ -33,7 +34,7 @@ export function RequireAuth({ children }: { children: (me: MeResponse) => ReactN
   if (me.data) {
     return (
       <>
-        {children(me.data)}
+        <AppShell me={me.data}>{children(me.data)}</AppShell>
         {/* Replays this account's offline queue, and says what still waits (BIB-36). */}
         <OfflineSync accountId={me.data.id} />
       </>
@@ -44,11 +45,7 @@ export function RequireAuth({ children }: { children: (me: MeResponse) => ReactN
     return (
       <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-16">
         <p role="alert">We couldn&apos;t check your session.</p>
-        <button
-          type="button"
-          onClick={() => void me.refetch()}
-          className="self-start rounded border border-accent px-4 py-2 text-accent"
-        >
+        <button type="button" onClick={() => void me.refetch()} className="btn self-start">
           Retry
         </button>
       </main>

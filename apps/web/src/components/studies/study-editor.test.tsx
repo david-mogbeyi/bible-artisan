@@ -14,6 +14,7 @@ const EMPTY_GRAPH = {
   edges: [],
   branches: [],
   positions: [],
+  pictures: [],
 };
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -138,6 +139,8 @@ const envelope = (code: string, extra: Record<string, unknown> = {}) => ({
 async function openStudy(study: Record<string, unknown> = STUDY) {
   studyReplies.push(jsonResponse(200, study));
   const view = renderWithQuery(<StudyPage />);
+  // Editing lives on the side panel's Study tab.
+  fireEvent.click(await screen.findByRole('tab', { name: 'Study' }));
   await screen.findByRole('heading', { name: 'Edit study' });
   return view;
 }
@@ -232,7 +235,11 @@ describe('StudyEditor', () => {
 
   it('shows the rename in the already-open Study Thread without a reload', async () => {
     await openStudy();
-    const thread = await screen.findByRole('heading', { name: 'Study thread' });
+    const thread = await screen.findByRole('heading', {
+      name: 'Study thread',
+      // On its own tab, which stays mounted.
+      hidden: true,
+    });
     const threadRegion = thread.closest('section') as HTMLElement;
     await waitFor(() =>
       expect(fetchMock.mock.calls.some(([i]) => String(i).includes('/events'))).toBe(true),

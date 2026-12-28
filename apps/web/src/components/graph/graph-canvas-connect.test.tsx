@@ -103,7 +103,6 @@ describe('Canvas drag-to-connect (BIB-29)', () => {
   it('has no connectable handles below 900 px', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
     renderWithQuery(<GraphSection study={STUDY} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Graph', pressed: false }));
     await screen.findByRole('group', { name: 'Study graph' });
     expect(flow.props?.nodesConnectable).toBe(false);
     expect(connectableHandles()).toHaveLength(0);

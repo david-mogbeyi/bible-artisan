@@ -39,6 +39,21 @@ const FILTER_TYPES: Record<Exclude<ThreadFilter, 'all'>, string[]> = {
     'cross_reference_followed',
     'source_opened',
   ],
+  path: [
+    'scripture_added_to_graph',
+    'question_created',
+    'observation_created',
+    'thought_created',
+    'source_created',
+    'conclusion_created',
+    'conclusion_updated',
+    'conclusion_challenged',
+    'conclusion_established',
+    'conclusion_abandoned',
+    'conclusion_establishment_cleared',
+    'node_connected',
+    'ai_suggestion_accepted',
+  ],
 };
 
 /**
@@ -230,7 +245,7 @@ export class ThreadEventsService {
   private displayRef(ref: ThreadRef | null, labels: Labels): DisplayRef | null {
     if (!ref) return null;
     const node = ref.kind === 'node' ? labels.nodes.get(ref.id) : undefined;
-    return node ? { ...ref, noun: NOUNS[node.type] ?? 'a node' } : ref;
+    return node ? { ...ref, noun: NOUNS[node.type] ?? 'an item' } : ref;
   }
 
   private toItem(row: StudyEvent, labels: Labels): StudyEventItem {

@@ -48,7 +48,7 @@ export function NoteVersions({
         aria-expanded={open}
         aria-controls={listId}
         onClick={() => setOpen((value) => !value)}
-        className="self-start text-accent underline"
+        className="self-start text-link underline"
       >
         Versions
       </button>
@@ -81,7 +81,7 @@ export function NoteVersions({
             </ul>
           )}
           {selected !== null && version.data ? (
-            <div className="flex flex-col gap-2 rounded border border-muted p-3">
+            <div className="flex flex-col gap-2 rounded border border-line p-3">
               <NoteContent
                 doc={version.data.content}
                 label={`Version ${version.data.versionNumber}`}
@@ -90,7 +90,7 @@ export function NoteVersions({
                 <button
                   type="button"
                   onClick={() => onRestore(version.data.content)}
-                  className="self-start rounded border border-accent px-3 py-1 text-accent"
+                  className="btn btn-sm self-start"
                 >
                   Restore this version
                 </button>

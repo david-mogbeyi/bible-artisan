@@ -51,7 +51,7 @@ export const CONCLUSION_COPY = {
   reviseHelp:
     'Revising saves a new version and sets the status to Revised. Earlier versions stay in History.',
   clearsMarker: "This clears 'Established by me'.",
-  conflict: 'This node changed somewhere else, so your change was not saved.',
+  conflict: 'This item changed somewhere else, so your change was not saved.',
   unknown: "Couldn't confirm the change was saved. Retry won't save it twice.",
   unchanged: 'No changes to save.',
   failed: "Couldn't save the change.",
@@ -152,11 +152,11 @@ function SaveCancel({
         onClick={(event) => {
           if (pending) event.preventDefault();
         }}
-        className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+        className="btn btn-primary btn-sm"
       >
         {pending ? 'Saving…' : saveLabel}
       </button>
-      <button type="button" onClick={onCancel} className="rounded border border-muted px-3 py-1">
+      <button type="button" onClick={onCancel} className="btn btn-sm">
         Cancel
       </button>
     </div>
@@ -261,7 +261,7 @@ export function QuestionStatusForm({
             setProblem(null);
             setOpen(true);
           }}
-          className="rounded border border-accent px-3 py-1 text-accent"
+          className="btn btn-sm"
         >
           Change status
         </button>
@@ -515,7 +515,7 @@ export function ConclusionActions({
       ref={connectButton}
       aria-haspopup="dialog"
       onClick={onConnectEvidence}
-      className="rounded border border-accent px-3 py-1 text-accent"
+      className="btn btn-sm"
     >
       Connect evidence
     </button>
@@ -529,7 +529,7 @@ export function ConclusionActions({
         </p>
         {established ? (
           <p>
-            <span className="rounded border border-ink px-1">{ESTABLISHED_TEXT}</span>{' '}
+            <span className="chip">{ESTABLISHED_TEXT}</span>{' '}
             <span className="text-sm">{CONCLUSION_COPY.establishedHelp}</span>
           </p>
         ) : null}
@@ -553,7 +553,7 @@ export function ConclusionActions({
             type="button"
             ref={reviseButton}
             onClick={() => openMode('revise')}
-            className="rounded border border-accent px-3 py-1 text-accent"
+            className="btn btn-sm"
           >
             Revise statement
           </button>
@@ -561,7 +561,7 @@ export function ConclusionActions({
             type="button"
             ref={statusButton}
             onClick={() => openMode('status')}
-            className="rounded border border-accent px-3 py-1 text-accent"
+            className="btn btn-sm"
           >
             Change status
           </button>
@@ -573,7 +573,7 @@ export function ConclusionActions({
               onClick={() => {
                 if (!request.pending) toggleMarker();
               }}
-              className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+              className="btn btn-sm"
             >
               {established ? "Remove 'Established by me'" : 'Mark as established by me'}
             </button>
@@ -734,7 +734,7 @@ function evidenceSentence(conclusionId: string, evidence: NodeVersion['evidence'
 
 function VersionItem({ conclusionId, version }: { conclusionId: string; version: NodeVersion }) {
   return (
-    <li className="flex flex-col gap-1 rounded border border-muted p-3">
+    <li className="flex flex-col gap-1 rounded border border-line p-3">
       <p className="font-medium">
         Version {version.versionNumber} · {NODE_STATUS_NAMES[version.status]} ·{' '}
         {formatNodeTime(version.createdAt)}
@@ -752,7 +752,7 @@ function VersionItem({ conclusionId, version }: { conclusionId: string; version:
               {evidenceSentence(conclusionId, evidence)}
               {evidence.role === 'challenging' ? ' (challenging)' : ''}
               {!evidence.edgeLive ? ' (relationship changed or removed since)' : ''}
-              {!evidence.nodeLive ? ' (node deleted)' : ''}
+              {!evidence.nodeLive ? ' (item deleted)' : ''}
               {evidence.nodeLive && evidence.nodeChangedSince ? ' (edited since this version)' : ''}
             </li>
           ))}
@@ -815,7 +815,7 @@ function History({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="self-start rounded border border-muted px-3 py-1"
+        className="self-start rounded border border-line px-3 py-1"
       >
         History ({versions.toLocaleString('en-US')} {versions === 1 ? 'version' : 'versions'})
       </button>

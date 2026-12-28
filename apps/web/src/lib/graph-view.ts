@@ -1,17 +1,25 @@
-import { Graph, layout } from '@dagrejs/dagre';
 import {
   type Branch,
   EDGE_PHRASES,
-  FOCUSED_VIEW_NODE_THRESHOLD,
   type GraphEdge,
   type GraphResponse,
   isSymmetricEdgeType,
   type NodeSummary,
   type StudyNodeType,
 } from '@bible-artisan/contracts';
-import { type Edge, MarkerType, type Node } from '@xyflow/react';
+import type { Edge, Node } from '@xyflow/react';
 import { branchNodeIds } from './branches';
 import { nodeOptionText, nodeStateText } from './nodes';
+import {
+  BLOCK_STYLE,
+  baseOf,
+  clearestRoute,
+  GRID_X,
+  GRID_Y,
+  NODE_HEIGHT,
+  NODE_WIDTH,
+  type XY,
+} from './scene';
 
 /**
  * The canvas view model (BIB-28): pure functions from the library-independent graph snapshot to
@@ -20,22 +28,13 @@ import { nodeOptionText, nodeStateText } from './nodes';
  * branch collapse and show-only (BIB-60), and arrangement previews are presentation (FR-GRAPH-008).
  */
 
-/** The canvas node component's fixed size, used for fallback slots and the layered layout. */
-export const NODE_WIDTH = 220;
-export const NODE_HEIGHT = 96;
-const GAP = 40;
-const FALLBACK_COLUMNS = 5;
+export { NODE_HEIGHT, NODE_WIDTH, type XY };
 
 /** Below this width the canvas is read-only (PRD section 11: no drag editing on phones). */
 export const MIN_EDIT_WIDTH = 900;
 
 /** Arrange works on one atomic save's worth of nodes (PRD section 24 batch maximum). */
 export const MAX_ARRANGE_NODES = 100;
-
-export interface XY {
-  x: number;
-  y: number;
-}
 
 export type Positions = Readonly<Record<string, XY>>;
 
@@ -51,11 +50,27 @@ export type GraphContent = Pick<GraphResponse, 'nodes' | 'edges' | 'branches'>;
  */
 export interface GraphNodeData extends Record<string, unknown> {
   summary: NodeSummary;
+  /** The picture the user chose for a passage, or null for its type's own. */
+  picture: string | null;
   branchRoot: boolean;
   hiddenCount: number;
 }
 
 export type GraphFlowNode = Node<GraphNodeData, 'study'>;
+
+/** What a wire renders: its relationship in words, and the route that crosses the fewest blocks. */
+export interface GraphEdgeData extends Record<string, unknown> {
+  phrase: string;
+  /** Two-way relationships have no arrowhead. */
+  directed: boolean;
+  /** A relationship that disagrees: dashed and clay, besides its words. */
+  opposes: boolean;
+  route: number;
+  fromDepth: number;
+  toDepth: number;
+}
+
+export type GraphFlowEdge = Edge<GraphEdgeData, 'wire'>;
 
 /** Oldest first, ties by id: the order every deterministic rule here uses. */
 function byAge(a: NodeSummary, b: NodeSummary): number {
@@ -69,42 +84,78 @@ function byBranchAge(a: Pick<Branch, 'id' | 'createdAt'>, b: Pick<Branch, 'id' |
   return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
+/**
+ * Blocks are taller than the text cards layouts were first saved with, so the scene draws a stored
+ * height at twice the distance and halves it again to save. A layout made before the scene opens as
+ * its owner left it, only roomier, and nothing stored is ever rewritten to fit the new look.
+ */
+const HEIGHT_SCALE = 2;
+export const toDisplay = (stored: XY): XY => ({ x: stored.x, y: stored.y * HEIGHT_SCALE });
+export const toStored = (shown: XY): XY => ({ x: shown.x, y: shown.y / HEIGHT_SCALE });
+
 export function storedPositions(positions: GraphResponse['positions']): Record<string, XY> {
-  return Object.fromEntries(positions.map((p) => [p.nodeId, { x: p.x, y: p.y }]));
+  return Object.fromEntries(positions.map((p) => [p.nodeId, toDisplay(p)]));
 }
 
-/** One fallback slot's footprint: a node plus the gap around it. */
-const SLOT_WIDTH = NODE_WIDTH + GAP;
-const SLOT_HEIGHT = NODE_HEIGHT + GAP;
+/** Neighbours stand two grid steps apart, along an isometric axis. */
+const STEP_X = GRID_X * 2;
+const STEP_Y = GRID_Y * 2;
+/** How many blocks wide the scene grows before it turns back. */
+const COLUMNS = 6;
+/** Two items closer than this both ways would overlap (a picture on a label, or worse). */
+const CLEAR_X = STEP_X - 10;
+const CLEAR_Y = 290;
+
+const isMultiple = (value: number, step: number) =>
+  Math.abs(value / step - Math.round(value / step)) < 0.01;
+
+/** Whether every one of these positions sits on the angled grid. */
+export function onGrid(positions: Iterable<XY>): boolean {
+  for (const p of positions) if (!isMultiple(p.x, GRID_X) || !isMultiple(p.y, GRID_Y)) return false;
+  return true;
+}
+
+const snapped = (p: XY): XY => ({
+  x: Math.round(p.x / GRID_X) * GRID_X,
+  y: Math.round(p.y / GRID_Y) * GRID_Y,
+});
 
 /**
- * The positions already taken, bucketed by slot-sized cells, so checking a candidate slot looks
- * at its neighboring cells only (no scan of every node).
+ * The positions already taken, bucketed by item-sized cells, so checking a candidate looks at its
+ * neighboring cells only (no scan of every node).
  */
 class Occupancy {
   private readonly cells = new Map<string, XY[]>();
+  minX = Infinity;
+  maxX = -Infinity;
+  minY = Infinity;
+  maxY = -Infinity;
 
   constructor(taken: Iterable<XY>) {
     for (const position of taken) this.add(position);
   }
 
   add(position: XY): void {
-    const key = `${Math.floor(position.x / SLOT_WIDTH)}:${Math.floor(position.y / SLOT_HEIGHT)}`;
+    const key = `${Math.floor(position.x / CLEAR_X)}:${Math.floor(position.y / CLEAR_Y)}`;
     const cell = this.cells.get(key);
     if (cell) cell.push(position);
     else this.cells.set(key, [position]);
+    this.minX = Math.min(this.minX, position.x);
+    this.maxX = Math.max(this.maxX, position.x);
+    this.minY = Math.min(this.minY, position.y);
+    this.maxY = Math.max(this.maxY, position.y);
   }
 
-  /** True when a node at `position` would overlap (or crowd within the gap) a taken one. */
+  /** True when a node at `position` would overlap a taken one. */
   collides(position: XY): boolean {
-    const cx = Math.floor(position.x / SLOT_WIDTH);
-    const cy = Math.floor(position.y / SLOT_HEIGHT);
+    const cx = Math.floor(position.x / CLEAR_X);
+    const cy = Math.floor(position.y / CLEAR_Y);
     for (let dx = -1; dx <= 1; dx += 1) {
       for (let dy = -1; dy <= 1; dy += 1) {
         for (const other of this.cells.get(`${cx + dx}:${cy + dy}`) ?? []) {
           if (
-            Math.abs(other.x - position.x) < SLOT_WIDTH &&
-            Math.abs(other.y - position.y) < SLOT_HEIGHT
+            Math.abs(other.x - position.x) < CLEAR_X &&
+            Math.abs(other.y - position.y) < CLEAR_Y
           ) {
             return true;
           }
@@ -115,57 +166,109 @@ class Occupancy {
   }
 }
 
-/** Rows of five below everything placed: BIB-28's rule for nodes with nowhere better to go. */
-function placeInRows(
-  nodes: readonly NodeSummary[],
-  taken: readonly XY[],
-  result: Record<string, XY>,
-): void {
-  if (nodes.length === 0) return;
-  const left = taken.length > 0 ? Math.min(...taken.map((p) => p.x)) : 0;
-  const top = taken.length > 0 ? Math.max(...taken.map((p) => p.y)) + NODE_HEIGHT + GAP : 0;
-  nodes.forEach((node, index) => {
-    result[node.id] = {
-      x: left + (index % FALLBACK_COLUMNS) * SLOT_WIDTH,
-      y: top + Math.floor(index / FALLBACK_COLUMNS) * SLOT_HEIGHT,
-    };
-  });
-}
-
-/** The first free slot to the right of `root`, row by row downward (five slots per row). */
-function besideRoot(root: XY, occupancy: Occupancy, limit: number): XY | null {
-  for (let row = 0; row <= limit; row += 1) {
-    for (let column = 1; column <= FALLBACK_COLUMNS; column += 1) {
-      const slot = { x: root.x + column * SLOT_WIDTH, y: root.y + row * SLOT_HEIGHT };
-      if (!occupancy.collides(slot)) return slot;
+/**
+ * Every place around an item, nearest first: up and to the right, then down and to the right, then
+ * the same to the left, then further out. All of them are along the grid's axes or two of them.
+ */
+const AROUND: readonly (XY & { cost: number })[] = (() => {
+  const reach = 24;
+  const places: { x: number; y: number; cost: number }[] = [];
+  for (let i = -reach; i <= reach; i += 1) {
+    for (let j = -reach; j <= reach; j += 1) {
+      if ((i + j) % 2 !== 0 || (i === 0 && j === 0)) continue;
+      const cost = Math.max(Math.abs(i), Math.abs(j)) + (i <= 0 ? 0.4 : 0) + (j > 0 ? 0.1 : 0);
+      places.push({ x: i * STEP_X, y: j * STEP_Y, cost: cost + (i === 0 ? 0.3 : 0) });
     }
   }
-  return null;
+  return places.sort((a, b) => a.cost - b.cost);
+})();
+
+/** What each row the scene would grow taller by is worth, against distance (a landscape canvas). */
+const GROWTH_COST = 0.5;
+
+/**
+ * The best free place near `anchor`: close to it, without the scene growing wider than it should,
+ * and rather where the scene already is than making it taller, so a chain zigzags along instead of
+ * climbing away.
+ */
+function beside(anchor: XY, occupancy: Occupancy): XY {
+  const left = Math.min(occupancy.minX, anchor.x);
+  const right = Math.max(left + (COLUMNS - 1) * STEP_X, occupancy.maxX);
+  let best: XY | null = null;
+  let lowest = Infinity;
+  for (const offset of AROUND) {
+    // Sorted by cost: nothing further on can beat what is found.
+    if (offset.cost >= lowest) break;
+    const place = { x: anchor.x + offset.x, y: anchor.y + offset.y };
+    if (place.x < left - 1 || place.x > right + 1) continue;
+    const taller = Math.max(occupancy.minY - place.y, place.y - occupancy.maxY, 0) / STEP_Y;
+    const cost = offset.cost + taller * GROWTH_COST;
+    if (cost >= lowest || occupancy.collides(place)) continue;
+    best = place;
+    lowest = cost;
+  }
+  if (best) return best;
+  // Everything near is taken (a hub with over a thousand links): start again below it all.
+  return { x: left, y: occupancy.maxY + STEP_Y * 2 };
 }
 
 /**
- * Slots for nodes with no stored or local position, never saved until moved. `previous` keeps a
- * node's slot for the page session, so placing one node never makes another jump. A new node that
- * is a member of a branch (BIB-60) goes beside its oldest such branch's root (oldest by creation,
- * then id), in the first free slot to the root's right, row by row; every other new node, in age
- * order, fills rows of five below everything already placed. A slot never overlaps a node. The
- * same snapshot (and the same `previous`) always gives the same slots.
+ * Places `nodes` (oldest first) one at a time: each beside the newest already placed item it is
+ * linked to, else beside its branch's root, else next along from the item before it. The same
+ * input always gives the same places.
  */
-export function fallbackPositions(
+function place(
   nodes: readonly NodeSummary[],
-  placed: Positions,
-  previous: Positions = {},
-  branches: readonly Pick<Branch, 'id' | 'rootNodeId' | 'memberNodeIds' | 'createdAt'>[] = [],
+  links: ReadonlyMap<string, readonly string[]>,
+  rootOf: ReadonlyMap<string, string>,
+  placed: Map<string, XY>,
+  occupancy: Occupancy,
+  start: XY,
+  previous: XY | null,
 ): Record<string, XY> {
   const result: Record<string, XY> = {};
-  const unplaced: NodeSummary[] = [];
-  for (const node of [...nodes].sort(byAge)) {
-    if (placed[node.id]) continue;
-    const kept = previous[node.id];
-    if (kept) result[node.id] = kept;
-    else unplaced.push(node);
+  const order = new Map([...placed.keys()].map((id, index) => [id, index]));
+  let last = previous;
+  for (const node of nodes) {
+    const linked = (links.get(node.id) ?? [])
+      .filter((id) => placed.has(id))
+      .sort((a, b) => (order.get(b) ?? 0) - (order.get(a) ?? 0))[0];
+    const anchorId = linked ?? rootOf.get(node.id);
+    const anchor = (anchorId ? placed.get(anchorId) : undefined) ?? last;
+    const position = anchor ? beside(anchor, occupancy) : start;
+    result[node.id] = position;
+    placed.set(node.id, position);
+    order.set(node.id, order.size);
+    occupancy.add(position);
+    last = position;
   }
-  if (unplaced.length === 0) return result;
+  return result;
+}
+
+/**
+ * Places for nodes with no stored or local position, never saved until moved. `previous` keeps a
+ * node's place for the page session, so placing one node never makes another jump. A new node goes
+ * beside what it is linked to, else beside the root of its oldest branch (BIB-60), else next along
+ * the path, and never on top of another node.
+ */
+export function fallbackPositions(
+  { nodes, edges, branches }: GraphContent,
+  placed: Positions,
+  previous: Positions = {},
+): Record<string, XY> {
+  const kept: Record<string, XY> = {};
+  const unplaced: NodeSummary[] = [];
+  const taken = new Map<string, XY>();
+  for (const node of [...nodes].sort(byAge)) {
+    const at = placed[node.id] ?? previous[node.id];
+    if (!at) {
+      unplaced.push(node);
+      continue;
+    }
+    taken.set(node.id, at);
+    if (!placed[node.id]) kept[node.id] = at;
+  }
+  if (unplaced.length === 0) return kept;
 
   /** Member node id → the root of the oldest branch it is a member of. */
   const rootOf = new Map<string, string>();
@@ -174,27 +277,19 @@ export function fallbackPositions(
       if (!rootOf.has(id) && id !== branch.rootNodeId) rootOf.set(id, branch.rootNodeId);
     }
   }
-  const members = unplaced.filter((node) => rootOf.has(node.id));
-  const others = unplaced.filter((node) => !rootOf.has(node.id));
-  const taken = () => [...Object.values(placed), ...Object.values(result)];
-
-  placeInRows(others, taken(), result);
-  const occupancy = new Occupancy(taken());
-  const limit = Object.keys(placed).length + nodes.length;
-  const homeless: NodeSummary[] = [];
-  for (const node of members) {
-    const rootId = rootOf.get(node.id) as string;
-    const root = placed[rootId] ?? result[rootId];
-    const slot = root ? besideRoot(root, occupancy, limit) : null;
-    if (!slot) {
-      homeless.push(node);
-      continue;
-    }
-    result[node.id] = slot;
-    occupancy.add(slot);
-  }
-  placeInRows(homeless, taken(), result);
-  return result;
+  const last = [...taken.values()].at(-1) ?? null;
+  return {
+    ...kept,
+    ...place(
+      unplaced,
+      adjacency(edges),
+      rootOf,
+      taken,
+      new Occupancy(taken.values()),
+      { x: 0, y: 0 },
+      last,
+    ),
+  };
 }
 
 /** Undirected adjacency over live edges (focus ignores direction). */
@@ -399,6 +494,43 @@ export function visibility(graph: GraphContent, options: ViewOptions): Visibilit
   };
 }
 
+/** The choices that can hide an item, apart from focus. */
+export interface HidingChoices {
+  hiddenTypes: ReadonlySet<StudyNodeType>;
+  soloBranchId: string | null;
+  collapsedBranchIds: string[];
+}
+
+/**
+ * The same choices without those that hide `nodeId`, or null when none of them does. Every other
+ * choice stays as the user made it.
+ */
+export function withoutHiding(
+  graph: GraphContent,
+  choices: HidingChoices,
+  nodeId: string,
+): HidingChoices | null {
+  const type = graph.nodes.find((node) => node.id === nodeId)?.type;
+  if (!type) return null;
+  const { hiddenTypes, soloBranchId, collapsedBranchIds } = choices;
+  const solo = graph.branches.find((branch) => branch.id === soloBranchId);
+  const outside = solo !== undefined && !branchNodeIds(solo).includes(nodeId);
+  const collapsed = collapse(graph.branches, collapsedBranchIds).hidden.has(nodeId);
+  if (!hiddenTypes.has(type) && !outside && !collapsed) return null;
+  const holding = new Set(
+    graph.branches
+      .filter((branch) => branch.memberNodeIds.includes(nodeId))
+      .map((branch) => branch.id),
+  );
+  return {
+    hiddenTypes: new Set([...hiddenTypes].filter((hidden) => hidden !== type)),
+    soloBranchId: outside ? null : soloBranchId,
+    collapsedBranchIds: collapsed
+      ? collapsedBranchIds.filter((id) => !holding.has(id))
+      : collapsedBranchIds,
+  };
+}
+
 /**
  * "Showing 40 of 52 nodes · 5 outside Branch: … · 8 hidden by filters · 3 in collapsed branches ·
  * 4 hidden by focus · 9 more nearby". `soloLabel` names the branch shown alone, if any.
@@ -410,7 +542,7 @@ export function visibilityText(
   soloLabel: string | null = null,
 ): string {
   const count = (n: number) => n.toLocaleString('en-US');
-  const parts = [`Showing ${count(view.visible.size)} of ${count(total)} nodes`];
+  const parts = [`Showing ${count(view.visible.size)} of ${count(total)} items`];
   if (soloLabel) parts.push(`${count(view.outsideBranch)} outside ${soloLabel}`);
   if (view.hiddenByFilters > 0) parts.push(`${count(view.hiddenByFilters)} hidden by filters`);
   if (view.hiddenByCollapse > 0) {
@@ -428,23 +560,29 @@ const dataBySummary = new WeakMap<NodeSummary, GraphNodeData>();
 
 /**
  * The data objects canvas nodes render. A node whose summary, branch-root flag and hidden count
- * (`Visibility.collapsedByRoot`) are unchanged keeps its data object, so its memoized canvas node
+ * (`Visibility.collapsedByRoot`) and picture are unchanged keeps its data object, so its memoized canvas node
  * does not re-render.
  */
 export function nodeData(
   graph: Omit<GraphContent, 'edges'>,
   hiddenByRoot: ReadonlyMap<string, number> = new Map(),
+  pictures: ReadonlyMap<string, string> = new Map(),
 ): Map<string, GraphNodeData> {
   const roots = new Set(graph.branches.map((branch) => branch.rootNodeId));
   return new Map(
     graph.nodes.map((summary) => {
       const branchRoot = roots.has(summary.id);
       const hiddenCount = hiddenByRoot.get(summary.id) ?? 0;
+      const picture = pictures.get(summary.id) ?? null;
       const kept = dataBySummary.get(summary);
-      if (kept?.branchRoot === branchRoot && kept.hiddenCount === hiddenCount) {
+      if (
+        kept?.branchRoot === branchRoot &&
+        kept.hiddenCount === hiddenCount &&
+        kept.picture === picture
+      ) {
         return [summary.id, kept];
       }
-      const data = { summary, branchRoot, hiddenCount };
+      const data = { summary, picture, branchRoot, hiddenCount };
       dataBySummary.set(summary, data);
       return [summary.id, data];
     }),
@@ -456,6 +594,9 @@ export function nodeAccessibleName(summary: NodeSummary): string {
   const state = nodeStateText(summary);
   return `${nodeOptionText(summary, 200)}${state ? `, ${state}` : ''}`;
 }
+
+/** Keeps every node's z-index positive, above the wires, wherever it stands. */
+const Z_BASE = 100_000;
 
 /** The last flow node built for a data object, reused while nothing it shows has changed. */
 const flowNodeByData = new WeakMap<GraphNodeData, GraphFlowNode>();
@@ -510,6 +651,8 @@ export function toFlowNodes(
       }`,
       width: NODE_WIDTH,
       height: NODE_HEIGHT,
+      // Higher on the canvas goes in front: an item's words are never behind the picture below it.
+      zIndex: Z_BASE - Math.round(position.y / GRID_Y),
     };
     flowNodeByData.set(nodeDataItem, node);
     result.push(node);
@@ -525,38 +668,75 @@ export function isValidConnection(connection: { source: string; target: string }
   return connection.source !== connection.target;
 }
 
+/** Above this many shown nodes, wires take the first route instead of looking for a clear one. */
+const MAX_ROUTED_NODES = 150;
+const OPPOSING: ReadonlySet<string> = new Set(['contradicts']);
+
+/** The last flow edge built for a snapshot edge, reused while its route is unchanged. */
+const flowEdgeByEdge = new WeakMap<GraphEdge, GraphFlowEdge>();
+
 /**
- * Edges between visible nodes. Directed types get an arrowhead toward the target; two-way types
+ * Wires between visible nodes. Directed types get an arrowhead toward the target; two-way types
  * none. Each carries its relationship in words (label and accessible name), never color alone.
  */
 export function toFlowEdges(
   graph: Omit<GraphContent, 'branches'>,
   visible: ReadonlySet<string>,
-): Edge[] {
-  const names = new Map(graph.nodes.map((node) => [node.id, nodeOptionText(node)]));
-  return graph.edges
-    .filter((edge) => visible.has(edge.sourceNodeId) && visible.has(edge.targetNodeId))
-    .map((edge) => {
-      const phrase = EDGE_PHRASES[edge.type].outgoing;
-      return {
-        id: edge.id,
-        source: edge.sourceNodeId,
-        target: edge.targetNodeId,
-        label: phrase,
-        ariaLabel: `${names.get(edge.sourceNodeId) ?? ''} ${phrase} ${names.get(edge.targetNodeId) ?? ''}`,
-        deletable: false,
-        ...(isSymmetricEdgeType(edge.type) ? {} : { markerEnd: { type: MarkerType.ArrowClosed } }),
-      };
-    });
+  positions: Positions = {},
+): GraphFlowEdge[] {
+  const byId = new Map(graph.nodes.map((node) => [node.id, node]));
+  const routed = visible.size <= MAX_ROUTED_NODES;
+  const bases = routed
+    ? [...visible].flatMap((id) => {
+        const at = positions[id];
+        return at ? [{ id, base: baseOf(at) }] : [];
+      })
+    : [];
+  return graph.edges.flatMap((edge) => {
+    const source = byId.get(edge.sourceNodeId);
+    const target = byId.get(edge.targetNodeId);
+    if (!source || !target || !visible.has(source.id) || !visible.has(target.id)) return [];
+    const from = positions[source.id];
+    const to = positions[target.id];
+    const route =
+      routed && from && to
+        ? clearestRoute(
+            baseOf(from),
+            baseOf(to),
+            bases.filter(({ id }) => id !== source.id && id !== target.id).map(({ base }) => base),
+          )
+        : 0;
+    const phrase = EDGE_PHRASES[edge.type].outgoing;
+    const ariaLabel = `${nodeOptionText(source)} ${phrase} ${nodeOptionText(target)}`;
+    const kept = flowEdgeByEdge.get(edge);
+    if (kept?.data?.route === route && kept.ariaLabel === ariaLabel) return [kept];
+    const flowEdge: GraphFlowEdge = {
+      id: edge.id,
+      type: 'wire',
+      source: source.id,
+      target: target.id,
+      ariaLabel,
+      deletable: false,
+      data: {
+        phrase,
+        directed: !isSymmetricEdgeType(edge.type),
+        opposes: OPPOSING.has(edge.type),
+        route,
+        fromDepth: BLOCK_STYLE[source.type].depth,
+        toDepth: BLOCK_STYLE[target.type].depth,
+      },
+    };
+    flowEdgeByEdge.set(edge, flowEdge);
+    return [flowEdge];
+  });
 }
 
 /**
- * A deterministic layered layout (PRD section 12) of `ids` with dagre: top to bottom, cycles
- * handled by the greedy acyclicer (cycles are valid in a study graph). Input order is fixed (nodes
- * by age, edges among the set by id), so the same snapshot always proposes the same positions.
- * The result is translated so the set's top-left corner stays where it is, or, with `anchorId`
- * (a branch's root, BIB-60), so that node keeps its current position. It covers exactly `ids`, so
- * nothing outside the set moves.
+ * New places for `ids`, by the same rule a new node is placed with, all on the angled grid: the
+ * oldest where the set's top-left corner is now, or, with `anchorId` (a branch's root, BIB-60),
+ * that node first and exactly where it stands. Input order is fixed (nodes by age), so the same
+ * snapshot always proposes the same places. It covers exactly `ids`: nothing outside the set moves,
+ * and nothing in it lands on something outside.
  */
 export function arrange(
   ids: readonly string[],
@@ -565,52 +745,52 @@ export function arrange(
   anchorId: string | null = null,
 ): Record<string, XY> {
   const set = new Set(ids);
-  const nodes = graph.nodes.filter((node) => set.has(node.id)).sort(byAge);
+  const nodes = graph.nodes
+    .filter((node) => set.has(node.id))
+    .sort((a, b) => Number(b.id === anchorId) - Number(a.id === anchorId) || byAge(a, b));
   if (nodes.length === 0) return {};
-  const g = new Graph({ multigraph: true });
-  g.setGraph({ rankdir: 'TB', acyclicer: 'greedy', nodesep: GAP, ranksep: GAP * 1.5 });
-  g.setDefaultEdgeLabel(() => ({}));
-  for (const node of nodes) g.setNode(node.id, { width: NODE_WIDTH, height: NODE_HEIGHT });
-  const edges = graph.edges
-    .filter((edge) => set.has(edge.sourceNodeId) && set.has(edge.targetNodeId))
-    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-  for (const edge of edges) g.setEdge(edge.sourceNodeId, edge.targetNodeId, {}, edge.id);
-  layout(g);
-
-  const laid = nodes.map((node) => {
-    const placed = g.node(node.id) as { x: number; y: number };
-    return { id: node.id, x: placed.x - NODE_WIDTH / 2, y: placed.y - NODE_HEIGHT / 2 };
+  const outside = graph.nodes.flatMap((node) => {
+    const at = set.has(node.id) ? undefined : current[node.id];
+    return at ? [at] : [];
   });
+  const links = adjacency(
+    graph.edges.filter((edge) => set.has(edge.sourceNodeId) && set.has(edge.targetNodeId)),
+  );
   const fixed = anchorId ? current[anchorId] : undefined;
-  const fixedLaid = anchorId ? laid.find((p) => p.id === anchorId) : undefined;
-  if (fixed && fixedLaid) {
-    const [fx, fy] = [fixed.x - fixedLaid.x, fixed.y - fixedLaid.y];
-    return Object.fromEntries(laid.map((p) => [p.id, { x: p.x + fx, y: p.y + fy }]));
-  }
   const before = nodes.map((node) => current[node.id]).filter((p): p is XY => p !== undefined);
-  const anchor = {
+  const corner = snapped({
     x: before.length > 0 ? Math.min(...before.map((p) => p.x)) : 0,
     y: before.length > 0 ? Math.min(...before.map((p) => p.y)) : 0,
-  };
-  const dx = anchor.x - Math.min(...laid.map((p) => p.x));
-  const dy = anchor.y - Math.min(...laid.map((p) => p.y));
-  return Object.fromEntries(laid.map((p) => [p.id, { x: p.x + dx, y: p.y + dy }]));
+  });
+  const occupancy = new Occupancy(outside);
+  const start = fixed ?? (occupancy.collides(corner) ? beside(corner, occupancy) : corner);
+  // The scene's width is the arranged set's own, whatever stands around it.
+  occupancy.minX = start.x;
+  occupancy.maxX = start.x;
+  return place(nodes, links, new Map(), new Map(), occupancy, start, null);
 }
 
+/** A scene with more items than this opens on one question rather than all at once. */
+export const SCENE_FOCUS_THRESHOLD = 40;
+/** Fewer items than this around the question is no scene: the whole study shows instead. */
+const MIN_FOCUSED = 5;
+/** From here on even an unlinked question opens alone: drawing everything would be slow. */
+const ALWAYS_FOCUS_THRESHOLD = 500;
+
 /**
- * Where a study with `FOCUSED_VIEW_NODE_THRESHOLD` or more live nodes opens (PRD section 12: "At 500
- * nodes default to the saved focused branch or List View"):
- * focused on its main question node, else its oldest branch's root, else its oldest node. Null
- * for a smaller study, which opens in full.
+ * What a large study opens focused on (PRD section 12): its main question, else its oldest branch's
+ * root, else its oldest node. Null for a smaller study, or when hardly anything is linked to it
+ * (then the whole scene says more), which opens in full.
  */
-export function focusStart(
-  graph: Omit<GraphContent, 'edges'>,
-  mainQuestionNodeId: string | null,
-): string | null {
-  if (graph.nodes.length < FOCUSED_VIEW_NODE_THRESHOLD) return null;
+export function focusStart(graph: GraphContent, mainQuestionNodeId: string | null): string | null {
+  if (graph.nodes.length <= SCENE_FOCUS_THRESHOLD) return null;
   const live = new Set(graph.nodes.map((node) => node.id));
-  if (mainQuestionNodeId && live.has(mainQuestionNodeId)) return mainQuestionNodeId;
-  const root = graph.branches.find((branch) => live.has(branch.rootNodeId));
-  if (root) return root.rootNodeId;
-  return [...graph.nodes].sort(byAge)[0]?.id ?? null;
+  const root = graph.branches.find((branch) => live.has(branch.rootNodeId))?.rootNodeId;
+  const start =
+    (mainQuestionNodeId && live.has(mainQuestionNodeId) ? mainQuestionNodeId : undefined) ??
+    root ??
+    [...graph.nodes].sort(byAge)[0]?.id ??
+    null;
+  if (!start || graph.nodes.length >= ALWAYS_FOCUS_THRESHOLD) return start;
+  return distances(start, graph.edges, FOCUS_DEPTH).size >= MIN_FOCUSED ? start : null;
 }
