@@ -103,7 +103,7 @@ export function assembleContext(
 
 const KIND_NAMES: Record<ManifestEntry['kind'], [string, string]> = {
   study: ['study detail', 'study details'],
-  node: ['study item', 'study items'],
+  node: ['study node', 'study nodes'],
   note: ['note', 'notes'],
   event: ['activity entry', 'activity entries'],
   edge: ['relationship', 'relationships'],

@@ -311,7 +311,7 @@ describe('conclusion actions (BIB-30)', () => {
     ]);
 
     fireEvent.click(within(alert).getByRole('button', { name: 'Connect evidence' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Connect items' });
+    const dialog = await screen.findByRole('dialog', { name: 'Connect nodes' });
     expect(within(dialog).getByLabelText<HTMLSelectElement>('To').value).toBe(CON);
     expect(within(dialog).getByLabelText<HTMLSelectElement>('Relationship').value).toBe('');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));

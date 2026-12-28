@@ -45,12 +45,12 @@ interface DeletedStatus {
 }
 
 export const NODES_COPY = {
-  loading: 'Loading items…',
-  empty: 'No items yet. Add a passage, question, observation, thought, conclusion or source.',
-  readOnly: 'This study is read-only, so its items are too.',
+  loading: 'Loading nodes…',
+  empty: 'No nodes yet. Add a passage, question, observation, thought, conclusion or source.',
+  readOnly: 'This study is read-only, so its nodes are too.',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
-  held: "Your edit to this item isn't saved, so it stays open. Save or cancel it to follow the graph selection.",
+  held: "Your edit to this node isn't saved, so it stays open. Save or cancel it to follow the graph selection.",
 } as const;
 
 /** "Duplicate", the text badge a deliberate duplicate Scripture node carries (never color alone). */
@@ -66,9 +66,9 @@ interface Revisit {
 }
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This study's items aren't available.",
-  refused: "Couldn't load the items.",
-  unavailable: "Couldn't load the items.",
+  notFound: "This study's nodes aren't available.",
+  refused: "Couldn't load the nodes.",
+  unavailable: "Couldn't load the nodes.",
 };
 
 /**
@@ -297,7 +297,7 @@ export function NodesSection({
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <h2 id={headingId} className="text-xl">
-        {nodes.data ? `Items (${items.length.toLocaleString('en-US')})` : 'Items'}
+        {nodes.data ? `Nodes (${items.length.toLocaleString('en-US')})` : 'Nodes'}
       </h2>
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -330,7 +330,7 @@ export function NodesSection({
             }}
             className="btn btn-sm"
           >
-            Add item
+            Add node
           </button>
         </div>
       ) : null}

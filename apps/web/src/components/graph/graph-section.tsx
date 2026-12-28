@@ -86,27 +86,27 @@ import { type LayoutSaveStatus, usePositionSaver } from './use-position-saver';
 
 export const GRAPH_COPY = {
   loading: 'Loading the graph…',
-  empty: 'No items yet. Add a passage or question in the Items tab.',
+  empty: 'No nodes yet. Add a passage or question in the Nodes tab.',
   readOnly: "Read-only study: the layout can't be changed.",
-  narrow: 'Moving items needs a wider screen. Everything is also in the Items tab.',
+  narrow: 'Moving nodes needs a wider screen. Everything is also in the Nodes tab.',
   instructions:
-    'Tab moves between items. Enter opens an item. Arrow keys move the selected item. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Items tab.',
+    'Tab moves between nodes. Enter opens a node. Arrow keys move the selected node. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Nodes tab.',
   /** Read-only (archived, trashed or narrow): nothing about moving; the reason is described too. */
   readOnlyInstructions:
-    'Tab moves between items. Enter opens an item. Escape clears the selection. Shift+click adds to the selection. Items cannot be moved here. Everything here is also in the Items tab.',
+    'Tab moves between nodes. Enter opens a node. Escape clears the selection. Shift+click adds to the selection. Nodes cannot be moved here. Everything here is also in the Nodes tab.',
   refreshFailed: "Couldn't refresh the graph. It may be out of date.",
-  arrangeLimit: `Arrange works on up to ${MAX_ARRANGE_NODES} items.`,
+  arrangeLimit: `Arrange works on up to ${MAX_ARRANGE_NODES} nodes.`,
   applied: 'Arrangement applied.',
   undone: 'Arrangement undone.',
   tidy: 'Tidy up',
-  revealed: 'Filters that were hiding this item are off.',
+  revealed: 'Filters that were hiding this node are off.',
   tidyPreview: 'Previewing a tidier layout. Nothing is saved until you apply it.',
   play: 'Play my study',
   showEverything: 'Show everything',
   replayDone: 'That was your study. Everything is shown again.',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
-  selectToConnect: 'Select one or two items to connect.',
+  selectToConnect: 'Select one or two nodes to connect.',
   arrangeInList: 'Switch to Graph to preview an arrangement.',
   drawFailed: "The graph couldn't be drawn.",
   skipCanvas: 'Skip the canvas',
@@ -119,22 +119,22 @@ export const GRAPH_COPY = {
  */
 function canvasAriaLabels(movable: boolean): Partial<AriaLabelConfig> {
   const node = movable
-    ? 'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Escape clears the selection.'
-    : 'Enter or Space selects this item and opens it in the Items tab. Escape clears the selection.';
+    ? 'Enter or Space selects this node and opens it in the Nodes tab. Arrow keys then move it. Escape clears the selection.'
+    : 'Enter or Space selects this node and opens it in the Nodes tab. Escape clears the selection.';
   return {
     'node.a11yDescription.default': node,
     'node.a11yDescription.keyboardDisabled': node,
     'node.a11yDescription.ariaLiveMessage': ({ direction }) => `Moved ${direction}.`,
     'edge.a11yDescription.default':
-      'A relationship. Change or remove it from either item in the Items tab.',
+      'A relationship. Change or remove it from either node in the Nodes tab.',
     'minimap.ariaLabel': 'Graph overview',
   };
 }
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "Couldn't load the graph. The Items tab still has everything.",
-  refused: "Couldn't load the graph. The Items tab still has everything.",
-  unavailable: "Couldn't load the graph. The Items tab still has everything.",
+  notFound: "Couldn't load the graph. The Nodes tab still has everything.",
+  refused: "Couldn't load the graph. The Nodes tab still has everything.",
+  unavailable: "Couldn't load the graph. The Nodes tab still has everything.",
 };
 
 const NO_STEPS: readonly StudyStep[] = [];
@@ -923,7 +923,7 @@ function GraphCanvas({
             <button
               type="button"
               disabled={selectedNodeIds.length !== 1}
-              title="Show only what is linked to the selected item"
+              title="Show only what is linked to the selected node"
               onClick={() =>
                 primary && store.getState().setFocus({ nodeId: primary, depth: FOCUS_DEPTH })
               }
@@ -973,7 +973,7 @@ function GraphCanvas({
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
-                aria-label="Back to previously selected item"
+                aria-label="Back to previously selected node"
                 disabled={!canGoBack}
                 onClick={() => goHistory(-1)}
                 className="btn btn-sm"
@@ -982,7 +982,7 @@ function GraphCanvas({
               </button>
               <button
                 type="button"
-                aria-label="Forward to next selected item"
+                aria-label="Forward to next selected node"
                 disabled={!canGoForward}
                 onClick={() => goHistory(1)}
                 className="btn btn-sm"
@@ -1075,7 +1075,7 @@ function GraphCanvas({
         {largeNotice ? (
           <>
             <p>
-              This study has {graph.nodes.length.toLocaleString('en-US')} items. Showing a focused
+              This study has {graph.nodes.length.toLocaleString('en-US')} nodes. Showing a focused
               view.
             </p>
             <button
@@ -1126,8 +1126,8 @@ function GraphCanvas({
             {preview.tidy
               ? GRAPH_COPY.tidyPreview
               : preview.label
-                ? `Previewing arrangement of ${preview.label} (${preview.ids.length.toLocaleString('en-US')} items).`
-                : `Previewing arrangement of ${preview.ids.length.toLocaleString('en-US')} selected items.`}
+                ? `Previewing arrangement of ${preview.label} (${preview.ids.length.toLocaleString('en-US')} nodes).`
+                : `Previewing arrangement of ${preview.ids.length.toLocaleString('en-US')} selected nodes.`}
           </p>
           <button
             type="button"
@@ -1194,7 +1194,7 @@ function GraphCanvas({
                   className="absolute top-3 right-3 z-10 flex flex-wrap items-center justify-end gap-2"
                 >
                   <p className="rounded-control border border-ink bg-raise px-3 py-1.5 text-[13px] font-semibold shadow-press">
-                    Step {replayIndex + 1} of {steps.length}. Later items are hidden.
+                    Step {replayIndex + 1} of {steps.length}. Later nodes are hidden.
                   </p>
                   <button
                     type="button"
@@ -1473,7 +1473,7 @@ function LayoutIndicator({
           : status.state === 'conflict'
             ? "Couldn't save the layout: it changed in another tab."
             : status.state === 'removed'
-              ? 'Some moved items were removed elsewhere.'
+              ? 'Some moved nodes were removed elsewhere.'
               : '';
   return (
     <div className="ml-auto flex flex-wrap items-center gap-2">

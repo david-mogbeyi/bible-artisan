@@ -79,7 +79,7 @@ const LOAD_COPY: ProblemCopy = {
  * `/studies/:id`: the study workspace (docs/superpowers/specs/2026-12-28-study-scene-design.md). In the middle the
  * study itself: its title, the illustrated scene (BIB-28) with undo and its tools, and the numbered
  * path through it. Beside it the side panel: the current step explained, reading, notes (BIB-23),
- * the list of items with their editing detail (BIB-25), the living summary with AI suggestions
+ * the list of nodes with their editing detail (BIB-25), the living summary with AI suggestions
  * (BIB-43/44/45), the Study Thread (BIB-32), and the study's own details, export and lifecycle
  * (BIB-19/20/22). Scene, path and panel share one selection. An archived or trashed study stays
  * readable but has no editing. A missing or another user's study, or one past its trash window,
@@ -157,7 +157,7 @@ function StudyDetails({
     study.originalQuestion !== null && study.originalQuestion.nodeId !== study.mainQuestion?.nodeId;
   const narrow = useNarrowViewport();
   const idBase = useId();
-  // A link to a node (`?node=`) opens where its detail is: the Items tab.
+  // A link to a node (`?node=`) opens where its detail is: the Nodes tab.
   // Null until something opens a tab: then the saved pane (BIB-34), else Step, is shown.
   const [openedTab, setOpenedTab] = useState<WorkspaceTab | null>(nodeParam ? 'items' : null);
   /** The tab the user picked (saved as the open pane); null until they pick one. */

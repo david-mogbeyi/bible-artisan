@@ -542,7 +542,7 @@ export function visibilityText(
   soloLabel: string | null = null,
 ): string {
   const count = (n: number) => n.toLocaleString('en-US');
-  const parts = [`Showing ${count(view.visible.size)} of ${count(total)} items`];
+  const parts = [`Showing ${count(view.visible.size)} of ${count(total)} nodes`];
   if (soloLabel) parts.push(`${count(view.outsideBranch)} outside ${soloLabel}`);
   if (view.hiddenByFilters > 0) parts.push(`${count(view.hiddenByFilters)} hidden by filters`);
   if (view.hiddenByCollapse > 0) {

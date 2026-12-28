@@ -123,7 +123,7 @@ export const EDGE_PHRASES: Record<EdgeType, { outgoing: string; incoming: string
 
 /** Helper copy shown under the type picker (PRD sections 12, 24). */
 export const EDGE_TYPE_HELP: Partial<Record<EdgeType, string>> = {
-  inference_from: 'The first item is a conclusion drawn from the second.',
+  inference_from: 'The first node is a conclusion drawn from the second.',
   fulfillment: 'An interpretive label, not textual proof.',
   quotation: 'An interpretive label, not textual proof.',
   related_to: 'No claim that one supports the other.',

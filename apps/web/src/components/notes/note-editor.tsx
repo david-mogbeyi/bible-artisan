@@ -117,7 +117,7 @@ export const INVALID_COPY: Record<NoteContentProblem, string> = {
   reference:
     "A Bible reference link in this note couldn't be verified, so this can't be saved. Remove it, or resolve the reference again. Your text is still here.",
   mention:
-    "An item mentioned in this note isn't part of this study any more, so this can't be saved. Remove the mention, or mention the item again. Your text is still here.",
+    "A node mentioned in this note isn't part of this study any more, so this can't be saved. Remove the mention, or mention the node again. Your text is still here.",
   structure: SAVE_COPY.invalid,
 };
 
@@ -1075,7 +1075,7 @@ export function NoteEditor({
       <EditorContent editor={editor} />
       {deletedMentions.length > 0 ? (
         <p className="text-sm">
-          {`This note mentions ${deletedMentions.length === 1 ? 'an item' : 'items'} deleted since: ${deletedMentions.join(', ')}.`}
+          {`This note mentions ${deletedMentions.length === 1 ? 'a node' : 'nodes'} deleted since: ${deletedMentions.join(', ')}.`}
         </p>
       ) : null}
 

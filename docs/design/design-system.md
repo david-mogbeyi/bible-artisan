@@ -6,10 +6,10 @@ values themselves live in `apps/web/src/app/globals.css` (`@theme`); this page s
 
 ## Principles
 
-1. **The study is the illustration.** Pictures show real items, never decoration. Everything around the
-   scene stays quiet. Outside a study a block stands for the reader's own item (Home's last passage,
+1. **The study is the illustration.** Pictures show real nodes, never decoration. Everything around the
+   scene stays quiet. Outside a study a block stands for the reader's own node (Home's last passage,
    question and conclusion; what New study will open with), for the place it leads to, or on the sign-in
-   page for the steps of a study. An item that does not exist yet is faint and says so.
+   page for the steps of a study. A node that does not exist yet is faint and says so.
 2. **Ink outlines what you can press.** Buttons have an ink outline and a hard ink shadow that collapses
    when pressed. Plain cards have a thin line and a soft shadow.
 3. **Leaf means "this one".** The primary action and the current thing are leaf green under ink text. There
@@ -29,7 +29,7 @@ values themselves live in `apps/web/src/app/globals.css` (`@theme`); this page s
 | `danger`, `danger-soft`               | errors, deleting, and relationships that disagree          |
 | `focus`                               | the focus ring, 3px, nothing else                          |
 | `verse`, `note`                       | Scripture's paper, the reader's own words                  |
-| `node-<type>`, `node-<type>-soft`     | an item type in lists and tags, beside its icon and name   |
+| `node-<type>`, `node-<type>-soft`     | a node type in lists and tags, beside its icon and name    |
 
 Text keeps 4.5:1 on whatever is behind it, and control edges 3:1. `contrast-tokens.test.ts` checks the
 pairs in use; a new pair is added there.
@@ -43,23 +43,23 @@ titles at weight 800. No all-caps labels. Literata only for Scripture, from 17px
 
 `btn` (`btn-sm`, `btn-primary`), `card`, `panel` (a card with padding), `well` (an inset group), `tag`,
 `chip`, `verse-card`, `note-card`, `workspace-tab`, `section-label`, `page` (the column of every page but the
-study). `StillBlock` with `scene-ground` and `still-label` draws an item outside the canvas, and
+study). `StillBlock` with `scene-ground` and `still-label` draws a node outside the canvas, and
 `StudyCard` a study in a list, with a folder that keeps its colour everywhere. Icons are lucide, 16px beside text,
 hidden from screen readers when the words are there.
 
 ## The scene
 
 - `apps/web/src/lib/scene.ts` holds the geometry: the block, the angled grid (130 by 75) and how a wire runs.
-  `apps/web/src/lib/graph-view.ts` places new items. Both are plain functions with unit tests.
+  `apps/web/src/lib/graph-view.ts` places new nodes. Both are plain functions with unit tests.
 - Pictures are 3D models made from code in `scripts/scene-art` and rendered to `apps/web/public/scene`, so
   they are ours and all lit the same way. To add one, add a model, run `node scripts/scene-art/render.mjs`,
   and add its name to `NODE_PICTURES` with a migration for the CHECK.
-- An item's label is always in front of the picture below it.
-- Item types differ by block colour, block height, picture and written name.
+- A node's label is always in front of the picture below it.
+- Node types differ by block colour, block height, picture and written name.
 
 ## Motion
 
-Motion shows what changed: a new block drops in, dots run along the selected item's wires twice, the camera
+Motion shows what changed: a new block drops in, dots run along the selected node's wires twice, the camera
 glides to the chosen step. Nothing loops. With reduced motion the camera jumps and nothing else moves.
 
 ## Layout
@@ -72,6 +72,6 @@ Menu. Nothing scrolls sideways at 320px or at 200% text.
 
 ## Words
 
-Plain and short. The user has "items", "relationships", "steps" and "studies"; "node", "edge" and "graph
+Plain and short. The user has "nodes", "relationships", "steps" and "studies"; "item", "edge" and "graph
 snapshot" stay in the code. A button says what happens, and says the same word when it is done. Errors say
 what was not done and what to do next.

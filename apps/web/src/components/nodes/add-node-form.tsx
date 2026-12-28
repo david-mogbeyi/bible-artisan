@@ -29,7 +29,7 @@ import { PASSAGE_COPY, PassageField, usePassageField } from './passage-field';
 /** The form's own copy; an add's outcomes and refusals are `NODE_ADD_COPY`'s. */
 export const ADD_NODE_COPY = {
   ...PASSAGE_COPY,
-  unresolved: 'Resolve the passage before creating the item.',
+  unresolved: 'Resolve the passage before creating the node.',
 } as const;
 
 interface Problem {
@@ -157,7 +157,7 @@ export function AddNodeForm({
       }}
     >
       <h3 id={`${ids.form}-heading`} className="text-xl">
-        Add an item
+        Add a node
       </h3>
       <form
         noValidate

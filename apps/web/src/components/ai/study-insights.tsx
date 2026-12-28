@@ -88,7 +88,7 @@ function InsightsPanel({ id, studyId, active }: { id: string; studyId: string; a
   const nodes = useQuery({ queryKey: nodesQueryKey(studyId), queryFn: () => listNodes(studyId) });
   const labelOf = (nodeId: string): string => {
     const found = nodes.data?.items.find((node: NodeSummary) => node.id === nodeId);
-    return found ? nodeOptionText(found) : 'another item in this study';
+    return found ? nodeOptionText(found) : 'another node in this study';
   };
   return (
     <section

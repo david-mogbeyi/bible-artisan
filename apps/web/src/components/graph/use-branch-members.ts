@@ -26,14 +26,14 @@ export const BRANCH_COPY = {
   started: 'Branch started.',
   conflict: 'This branch changed. Try again.',
   studyConflict: 'The study changed — press Start a branch here again.',
-  gone: 'That item or branch is no longer in this study.',
+  gone: 'That node or branch is no longer in this study.',
   unknown: "Couldn't confirm the change was saved. Retry won't save it twice.",
   failed: "Couldn't change the branch.",
   loading: 'Loading branches…',
   loadFailed: "Couldn't load the branches.",
   none: 'No branches yet.',
   notInAny: 'Not in any branch.',
-  toolbarEmpty: 'No branches yet. Start one from a question or passage in item detail.',
+  toolbarEmpty: 'No branches yet. Start one from a question or passage in node detail.',
 } as const;
 
 const BRANCH_CODES: ReadonlySet<string> = new Set(BRANCH_ERROR_CODES);

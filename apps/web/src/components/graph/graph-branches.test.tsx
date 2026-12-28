@@ -44,7 +44,7 @@ afterEach(() => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
 });
 
-const status = () => screen.getByText(/^Showing \d+ of \d+ items/);
+const status = () => screen.getByText(/^Showing \d+ of \d+ nodes/);
 const canvas = () => screen.getByRole('group', { name: 'Study graph' });
 const canvasNode = (name: string | RegExp) => within(canvas()).getByRole('group', { name });
 const branchChanges = () =>
@@ -89,17 +89,17 @@ describe('canvas toolbar Branches (BIB-60)', () => {
   it('lists each branch with its node count, and collapse hides only exclusive members, says "+N hidden" on the root and counts them, changing nothing stored', async () => {
     await openPage();
     openMenu();
-    expect(screen.getByText(`${LABEL_A} (3 items)`)).toBeTruthy();
-    expect(screen.getByText(`${LABEL_B} (2 items)`)).toBeTruthy();
+    expect(screen.getByText(`${LABEL_A} (3 nodes)`)).toBeTruthy();
+    expect(screen.getByText(`${LABEL_B} (2 nodes)`)).toBeTruthy();
 
     const collapseA = screen.getByRole('button', { name: `Collapse ${LABEL_A}` });
     expect(collapseA.getAttribute('aria-pressed')).toBe('false');
     fireEvent.click(collapseA);
     expect(collapseA.getAttribute('aria-pressed')).toBe('true');
-    expect(screen.getByText(`${LABEL_A} (3 items) · collapsed`)).toBeTruthy();
+    expect(screen.getByText(`${LABEL_A} (3 nodes) · collapsed`)).toBeTruthy();
     // O is only in A: hidden. D is shared with B (open): it stays. The root stays.
     await waitFor(() =>
-      expect(textOf(status())).toBe('Showing 4 of 5 items · 1 in collapsed branches'),
+      expect(textOf(status())).toBe('Showing 4 of 5 nodes · 1 in collapsed branches'),
     );
     const root = canvasNode('Question: What is conscience?, Open, 1 hidden');
     expect(textOf(root)).toContain('+1 hidden');
@@ -111,7 +111,7 @@ describe('canvas toolbar Branches (BIB-60)', () => {
     // Both collapsed: D is in two collapsed branches, so it hides too; both roots stay.
     fireEvent.click(screen.getByRole('button', { name: `Collapse ${LABEL_B}` }));
     await waitFor(() =>
-      expect(textOf(status())).toBe('Showing 3 of 5 items · 2 in collapsed branches'),
+      expect(textOf(status())).toBe('Showing 3 of 5 nodes · 2 in collapsed branches'),
     );
     expect(textOf(canvasNode(/^Question: What is conscience\?, Open, 2 hidden/))).toContain(
       '+2 hidden',
@@ -126,7 +126,7 @@ describe('canvas toolbar Branches (BIB-60)', () => {
     // Expanding again shows everything; nothing was ever sent.
     fireEvent.click(screen.getByRole('button', { name: `Collapse ${LABEL_A}` }));
     fireEvent.click(screen.getByRole('button', { name: `Collapse ${LABEL_B}` }));
-    await waitFor(() => expect(textOf(status())).toBe('Showing 5 of 5 items'));
+    await waitFor(() => expect(textOf(status())).toBe('Showing 5 of 5 nodes'));
     expect(api.mutations()).toStrictEqual([]);
   });
 
@@ -137,18 +137,18 @@ describe('canvas toolbar Branches (BIB-60)', () => {
     fireEvent.click(soloB);
     expect(soloB.getAttribute('aria-pressed')).toBe('true');
     await waitFor(() =>
-      expect(textOf(status())).toBe(`Showing 2 of 5 items · 3 outside ${LABEL_B}`),
+      expect(textOf(status())).toBe(`Showing 2 of 5 nodes · 3 outside ${LABEL_B}`),
     );
     expect(within(canvas()).queryByRole('group', { name: /^Question/ })).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: `Show only ${LABEL_A}` }));
     expect(soloB.getAttribute('aria-pressed')).toBe('false');
     await waitFor(() =>
-      expect(textOf(status())).toBe(`Showing 3 of 5 items · 2 outside ${LABEL_A}`),
+      expect(textOf(status())).toBe(`Showing 3 of 5 nodes · 2 outside ${LABEL_A}`),
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
-    await waitFor(() => expect(textOf(status())).toBe('Showing 5 of 5 items'));
+    await waitFor(() => expect(textOf(status())).toBe('Showing 5 of 5 nodes'));
     expect(screen.queryByRole('button', { name: 'Show all' })).toBeNull();
     expect(api.mutations()).toStrictEqual([]);
   });
@@ -158,7 +158,7 @@ describe('canvas toolbar Branches (BIB-60)', () => {
     openMenu();
     const arrangeA = screen.getByRole<HTMLButtonElement>('button', { name: `Arrange ${LABEL_A}` });
     fireEvent.click(arrangeA);
-    expect(screen.getByText(`Previewing arrangement of ${LABEL_A} (3 items).`)).toBeTruthy();
+    expect(screen.getByText(`Previewing arrangement of ${LABEL_A} (3 nodes).`)).toBeTruthy();
     const apply = screen.getByRole('button', { name: 'Apply' });
     expect(document.activeElement).toBe(apply);
     fireEvent.keyDown(apply, { key: 'Escape' });
@@ -206,7 +206,7 @@ describe('canvas toolbar Branches (BIB-60)', () => {
       branchResponse({ ...BRANCHES[1], memberNodeIds: [D, O, C], revision: 2 } as Branch),
     );
     fireEvent.click(within(group).getByRole('button', { name: 'Add' }));
-    expect(await screen.findByText(`Added 2 items to ${LABEL_B}.`)).toBeTruthy();
+    expect(await screen.findByText(`Added 2 nodes to ${LABEL_B}.`)).toBeTruthy();
     expect(branchChanges()).toStrictEqual([
       {
         method: 'PATCH',
@@ -230,7 +230,7 @@ describe('canvas toolbar Branches (BIB-60)', () => {
     expect(screen.queryByRole('group', { name: /selected to branch/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: `Collapse ${LABEL_A}` }));
     await waitFor(() =>
-      expect(textOf(status())).toBe('Showing 4 of 5 items · 1 in collapsed branches'),
+      expect(textOf(status())).toBe('Showing 4 of 5 nodes · 1 in collapsed branches'),
     );
     fireEvent.click(screen.getByRole('button', { name: `Show only ${LABEL_B}` }));
     await waitFor(() => expect(textOf(status())).toContain(`3 outside ${LABEL_B}`));

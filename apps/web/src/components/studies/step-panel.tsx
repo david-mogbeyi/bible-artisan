@@ -62,7 +62,7 @@ export const STEP_COPY = {
   notLinked:
     'The question was added, but it could not be linked to this step. You can connect them from the scene.',
   pictureFailed: "The picture wasn't changed. Try again.",
-  loadFailed: "Couldn't load this item.",
+  loadFailed: "Couldn't load this node.",
 } as const;
 
 /** A passage longer than this many verses is cut short here; the reader has all of it. */
