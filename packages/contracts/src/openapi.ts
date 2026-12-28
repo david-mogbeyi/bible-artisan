@@ -4,13 +4,18 @@ import {
   changeEmailRequestSchema,
   changePasswordRequestSchema,
   confirmEmailRequestSchema,
+  enableTwoStepRequestSchema,
   meResponseSchema,
   otpStartRequestSchema,
   otpStartResponseSchema,
   passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
+  recoveryCodesResponseSchema,
   startEmailChangeRequestSchema,
+  startTwoStepRequestSchema,
+  startTwoStepResponseSchema,
+  twoStepProofRequestSchema,
 } from './auth';
 import {
   biblePassageResponseSchema,
@@ -364,6 +369,10 @@ function exportPaths(): Record<string, Record<string, unknown>> {
 const PASSWORD_AGAIN =
   'A wrong password is 422 INVALID_CREDENTIALS and counts towards the same limit as signing in: after 10 tries within 15 minutes, 429 with Retry-After.';
 
+/** What the routes that take a two-step code share. */
+const CODE_LIMIT =
+  'A wrong or used code is 422 TWO_STEP_INVALID; after 5 tries within 15 minutes, 429 with Retry-After.';
+
 /** The account's own settings: how it signs in, and where. */
 function accountPaths(): Record<string, Record<string, unknown>> {
   const operation = (
@@ -379,7 +388,7 @@ function accountPaths(): Record<string, Record<string, unknown>> {
   return {
     '/me/security': {
       get: operation(
-        "Whether the account's email was ever confirmed with a code, whether it has a password, and the devices it is signed in on, most recently used first.",
+        "Whether the account's email was ever confirmed with a code, whether it has a password, whether two-step sign-in is on, and the devices it is signed in on, most recently used first.",
         { 200: jsonResponse('How the account signs in', 'AccountSecurityResponse') },
       ),
     },
@@ -423,6 +432,32 @@ function accountPaths(): Record<string, Record<string, unknown>> {
         "Confirms the account's own email with a code from POST /auth/otp/start; a code for any other email is 422 OTP_EXPIRED.",
         { 204: { description: 'Email confirmed' } },
         { requestBody: jsonBody('ConfirmEmailRequest') },
+      ),
+    },
+    '/me/two-step/start': {
+      post: operation(
+        `Makes a new secret for an authenticator app. Signing in does not change until PUT /me/two-step gets a code from it. 422 TWO_STEP_ALREADY_ON once it is on. ${PASSWORD_AGAIN}`,
+        { 200: jsonResponse('The secret, and the URI a QR code holds', 'StartTwoStepResponse') },
+        { requestBody: jsonBody('StartTwoStepRequest') },
+      ),
+    },
+    '/me/two-step': {
+      put: operation(
+        `Turns two-step sign-in on with a first code from the app, and answers with the recovery codes, which are never shown again. ${CODE_LIMIT}`,
+        { 200: jsonResponse('It is on', 'RecoveryCodesResponse') },
+        { requestBody: jsonBody('EnableTwoStepRequest') },
+      ),
+      delete: operation(
+        `Turns two-step sign-in off, given the password and a code. ${CODE_LIMIT} ${PASSWORD_AGAIN}`,
+        { 204: { description: 'It is off' } },
+        { requestBody: jsonBody('TwoStepProofRequest') },
+      ),
+    },
+    '/me/two-step/recovery-codes': {
+      post: operation(
+        `Replaces the recovery codes, given the password and a code; the old ones stop working. ${CODE_LIMIT} ${PASSWORD_AGAIN}`,
+        { 200: jsonResponse('The new recovery codes', 'RecoveryCodesResponse') },
+        { requestBody: jsonBody('TwoStepProofRequest') },
       ),
     },
     '/me/devices': {
@@ -495,7 +530,7 @@ function buildDocument(): OpenApiDocument {
       '/auth/password/sign-in': {
         post: {
           description:
-            'Signs in with an email and password and sets the session cookie. A wrong password, an unknown email and an account without a password are all 422 INVALID_CREDENTIALS. After 10 tries for an account within 15 minutes: 429 with Retry-After.',
+            'Signs in with an email and password and sets the session cookie. A wrong password, an unknown email and an account without a password are all 422 INVALID_CREDENTIALS. After 10 tries for an account within 15 minutes: 429 with Retry-After. With two-step sign-in on, the right password without a code is 422 TWO_STEP_REQUIRED, and with a wrong or used one 422 TWO_STEP_INVALID; after 5 codes within 15 minutes, 429.',
           requestBody: jsonBody('PasswordSignInRequest'),
           responses: {
             200: jsonResponse('Signed in; Set-Cookie carries the session', 'MeResponse'),
@@ -506,10 +541,11 @@ function buildDocument(): OpenApiDocument {
       '/auth/password/reset': {
         post: {
           description:
-            'Sets a new password with an emailed code from POST /auth/otp/start (max 5 attempts, single use), for an account that forgot its password or never chose one. Signs the account out everywhere, then sets a new session cookie.',
+            'Sets a new password with an emailed code from POST /auth/otp/start (max 5 attempts, single use), for an account that forgot its password or never chose one. Signs the account out everywhere, then sets a new session cookie. With two-step sign-in on it sets none (204), except on a device of the account that was still signed in: sign in with the new password and a code.',
           requestBody: jsonBody('PasswordResetRequest'),
           responses: {
             200: jsonResponse('Password set; Set-Cookie carries the session', 'MeResponse'),
+            204: { description: 'Password set; sign in with it and a two-step code' },
             default: errorResponse,
           },
         },
@@ -1178,6 +1214,11 @@ function buildDocument(): OpenApiDocument {
         StartEmailChangeRequest: toSchema(startEmailChangeRequestSchema),
         ChangeEmailRequest: toSchema(changeEmailRequestSchema),
         ConfirmEmailRequest: toSchema(confirmEmailRequestSchema),
+        StartTwoStepRequest: toSchema(startTwoStepRequestSchema),
+        StartTwoStepResponse: toSchema(startTwoStepResponseSchema),
+        EnableTwoStepRequest: toSchema(enableTwoStepRequestSchema),
+        TwoStepProofRequest: toSchema(twoStepProofRequestSchema),
+        RecoveryCodesResponse: toSchema(recoveryCodesResponseSchema),
         PreferencesResponse: toSchema(preferencesResponseSchema),
         UpdatePreferencesRequest: toSchema(updatePreferencesRequestSchema),
         ResolveReferenceRequest: toSchema(resolveReferenceRequestSchema),

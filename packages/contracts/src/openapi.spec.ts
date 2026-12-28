@@ -161,6 +161,39 @@ describe('buildOpenApiDocument', () => {
           body('ConfirmEmailRequest'),
         ),
       },
+      '/me/two-step/start': {
+        post: account(
+          ['422 TWO_STEP_ALREADY_ON', ...PASSWORD_AGAIN],
+          {
+            200: {
+              description: 'The secret, and the URI a QR code holds',
+              content: json('StartTwoStepResponse'),
+            },
+          },
+          body('StartTwoStepRequest'),
+        ),
+      },
+      '/me/two-step': {
+        put: account(
+          ['never shown again', '422 TWO_STEP_INVALID', '429 with Retry-After'],
+          { 200: { description: 'It is on', content: json('RecoveryCodesResponse') } },
+          body('EnableTwoStepRequest'),
+        ),
+        delete: account(
+          ['422 TWO_STEP_INVALID', ...PASSWORD_AGAIN],
+          { 204: { description: 'It is off' } },
+          body('TwoStepProofRequest'),
+        ),
+      },
+      '/me/two-step/recovery-codes': {
+        post: account(
+          ['the old ones stop working', '422 TWO_STEP_INVALID', ...PASSWORD_AGAIN],
+          {
+            200: { description: 'The new recovery codes', content: json('RecoveryCodesResponse') },
+          },
+          body('TwoStepProofRequest'),
+        ),
+      },
       '/me/devices': {
         delete: account(['every device but this one'], { 204: { description: 'Signed out' } }),
       },
@@ -304,7 +337,7 @@ describe('buildOpenApiDocument', () => {
         '/auth/password/sign-in': {
           post: {
             description: expect.stringMatching(
-              /(?=[\s\S]*INVALID_CREDENTIALS)(?=[\s\S]*Retry-After)/,
+              /(?=[\s\S]*INVALID_CREDENTIALS)(?=[\s\S]*Retry-After)(?=[\s\S]*TWO_STEP_REQUIRED)/,
             ),
             requestBody: {
               required: true,
@@ -333,6 +366,7 @@ describe('buildOpenApiDocument', () => {
                 description: 'Password set; Set-Cookie carries the session',
                 content: { 'application/json': { schema: ref('MeResponse') } },
               },
+              204: { description: 'Password set; sign in with it and a two-step code' },
               default: errorResponse,
             },
           },
@@ -1242,6 +1276,11 @@ describe('buildOpenApiDocument', () => {
       'StartEmailChangeRequest',
       'ChangeEmailRequest',
       'ConfirmEmailRequest',
+      'StartTwoStepRequest',
+      'StartTwoStepResponse',
+      'EnableTwoStepRequest',
+      'TwoStepProofRequest',
+      'RecoveryCodesResponse',
       'PreferencesResponse',
       'UpdatePreferencesRequest',
       'ResolveReferenceRequest',
