@@ -443,7 +443,7 @@ function accountPaths(): Record<string, Record<string, unknown>> {
     },
     '/me/two-step': {
       put: operation(
-        `Turns two-step sign-in on with a first code from the app, and answers with the recovery codes, which are never shown again. ${CODE_LIMIT}`,
+        `Turns two-step sign-in on with a first code from the app, signs out every other device, and answers with the recovery codes, which are never shown again. ${CODE_LIMIT}`,
         { 200: jsonResponse('It is on', 'RecoveryCodesResponse') },
         { requestBody: jsonBody('EnableTwoStepRequest') },
       ),

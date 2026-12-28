@@ -9,10 +9,11 @@ import { loadEnv } from '../src/config/env';
 import { AuthChallenge } from '../src/database/models/auth-challenge.model';
 import { UserRecoveryCode } from '../src/database/models/user-recovery-code.model';
 import { UserTwoStep } from '../src/database/models/user-two-step.model';
+import { UserPassword } from '../src/database/models/user-password.model';
 import { User } from '../src/database/models/user.model';
-import { stepAt, totp } from '../src/modules/identity/two-step/totp';
 import { TWO_STEP_MAX_ATTEMPTS } from '../src/modules/identity/two-step/two-step.service';
 import { createTestApp } from './app';
+import { codeAt, fromBase32 } from './support/authenticator';
 import { envelope, UNAUTHENTICATED } from './support/envelopes';
 
 const PASSWORD = 'correct horse battery';
@@ -33,13 +34,6 @@ interface Account {
 interface Protected extends Account {
   secret: Buffer;
   recoveryCodes: string[];
-}
-
-function fromBase32(text: string): Buffer {
-  const bits = [...text]
-    .map((c) => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c).toString(2).padStart(5, '0'))
-    .join('');
-  return Buffer.from((bits.match(/.{8}/g) ?? []).map((byte) => Number.parseInt(byte, 2)));
 }
 
 describe('two-step sign-in', () => {
@@ -86,7 +80,6 @@ describe('two-step sign-in', () => {
     const { recoveryCodes } = res.body as { recoveryCodes: string[] };
     return { ...owner, secret, recoveryCodes };
   }
-  const codeAt = (secret: Buffer, drift = 0): string => totp(secret, stepAt(new Date()) + drift);
   /** A code that is right now and has not been used, whatever the test used before. */
   async function freshCode(owner: Protected): Promise<string> {
     await UserTwoStep.update({ lastUsedStep: 0 }, { where: { userId: owner.id } });
@@ -196,8 +189,12 @@ describe('two-step sign-in', () => {
     const nobody = await http().put('/v1/me/two-step').send({ code: '123456' });
     expect([nobody.status, nobody.body]).toStrictEqual([401, UNAUTHENTICATED]);
     const proof = { password: PASSWORD, code: wrongCode(alice.secret) };
-    const wrong = await call('delete', '/v1/me/two-step', alice.cookie, proof);
-    expect([wrong.status, wrong.body]).toStrictEqual([422, INVALID]);
+    for (const wrong of [
+      await call('delete', '/v1/me/two-step', alice.cookie, proof),
+      await call('post', '/v1/me/two-step/recovery-codes', alice.cookie, proof),
+    ]) {
+      expect([wrong.status, wrong.body]).toStrictEqual([422, INVALID]);
+    }
     expect(await twoStep(alice.cookie)).toMatchObject({ enabled: true, recoveryCodesLeft: 10 });
   });
 
@@ -284,6 +281,31 @@ describe('two-step sign-in', () => {
       { where: { userId: alice.id } },
     );
     expect((await signIn(alice.email, PASSWORD, await freshCode(alice))).status).toBe(200);
+  });
+
+  it('limits the tries at turning it on too', async () => {
+    const alice = await account();
+    const secret = await setUp(alice);
+    const enable = (code: string) => call('put', '/v1/me/two-step', alice.cookie, { code });
+    for (let tries = 0; tries < TWO_STEP_MAX_ATTEMPTS; tries += 1) {
+      expect((await enable(wrongCode(secret))).status).toBe(422);
+    }
+    expect((await enable(codeAt(secret))).status).toBe(429);
+  });
+
+  it('signs out every other device when it is turned on, one that is signing in then included', async () => {
+    const alice = await account();
+    const elsewhere = cookieOf(await signIn(alice.email, PASSWORD));
+    const secret = await setUp(alice);
+    const [on, ...signIns] = await Promise.all([
+      call('put', '/v1/me/two-step', alice.cookie, { code: codeAt(secret) }),
+      ...Array.from({ length: 4 }, () => signIn(alice.email, PASSWORD)),
+    ]);
+    expect(on.status).toBe(200);
+    expect((await call('get', '/v1/me', alice.cookie)).status).toBe(200);
+    for (const cookie of [elsewhere, ...signIns.map(cookieOf).filter(Boolean)]) {
+      expect((await call('get', '/v1/me', cookie)).body).toStrictEqual(UNAUTHENTICATED);
+    }
   });
 
   it('does not let an emailed code skip the second step', async () => {

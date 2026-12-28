@@ -9,8 +9,10 @@ import { DATABASE } from '../../../database/database.module';
 import type { Database } from '../../../database/database';
 import { UserRecoveryCode } from '../../../database/models/user-recovery-code.model';
 import { UserTwoStep } from '../../../database/models/user-two-step.model';
+import { User } from '../../../database/models/user.model';
 import { countAttempt } from '../attempt-limit';
 import { NotificationEmailService } from '../email/notification-email.service';
+import { SessionService } from '../session.service';
 import { SecretBox } from './secret-box';
 import { base32, matchingStep, otpauthUri } from './totp';
 
@@ -34,6 +36,7 @@ export class TwoStepService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     @Inject(ENV) env: Env,
+    private readonly sessions: SessionService,
     private readonly emails: NotificationEmailService,
   ) {
     const key = twoStepKey(env);
@@ -71,8 +74,11 @@ export class TwoStepService {
     return { secret: base32(secret), uri: otpauthUri(secret, email) };
   }
 
-  /** Turns it on with a first code from the app. Returns the recovery codes, shown only now. */
-  async enable(userId: string, code: string): Promise<string[]> {
+  /**
+   * Turns it on with a first code from the app, and signs every other device out: they got in with
+   * the password alone. Returns the recovery codes, shown only now.
+   */
+  async enable(userId: string, sessionId: string, code: string): Promise<string[]> {
     const setUp = await UserTwoStep.findByPk(userId);
     if (!setUp) throw new TwoStepError('TWO_STEP_NOT_STARTED');
     if (setUp.enabledAt) throw new TwoStepError('TWO_STEP_ALREADY_ON');
@@ -81,6 +87,7 @@ export class TwoStepService {
     const step = matchingStep(secret, tidy(code), new Date());
     if (step === null) throw new TwoStepError('TWO_STEP_INVALID');
     return this.db.transaction(async (transaction) => {
+      await this.lockUser(userId, transaction);
       // Only the secret the code was checked against, and only once.
       const [turnedOn] = await UserTwoStep.update(
         { enabledAt: new Date(), lastUsedStep: step, failedAttempts: 0 },
@@ -90,6 +97,7 @@ export class TwoStepService {
         },
       );
       if (turnedOn === 0) throw new TwoStepError('TWO_STEP_NOT_STARTED');
+      await this.sessions.revokeOthers(userId, sessionId, transaction);
       await this.emails.notify(userId, 'two_step_on', transaction);
       return this.replaceRecoveryCodes(userId, transaction);
     });
@@ -112,6 +120,7 @@ export class TwoStepService {
   async disable(userId: string, code: string): Promise<void> {
     await this.check(userId, code);
     await this.db.transaction(async (transaction) => {
+      await this.lockUser(userId, transaction);
       const removed = await UserTwoStep.destroy({ where: { userId }, transaction });
       if (removed > 0) await this.emails.notify(userId, 'two_step_off', transaction);
     });
@@ -121,8 +130,8 @@ export class TwoStepService {
   private async check(userId: string, typed: string): Promise<void> {
     const twoStep = await UserTwoStep.findByPk(userId);
     if (!twoStep?.enabledAt) throw new TwoStepError('TWO_STEP_NOT_STARTED');
-    await countAttempt(this.db, 'user_two_step', userId, TWO_STEP_MAX_ATTEMPTS);
     const code = tidy(typed);
+    await countAttempt(this.db, 'user_two_step', userId, TWO_STEP_MAX_ATTEMPTS);
     if (/^\d{6}$/.test(code)) {
       const secret = this.requireBox().open(twoStep.secretSealed, userId);
       const step = matchingStep(secret, code, new Date());
@@ -146,6 +155,15 @@ export class TwoStepService {
       }
     }
     throw new TwoStepError('TWO_STEP_INVALID');
+  }
+
+  /**
+   * First in a transaction that turns it on or off. A sign-in holds this row until its session is
+   * written, so one that began before is seen, and signed out, by `enable`. A purge takes it first
+   * too, so the two can't deadlock.
+   */
+  private async lockUser(userId: string, transaction: Transaction): Promise<void> {
+    await User.findByPk(userId, { transaction, lock: transaction.LOCK.UPDATE });
   }
 
   private async replaceRecoveryCodes(userId: string, transaction: Transaction): Promise<string[]> {

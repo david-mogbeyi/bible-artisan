@@ -9,7 +9,7 @@ import {
 import { TwoStepError, UnauthenticatedError } from '../../../common/errors/domain-errors';
 import { parseBody } from '../../../common/validation/parse-body';
 import { User } from '../../../database/models/user.model';
-import { CurrentUserId } from '../current-user.decorator';
+import { CurrentSessionId, CurrentUserId } from '../current-user.decorator';
 import { PasswordAuthService } from '../password-auth.service';
 import { TwoStepService } from './two-step.service';
 
@@ -39,15 +39,16 @@ export class TwoStepController {
     return this.twoStep.start(userId, user.normalizedEmail);
   }
 
-  /** Needs a code from the app. Answers with the recovery codes. */
+  /** Needs a code from the app. Every other device is signed out. Answers with the recovery codes. */
   @Put()
   @Header('Cache-Control', 'no-store')
   async enable(
     @CurrentUserId() userId: string,
+    @CurrentSessionId() sessionId: string,
     @Body() body: unknown,
   ): Promise<RecoveryCodesResponse> {
     const { code } = parseBody(enableTwoStepRequestSchema, body);
-    return { recoveryCodes: await this.twoStep.enable(userId, code) };
+    return { recoveryCodes: await this.twoStep.enable(userId, sessionId, code) };
   }
 
   /** Needs the password and a code. The old recovery codes stop working. */

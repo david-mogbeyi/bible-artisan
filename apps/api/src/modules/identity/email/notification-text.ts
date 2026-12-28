@@ -40,7 +40,7 @@ export function notificationText(
       return {
         subject: 'Two-step sign-in is on',
         text: paragraphs(
-          'Signing in to your Bible Artisan account now also takes a code from an authenticator app.',
+          'Signing in to your Bible Artisan account now also takes a code from an authenticator app. Your other devices were signed out.',
           "If you turned it on, there's nothing to do. Keep your recovery codes somewhere safe.",
           takenOver,
         ),

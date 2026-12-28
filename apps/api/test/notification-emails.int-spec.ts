@@ -21,6 +21,7 @@ import { NotificationEmailDispatcher } from '../src/modules/identity/email/notif
 import { NotificationEmailService } from '../src/modules/identity/email/notification-email.service';
 import { StudyReminderService } from '../src/modules/study/reminders/study-reminder.service';
 import { createTestApp } from './app';
+import { codeAt, fromBase32 } from './support/authenticator';
 
 const PASSWORD = 'correct horse battery';
 const CHROME =
@@ -176,6 +177,25 @@ describe('notification emails', () => {
       .send({ challengeId, code: '0000', password: PASSWORD })
       .expect(200);
     expect(await queued(alice.id)).toStrictEqual(['password_changed', 'password_changed']);
+  });
+
+  it('tells of two-step sign-in turned on and off', async () => {
+    const alice = await account();
+    const send = async (method: 'post' | 'put' | 'delete', path: string, body: object) =>
+      (await http()[method](path).set('Cookie', alice.cookie).send(body)).body as {
+        secret: string;
+        recoveryCodes: string[];
+      };
+    const { secret } = await send('post', '/v1/me/two-step/start', { password: PASSWORD });
+    const code = codeAt(fromBase32(secret));
+    const { recoveryCodes } = await send('put', '/v1/me/two-step', { code });
+    await send('delete', '/v1/me/two-step', { password: PASSWORD, code: recoveryCodes[0] });
+    const sent = await delivered(alice.email);
+    expect(sent.map((m) => m.subject).sort()).toStrictEqual([
+      'Two-step sign-in is off',
+      'Two-step sign-in is on',
+    ]);
+    expect(JSON.stringify(sent)).not.toContain(recoveryCodes[1]);
   });
 
   it('keeps an email that was refused for a later try, under the same key, for a day', async () => {

@@ -4,6 +4,7 @@ import {
   AccountDeletedError,
   EmailTakenError,
   InvalidCredentialsError,
+  TwoStepError,
 } from '../../common/errors/domain-errors';
 import type { Database } from '../../database/database';
 import { DATABASE } from '../../database/database.module';
@@ -90,6 +91,10 @@ export class PasswordAuthService {
     await this.twoStep.checkSignIn(user.id, code);
     return this.db.transaction(async (transaction) => {
       await this.holdPassword(user.id, passwordHash, 'KEY SHARE', transaction);
+      // Turned on since it was asked about above: the password alone is no longer enough.
+      if (code === undefined && (await this.twoStep.isOn(user.id, transaction))) {
+        throw new TwoStepError('TWO_STEP_REQUIRED');
+      }
       if (!(await this.sessions.knowsDevice(user.id, client.deviceLabel, transaction))) {
         await this.emails.notify(user.id, 'new_sign_in', transaction, client.deviceLabel);
       }

@@ -175,7 +175,12 @@ describe('buildOpenApiDocument', () => {
       },
       '/me/two-step': {
         put: account(
-          ['never shown again', '422 TWO_STEP_INVALID', '429 with Retry-After'],
+          [
+            'never shown again',
+            'signs out every other device',
+            '422 TWO_STEP_INVALID',
+            '429 with Retry-After',
+          ],
           { 200: { description: 'It is on', content: json('RecoveryCodesResponse') } },
           body('EnableTwoStepRequest'),
         ),
