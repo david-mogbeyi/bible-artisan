@@ -15,6 +15,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
+import { StillBlock } from '@/components/scene/block';
 import { RequireAuth } from '@/components/require-auth';
 import { ApiError } from '@/lib/api-client';
 import { classifyError, REFERENCE_ERROR_COPY } from '@/lib/api-errors';
@@ -80,6 +81,38 @@ interface Check {
   edition: string;
   token: number;
   result: Promise<ScriptureReference | null>;
+}
+
+/**
+ * What the study will open with, as its scene shows it: the question and passage given so far, faint
+ * until there is one. A picture of the form beside it, so screen readers are not told twice.
+ */
+function FirstSteps({ question, passage }: { question: string; passage: string | null }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="scene-stage scene-ground flex flex-wrap items-start justify-center gap-x-6 gap-y-4 px-4 pt-3 pb-6 lg:flex-col lg:items-center"
+    >
+      {(
+        [
+          ['question', 'Question', question, 'Your question'],
+          ['scripture', 'Scripture', passage, 'Your passage'],
+        ] as const
+      ).map(([type, name, words, waiting]) => (
+        <div key={type} className="flex w-32 flex-col items-center gap-1 sm:w-56">
+          <StillBlock type={type} faint={!words} className="w-28 sm:w-44" />
+          <div className="still-label max-w-full">
+            <p className="text-xs font-semibold text-muted">{name}</p>
+            <p
+              className={`line-clamp-3 leading-snug break-words ${words ? 'font-bold' : 'text-muted'}`}
+            >
+              {words || waiting}
+            </p>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
 }
 
 /** `/studies/new` (PRD section 11, New Study). */
@@ -324,13 +357,15 @@ export function NewStudyForm() {
     fieldErrors.passage ?? (passage.state === 'invalid' ? passage.message : null);
 
   return (
-    <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-12">
-      <h1 className="text-3xl">New study</h1>
-      <p className="text-muted">
-        Start from a passage, a question, or both. You can change the title later.
-      </p>
+    <main className="page">
+      <header>
+        <h1>New study</h1>
+        <p className="mt-1 text-muted">
+          Start from a passage, a question, or both. You can change the title later.
+        </p>
+      </header>
 
-      <div ref={alertRef} tabIndex={-1} className="flex flex-col gap-2 outline-none">
+      <div ref={alertRef} tabIndex={-1} className="flex flex-col gap-2 outline-none empty:hidden">
         {formError ? (
           <p role="alert" className="panel px-3 py-2">
             {formError}
@@ -339,196 +374,206 @@ export function NewStudyForm() {
         {problem ? <ProblemAlert error={problem} copy={CREATE_COPY} onRetry={retry} /> : null}
       </div>
 
-      <form
-        noValidate
-        onSubmit={(event: FormEvent) => {
-          event.preventDefault();
-          void submit(false);
-        }}
-        className="flex flex-col gap-5"
-      >
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.title} className="font-medium">
-            Title <span className="text-muted">(optional)</span>
-          </label>
-          <input
-            id={ids.title}
-            ref={fieldRefs.title}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            aria-invalid={fieldErrors.title ? true : undefined}
-            aria-describedby={describedBy(
-              `${ids.title}-count`,
-              Boolean(fieldErrors.title) && `${ids.title}-error`,
-            )}
-            className="w-full"
-          />
-          <p id={`${ids.title}-count`} className="text-sm text-muted">
-            {title.trim().length}/{MAX_STUDY_TITLE_LENGTH} characters. Without a title, the study is
-            named after its passage or question.
-          </p>
-          {fieldErrors.title ? (
-            <p id={`${ids.title}-error`} className="text-accent">
-              {fieldErrors.title}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_19rem]">
+        <form
+          noValidate
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void submit(false);
+          }}
+          className="card flex flex-col gap-5 p-4 sm:p-5"
+        >
+          <div className="flex flex-col gap-1">
+            <label htmlFor={ids.title} className="font-medium">
+              Title <span className="text-muted">(optional)</span>
+            </label>
+            <input
+              id={ids.title}
+              ref={fieldRefs.title}
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              aria-invalid={fieldErrors.title ? true : undefined}
+              aria-describedby={describedBy(
+                `${ids.title}-count`,
+                Boolean(fieldErrors.title) && `${ids.title}-error`,
+              )}
+              className="w-full"
+            />
+            <p id={`${ids.title}-count`} className="text-sm text-muted">
+              {title.trim().length}/{MAX_STUDY_TITLE_LENGTH} characters. Without a title, the study
+              is named after its passage or question.
             </p>
-          ) : null}
-        </div>
-
-        <div className="flex flex-col gap-1">
-          <label htmlFor={ids.question} className="font-medium">
-            Question <span className="text-muted">(optional)</span>
-          </label>
-          <textarea
-            id={ids.question}
-            ref={fieldRefs.question}
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            rows={3}
-            placeholder="What is conscience?"
-            aria-invalid={fieldErrors.question ? true : undefined}
-            aria-describedby={describedBy(
-              `${ids.question}-count`,
-              Boolean(fieldErrors.question) && `${ids.question}-error`,
-            )}
-            className="w-full"
-          />
-          <p id={`${ids.question}-count`} className="text-sm text-muted">
-            {question.trim().length.toLocaleString('en-US')}/
-            {MAX_QUESTION_LENGTH.toLocaleString('en-US')} characters
-          </p>
-          {fieldErrors.question ? (
-            <p id={`${ids.question}-error`} className="text-accent">
-              {fieldErrors.question}
-            </p>
-          ) : null}
-        </div>
-
-        <fieldset className="flex flex-col gap-2">
-          <legend className="font-medium">
-            Starting passage <span className="text-muted">(optional)</span>
-          </legend>
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="flex flex-1 flex-col gap-1">
-              <label htmlFor={ids.passage}>Passage</label>
-              <input
-                id={ids.passage}
-                ref={fieldRefs.passage}
-                value={passageText}
-                onChange={(e) => editPassage(e.target.value)}
-                onBlur={() => {
-                  const text = passageText.trim();
-                  if (text && editionId && passage.state === 'unchecked') {
-                    void checkPassage(text, editionId);
-                  }
-                }}
-                placeholder="Rom 9:1"
-                autoComplete="off"
-                aria-invalid={passageMessage ? true : undefined}
-                aria-describedby={describedBy(
-                  `${ids.passage}-status`,
-                  Boolean(passageMessage) && `${ids.passage}-error`,
-                )}
-                className="w-full"
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <label htmlFor={ids.translation}>Translation</label>
-              <select
-                id={ids.translation}
-                value={editionId ?? ''}
-                onChange={(e) => {
-                  setChosenEdition(e.target.value);
-                  lastCheck.current += 1;
-                  setPassage({ state: 'unchecked' });
-                }}
-                className="w-full"
-              >
-                {editions.length === 0 ? <option value="">Loading…</option> : null}
-                {editions.map((edition) => (
-                  <option key={edition.id} value={edition.id}>
-                    {edition.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {fieldErrors.title ? (
+              <p id={`${ids.title}-error`} className="text-accent">
+                {fieldErrors.title}
+              </p>
+            ) : null}
           </div>
-          <p id={`${ids.passage}-status`} role="status" className="text-sm text-muted">
-            {passage.state === 'checking'
-              ? 'Checking the passage…'
-              : passage.state === 'resolved'
-                ? `Starting passage: ${passage.reference.label}`
-                : 'One passage from one book, for example Rom 9:1 or John 3:16-18.'}
-          </p>
-          {passageMessage ? (
-            <p id={`${ids.passage}-error`} className="text-accent">
-              {passageMessage}
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor={ids.question} className="font-medium">
+              Question <span className="text-muted">(optional)</span>
+            </label>
+            <textarea
+              id={ids.question}
+              ref={fieldRefs.question}
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              rows={3}
+              placeholder="What is conscience?"
+              aria-invalid={fieldErrors.question ? true : undefined}
+              aria-describedby={describedBy(
+                `${ids.question}-count`,
+                Boolean(fieldErrors.question) && `${ids.question}-error`,
+              )}
+              className="w-full"
+            />
+            <p id={`${ids.question}-count`} className="text-sm text-muted">
+              {question.trim().length.toLocaleString('en-US')}/
+              {MAX_QUESTION_LENGTH.toLocaleString('en-US')} characters
             </p>
-          ) : null}
-          {passage.state === 'ambiguous' ? (
-            <div role="group" aria-label="Which book did you mean?" className="flex flex-col gap-2">
-              <p>Which book did you mean?</p>
-              <ul className="flex flex-wrap gap-2">
-                {passage.candidates.map((candidate) => (
-                  <li key={candidate.bookCode}>
-                    <button
-                      type="button"
-                      onClick={() => pickCandidate(candidate)}
-                      className="btn btn-sm"
-                    >
-                      {candidate.bookName}
-                    </button>
-                  </li>
-                ))}
-              </ul>
+            {fieldErrors.question ? (
+              <p id={`${ids.question}-error`} className="text-accent">
+                {fieldErrors.question}
+              </p>
+            ) : null}
+          </div>
+
+          <fieldset className="flex flex-col gap-2">
+            <legend className="font-medium">
+              Starting passage <span className="text-muted">(optional)</span>
+            </legend>
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <div className="flex flex-1 flex-col gap-1">
+                <label htmlFor={ids.passage}>Passage</label>
+                <input
+                  id={ids.passage}
+                  ref={fieldRefs.passage}
+                  value={passageText}
+                  onChange={(e) => editPassage(e.target.value)}
+                  onBlur={() => {
+                    const text = passageText.trim();
+                    if (text && editionId && passage.state === 'unchecked') {
+                      void checkPassage(text, editionId);
+                    }
+                  }}
+                  placeholder="Rom 9:1"
+                  autoComplete="off"
+                  aria-invalid={passageMessage ? true : undefined}
+                  aria-describedby={describedBy(
+                    `${ids.passage}-status`,
+                    Boolean(passageMessage) && `${ids.passage}-error`,
+                  )}
+                  className="w-full"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor={ids.translation}>Translation</label>
+                <select
+                  id={ids.translation}
+                  value={editionId ?? ''}
+                  onChange={(e) => {
+                    setChosenEdition(e.target.value);
+                    lastCheck.current += 1;
+                    setPassage({ state: 'unchecked' });
+                  }}
+                  className="w-full"
+                >
+                  {editions.length === 0 ? <option value="">Loading…</option> : null}
+                  {editions.map((edition) => (
+                    <option key={edition.id} value={edition.id}>
+                      {edition.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
-          ) : null}
-          {passage.state === 'failed' ? (
-            <ProblemAlert
-              error={passage.error}
-              copy={RESOLVE_COPY}
-              onRetry={() => {
-                const text = passageText.trim();
-                if (text && editionId) void checkPassage(text, editionId);
-              }}
-            />
-          ) : null}
-          {translations.isError ? (
-            <ProblemAlert
-              error={translations.error}
-              copy={TRANSLATIONS_COPY}
-              onRetry={() => void translations.refetch()}
-            />
-          ) : null}
-        </fieldset>
+            <p id={`${ids.passage}-status`} role="status" className="text-sm text-muted">
+              {passage.state === 'checking'
+                ? 'Checking the passage…'
+                : passage.state === 'resolved'
+                  ? `Starting passage: ${passage.reference.label}`
+                  : 'One passage from one book, for example Rom 9:1 or John 3:16-18.'}
+            </p>
+            {passageMessage ? (
+              <p id={`${ids.passage}-error`} className="text-accent">
+                {passageMessage}
+              </p>
+            ) : null}
+            {passage.state === 'ambiguous' ? (
+              <div
+                role="group"
+                aria-label="Which book did you mean?"
+                className="flex flex-col gap-2"
+              >
+                <p>Which book did you mean?</p>
+                <ul className="flex flex-wrap gap-2">
+                  {passage.candidates.map((candidate) => (
+                    <li key={candidate.bookCode}>
+                      <button
+                        type="button"
+                        onClick={() => pickCandidate(candidate)}
+                        className="btn btn-sm"
+                      >
+                        {candidate.bookName}
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
+            {passage.state === 'failed' ? (
+              <ProblemAlert
+                error={passage.error}
+                copy={RESOLVE_COPY}
+                onRetry={() => {
+                  const text = passageText.trim();
+                  if (text && editionId) void checkPassage(text, editionId);
+                }}
+              />
+            ) : null}
+            {translations.isError ? (
+              <ProblemAlert
+                error={translations.error}
+                copy={TRANSLATIONS_COPY}
+                onRetry={() => void translations.refetch()}
+              />
+            ) : null}
+          </fieldset>
 
-        <p role="status" aria-live="polite" className={pending ? 'text-muted' : 'sr-only'}>
-          {create.isSuccess ? 'Study created. Opening it…' : pending ? 'Creating study…' : ''}
-        </p>
+          <p role="status" aria-live="polite" className={pending ? 'text-muted' : 'sr-only'}>
+            {create.isSuccess ? 'Study created. Opening it…' : pending ? 'Creating study…' : ''}
+          </p>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="submit"
-            aria-disabled={pending ? true : undefined}
-            className="btn btn-primary"
-          >
-            Create study
-          </button>
-          <button
-            type="button"
-            aria-disabled={pending ? true : undefined}
-            onClick={() => void submit(true)}
-            className="btn"
-          >
-            Start a blank study
-          </button>
-          <Link href="/" className="text-link underline">
-            Cancel
-          </Link>
-          <Link href="/bible" className="text-link underline">
-            Open the Bible first
-          </Link>
-        </div>
-      </form>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              aria-disabled={pending ? true : undefined}
+              className="btn btn-primary"
+            >
+              Create study
+            </button>
+            <button
+              type="button"
+              aria-disabled={pending ? true : undefined}
+              onClick={() => void submit(true)}
+              className="btn"
+            >
+              Start a blank study
+            </button>
+            <Link href="/" className="text-link underline">
+              Cancel
+            </Link>
+            <Link href="/bible" className="text-link underline">
+              Open the Bible first
+            </Link>
+          </div>
+        </form>
+        <FirstSteps
+          question={question.trim()}
+          passage={passage.state === 'resolved' ? passage.reference.label : null}
+        />
+      </div>
     </main>
   );
 }

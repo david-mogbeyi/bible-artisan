@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { RequireAuth } from '@/components/require-auth';
 import { AccountDataSettings } from './account-data-settings';
 import { AiConsentSettings } from './ai-consent-settings';
@@ -10,13 +9,8 @@ export function SettingsPage() {
   return (
     <RequireAuth>
       {(me) => (
-        <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-16">
-          <nav aria-label="Breadcrumb">
-            <Link href="/" className="text-link underline">
-              Home
-            </Link>
-          </nav>
-          <h1 className="text-3xl">Settings</h1>
+        <main className="page !max-w-[46rem]">
+          <h1>Settings</h1>
           <AiConsentSettings />
           <AccountDataSettings me={me} />
         </main>

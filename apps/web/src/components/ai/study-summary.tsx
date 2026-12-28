@@ -156,7 +156,7 @@ export function StudySummaryPanel({
   const current = data?.summary ?? null;
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="text-2xl">
+      <h2 id={headingId} className="text-xl">
         {SUMMARY_COPY.heading}
       </h2>
       {/* A passive panel: failing to load it is not an alert about the user's action. */}

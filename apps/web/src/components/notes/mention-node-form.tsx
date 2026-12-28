@@ -64,7 +64,7 @@ export function MentionNodeForm({
           onCancel();
         }
       }}
-      className="flex flex-col gap-2 rounded border border-line p-3 sm:flex-row sm:flex-wrap sm:items-end"
+      className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3 sm:flex-row sm:flex-wrap sm:items-end"
     >
       {nodes.isPending ? (
         <p role="status">{MENTION_COPY.loading}</p>
@@ -85,7 +85,7 @@ export function MentionNodeForm({
             }}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? `${id}-problem` : undefined}
-            className="max-w-full rounded border border-line bg-canvas px-2 py-1"
+            className="max-w-full"
           >
             <option value="">Choose an item</option>
             {items.map((item) => (

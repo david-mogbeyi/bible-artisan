@@ -146,7 +146,7 @@ export function MakeNodeForm({
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="flex flex-col gap-3 rounded border border-line p-3"
+      className="flex flex-col gap-3 rounded-card border border-line bg-surface p-3"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();

@@ -3,6 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { StillBlock } from '@/components/scene/block';
 import { ApiError } from '@/lib/api-client';
 import { ME_QUERY_KEY, startOtp, verifyOtp } from '@/lib/auth';
 import { safeNext } from '@/lib/safe-next';
@@ -132,85 +133,119 @@ export function SignInForm() {
     ) : null;
 
   return (
-    <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-16">
-      <h1 className="text-3xl">Sign in</h1>
-
-      {error ? (
-        <div ref={errorRef} role="alert" tabIndex={-1} className="panel px-3 py-2 text-ink">
-          {error}
-        </div>
-      ) : null}
-      {notice ? (
-        <p role="status" className="text-sm text-muted">
-          {notice}
+    <main className="mx-auto grid min-h-dvh w-full max-w-[72rem] content-center items-center gap-6 p-4 sm:p-8 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-10">
+      <div className="card flex flex-col gap-5 p-5 sm:p-7">
+        <p className="flex items-center gap-2 text-[17px] font-extrabold tracking-tight">
+          {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
+          <img src="/scene/cairn.webp" alt="" width={36} height={36} className="-my-1" />
+          Bible Artisan
         </p>
-      ) : null}
+        <h1 className="text-[clamp(1.5rem,2.4vw,1.875rem)]">Sign in</h1>
 
-      {step === 'email' ? (
-        <form onSubmit={onSubmitEmail} className="flex flex-col gap-3" noValidate>
-          <label htmlFor={ids.email} className="font-medium">
-            Email address
-          </label>
-          <input
-            id={ids.email}
-            type="email"
-            name="email"
-            autoComplete="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="w-full"
-          />
-          {countdown}
-          <button
-            type="submit"
-            disabled={send.isPending || waitSeconds > 0}
-            className="btn btn-primary"
-          >
-            {send.isPending ? 'Sending…' : 'Send code'}
-          </button>
-        </form>
-      ) : (
-        <form onSubmit={onSubmitCode} className="flex flex-col gap-3" noValidate>
-          <p id={ids.hint}>Enter the 6-digit code sent to {email}.</p>
-          <label htmlFor={ids.code} className="font-medium">
-            Sign-in code
-          </label>
-          <input
-            ref={codeRef}
-            id={ids.code}
-            name="code"
-            inputMode="numeric"
-            autoComplete="one-time-code"
-            aria-describedby={ids.hint}
-            required
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            className="tracking-widest"
-          />
-          <button type="submit" disabled={verify.isPending} className="btn btn-primary">
-            {verify.isPending ? 'Signing in…' : 'Sign in'}
-          </button>
-          {countdown}
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => send.mutate()}
-              disabled={send.isPending || waitSeconds > 0}
-              className="btn"
-            >
-              Send a new code
-            </button>
-            <button
-              type="button"
-              onClick={changeEmail}
-              className="rounded px-4 py-2 text-link underline"
-            >
-              Use a different email
-            </button>
+        {error ? (
+          <div ref={errorRef} role="alert" tabIndex={-1} className="panel px-3 py-2 text-ink">
+            {error}
           </div>
-        </form>
-      )}
+        ) : null}
+        {notice ? (
+          <p role="status" className="text-sm text-muted">
+            {notice}
+          </p>
+        ) : null}
+
+        {step === 'email' ? (
+          <form onSubmit={onSubmitEmail} className="flex flex-col gap-3" noValidate>
+            <label htmlFor={ids.email} className="font-medium">
+              Email address
+            </label>
+            <input
+              id={ids.email}
+              type="email"
+              name="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="w-full"
+            />
+            {countdown}
+            <button
+              type="submit"
+              disabled={send.isPending || waitSeconds > 0}
+              className="btn btn-primary"
+            >
+              {send.isPending ? 'Sending…' : 'Send code'}
+            </button>
+          </form>
+        ) : (
+          <form onSubmit={onSubmitCode} className="flex flex-col gap-3" noValidate>
+            <p id={ids.hint}>Enter the 6-digit code sent to {email}.</p>
+            <label htmlFor={ids.code} className="font-medium">
+              Sign-in code
+            </label>
+            <input
+              ref={codeRef}
+              id={ids.code}
+              name="code"
+              inputMode="numeric"
+              autoComplete="one-time-code"
+              aria-describedby={ids.hint}
+              required
+              value={code}
+              onChange={(e) => setCode(e.target.value)}
+              className="tracking-widest"
+            />
+            <button type="submit" disabled={verify.isPending} className="btn btn-primary">
+              {verify.isPending ? 'Signing in…' : 'Sign in'}
+            </button>
+            {countdown}
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => send.mutate()}
+                disabled={send.isPending || waitSeconds > 0}
+                className="btn"
+              >
+                Send a new code
+              </button>
+              <button
+                type="button"
+                onClick={changeEmail}
+                className="rounded px-4 py-2 text-link underline"
+              >
+                Use a different email
+              </button>
+            </div>
+          </form>
+        )}
+      </div>
+      <StudyIllustration />
     </main>
+  );
+}
+
+const STEPS = [
+  ['scripture', 'Read a passage'],
+  ['question', 'Ask a question'],
+  ['conclusion', 'Keep what you find'],
+] as const;
+
+/** How a study goes, in the pictures the reader will meet inside. */
+function StudyIllustration() {
+  return (
+    <ol
+      aria-label="How a study goes"
+      className="scene-stage scene-ground grid grid-cols-3 items-end gap-x-1 px-3 pt-6 pb-8 max-sm:hidden lg:min-h-[30rem] lg:content-center"
+    >
+      {STEPS.map(([type, words], index) => (
+        <li
+          key={type}
+          className={`flex flex-col items-center gap-1 ${['', 'lg:mb-16', 'lg:mb-32'][index] ?? ''}`}
+        >
+          <StillBlock type={type} className="w-full max-w-56" />
+          <span className="still-label font-bold">{words}</span>
+        </li>
+      ))}
+    </ol>
   );
 }

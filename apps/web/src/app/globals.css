@@ -368,6 +368,43 @@ body {
       linear-gradient(140deg, #eaf0ea, #d5e2e8);
   }
 
+  /* The angled grid on the ground, for a still scene outside the study (Home, New study, sign-in). */
+  .scene-ground {
+    background:
+      repeating-linear-gradient(60deg, transparent 0 55px, rgb(120 150 160 / 0.16) 55px 56px),
+      repeating-linear-gradient(-60deg, transparent 0 55px, rgb(120 150 160 / 0.16) 55px 56px),
+      radial-gradient(90% 90% at 25% 15%, #f3f5ee, transparent),
+      linear-gradient(140deg, #eaf0ea, #d5e2e8);
+  }
+  /* An item's words under its block in a still scene. */
+  .still-label {
+    border: 1.5px solid var(--color-ink);
+    border-radius: 12px;
+    background: var(--color-raise);
+    box-shadow: 0 2px 0 var(--color-ink);
+    padding: 0.4375rem 0.75rem 0.5625rem;
+    text-align: center;
+  }
+  /* A page beside the list of studies: Home, Your studies, Bible, Settings, New study. */
+  .page {
+    display: flex;
+    flex-direction: column;
+    gap: 1.5rem;
+    margin-inline: auto;
+    inline-size: 100%;
+    max-inline-size: 62rem;
+    padding: 1.5rem 1rem 3rem;
+  }
+  .page > h1,
+  .page > header h1 {
+    font-size: clamp(1.5rem, 2.4vw, 1.875rem);
+  }
+  @media (min-width: 640px) {
+    .page {
+      padding: 1.75rem 1.75rem 3.5rem;
+    }
+  }
+
   .chip {
     display: inline-flex;
     align-items: center;

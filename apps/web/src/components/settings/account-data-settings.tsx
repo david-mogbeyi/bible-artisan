@@ -42,12 +42,14 @@ const CODE_ERRORS: Record<string, string> = {
 export function AccountDataSettings({ me }: { me: MeResponse }) {
   return (
     <>
-      <ExportControls
-        label="Export all your data"
-        description="Every study with its notes, versions and history, and your account details."
-        create={createAccountExport}
-        copy={EXPORT_COPY}
-      />
+      <div className="card p-5">
+        <ExportControls
+          label="Export all your data"
+          description="Every study with its notes, versions and history, and your account details."
+          create={createAccountExport}
+          copy={EXPORT_COPY}
+        />
+      </div>
       <DeleteAccount me={me} />
     </>
   );
@@ -83,7 +85,7 @@ function DeleteAccount({ me }: { me: MeResponse }) {
   const buttonClass = 'btn btn-sm';
 
   return (
-    <section aria-labelledby={`${codeId}-heading`} className="flex flex-col gap-3">
+    <section aria-labelledby={`${codeId}-heading`} className="card flex flex-col gap-3 p-5">
       <h2 id={`${codeId}-heading`} className="text-xl">
         Delete your account
       </h2>
@@ -127,7 +129,7 @@ function DeleteAccount({ me }: { me: MeResponse }) {
             onChange={(event) => setCode(event.target.value)}
             aria-invalid={codeError ? true : undefined}
             aria-describedby={codeError ? `${codeId}-error` : undefined}
-            className="w-40 rounded border border-line px-2 py-1"
+            className="w-40 tracking-widest"
           />
           {codeError ? (
             <p id={`${codeId}-error`} role="alert">
@@ -140,7 +142,7 @@ function DeleteAccount({ me }: { me: MeResponse }) {
             <button
               type="submit"
               aria-disabled={remove.isPending ? true : undefined}
-              className="btn btn-primary btn-sm"
+              className="btn btn-danger btn-sm"
             >
               Permanently delete my account
             </button>

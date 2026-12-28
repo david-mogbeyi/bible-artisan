@@ -325,7 +325,7 @@ const NOTE_EXTENSIONS = [
 ];
 
 const EDITOR_CLASS =
-  'min-h-40 rounded border border-line bg-canvas p-3 focus:outline-2 focus:outline-accent [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:pl-3 [&_a]:underline';
+  'min-h-40 rounded-control border border-line-strong bg-raise p-3 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:pl-3 [&_a]:underline';
 
 /** Pasted content with every text run cleaned (`cleanNoteText`); empty runs dropped. */
 function cleanFragment(fragment: Fragment): Fragment {
@@ -1132,13 +1132,13 @@ export function NoteEditor({
           <div className="grid gap-3 sm:grid-cols-2">
             <figure className="flex flex-col gap-1">
               <figcaption className="text-sm font-medium">Your version</figcaption>
-              <p className="whitespace-pre-wrap rounded border border-line p-2 text-sm">
+              <p className="whitespace-pre-wrap rounded-card border border-line bg-surface p-2 text-sm">
                 {mineAtConflict}
               </p>
             </figure>
             <figure className="flex flex-col gap-1">
               <figcaption className="text-sm font-medium">Version saved elsewhere</figcaption>
-              <p className="whitespace-pre-wrap rounded border border-line p-2 text-sm">
+              <p className="whitespace-pre-wrap rounded-card border border-line bg-surface p-2 text-sm">
                 {server ? notePlainText(server.content) : 'Loading the saved version…'}
               </p>
             </figure>

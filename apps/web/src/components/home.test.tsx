@@ -5,7 +5,7 @@ import { clearOfflineQueue, listQueued, queueNoteSave } from '@/lib/offline-queu
 import { invalidateLibrary } from '@/lib/studies';
 import { captureDownloads } from '@/test/downloads';
 import { expectNoA11yViolations } from '@/test/axe';
-import { jsonResponse, renderWithQuery } from '@/test/render';
+import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
 import { Home, SIGN_OUT_UNSYNCED } from './home';
 
 const replace = vi.fn();
@@ -306,8 +306,10 @@ describe('Home recent studies', () => {
     const card = await screen.findByRole('region', { name: 'Continue studying' });
     expect(within(card).getByText('Conscience in Romans')).toBeTruthy();
     expect(
-      within(card).getByText(/What does conscience witness\?/, { selector: 'dd' }),
-    ).toBeTruthy();
+      within(card)
+        .getAllByRole('definition')
+        .map((definition) => textOf(definition)),
+    ).toContain('What does conscience witness? (Open)');
     expect(within(card).getByText('Romans 8:16')).toBeTruthy();
     expect(within(card).getByText('(Supported)')).toBeTruthy();
     expect(within(card).getByText('Open questions (4)')).toBeTruthy();

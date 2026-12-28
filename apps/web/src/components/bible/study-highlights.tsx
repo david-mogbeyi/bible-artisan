@@ -459,7 +459,7 @@ export function CapturedActions({
           aria-label="Highlight this selection"
           onSubmit={(event) => void save(event)}
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-3 rounded border border-line px-3 py-2"
+          className="flex flex-col gap-3 rounded-card border border-line bg-surface px-3 py-2"
         >
           <div ref={firstRadio}>
             <HighlightFields color={color} label={label} onColor={setColor} onLabel={setLabel} />

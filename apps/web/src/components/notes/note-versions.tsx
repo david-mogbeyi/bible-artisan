@@ -81,7 +81,7 @@ export function NoteVersions({
             </ul>
           )}
           {selected !== null && version.data ? (
-            <div className="flex flex-col gap-2 rounded border border-line p-3">
+            <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
               <NoteContent
                 doc={version.data.content}
                 label={`Version ${version.data.versionNumber}`}

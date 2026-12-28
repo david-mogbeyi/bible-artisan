@@ -441,9 +441,9 @@ export function DeleteNodeButton({
           event.preventDefault();
           closeDialog();
         }}
-        className="m-auto max-w-md rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
+        className="m-auto max-w-md rounded-card border border-ink bg-surface p-6 shadow-popover text-ink backdrop:bg-black/40"
       >
-        <h2 id={titleId} className="text-2xl">
+        <h2 id={titleId} className="text-xl">
           Delete this item?
         </h2>
         <div id={textId} className="mt-2 flex flex-col gap-2">

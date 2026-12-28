@@ -182,8 +182,14 @@ function StudyDetails({
     setRestoredFrom(nodeParam ? null : (viewState?.selectedNodeId ?? null));
   }
   const restoredNodeId = restoredFrom ?? null;
+  // The saved pane is settled once too, so a pane picked in another browser tab never switches this
+  // page. Not from a copy still being read again: that one can predate the last pane picked here.
+  const paneNow = savedTab(viewState?.panes ?? null);
+  const [restoredTab, setRestoredTab] = useState<WorkspaceTab | null | undefined>(undefined);
+  if (restoredTab === undefined && !saved.isPending && !saved.isFetching) setRestoredTab(paneNow);
   // A link to a node, or a tab opened on this page, wins over the saved pane.
-  const tab: WorkspaceTab = openedTab ?? savedTab(viewState?.panes ?? null) ?? 'step';
+  const tab: WorkspaceTab =
+    openedTab ?? (restoredTab === undefined ? paneNow : restoredTab) ?? 'step';
   // BIB-33: leaving the study ends this tab's session in it at once.
   useEndSessionOnLeave(study.id, study.lifecycle === 'active');
   const unsavedTabs = new Set<WorkspaceTab>();

@@ -330,7 +330,11 @@ function RelationshipItem({
   };
 
   return (
-    <li ref={itemRef} tabIndex={-1} className="flex flex-col gap-2 rounded border border-line p-3">
+    <li
+      ref={itemRef}
+      tabIndex={-1}
+      className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3"
+    >
       <p className="break-words">{sentence(edge.type, otherId, reversed)}</p>
       <p className="text-sm text-muted">
         {EDGE_TYPE_NAMES[edge.type]} · {ORIGIN_TEXT[edge.origin]}
