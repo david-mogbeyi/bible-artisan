@@ -38,8 +38,8 @@ export function Block({ type, selected }: { type: StudyNodeType; selected: boole
       <path
         d={paths.outline}
         fill="none"
-        stroke="var(--color-ink)"
-        strokeWidth={selected ? 5 : 3}
+        stroke={selected ? 'var(--color-accent)' : `var(--color-node-${type})`}
+        strokeWidth={selected ? 6 : 2.5}
         className="scene-outline"
       />
       <ellipse
@@ -108,7 +108,7 @@ export function StillBlock({
         <path d={paths.right} fill={right} />
         <path d={paths.top} fill={top} stroke="#fff" strokeOpacity=".75" strokeWidth="3" />
       </g>
-      <path d={paths.outline} fill="none" stroke="var(--color-ink)" strokeWidth="3" />
+      <path d={paths.outline} fill="none" stroke={`var(--color-node-${type})`} strokeWidth="2.5" />
       <ellipse
         cx={paths.topCentre.x + 4}
         cy={paths.topCentre.y + 4}

@@ -50,12 +50,12 @@ export function StudyPath({
   }, [current, steps.length]);
 
   if (steps.length === 0) {
-    return loading ? <div aria-hidden="true" className="card h-[8.25rem] shrink-0" /> : null;
+    return loading ? <div aria-hidden="true" className="h-[7.75rem] shrink-0" /> : null;
   }
   return (
-    <section aria-labelledby={headingId} className="card min-h-[8.25rem] shrink-0 px-4 pt-3 pb-2">
+    <section aria-labelledby={headingId} className="min-h-[7.75rem] shrink-0 px-1 pt-1">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={headingId} className="text-sm !font-bold !tracking-normal">
+        <h2 id={headingId} className="text-[15px] !tracking-normal">
           In this study
         </h2>
         <p className="text-[13px] text-muted">
@@ -71,13 +71,13 @@ export function StudyPath({
               <li
                 key={step.id}
                 ref={isCurrent ? currentItem : undefined}
-                className="relative min-w-[104px] flex-1"
+                className="relative min-w-[94px] flex-1"
               >
                 {index > 0 ? (
                   <span
                     aria-hidden="true"
                     className={`absolute top-[18px] right-1/2 -z-10 w-full -translate-y-1/2 ${
-                      done ? 'h-[3px] bg-ink' : 'h-[1.5px] bg-line-strong'
+                      done ? 'h-[3px] bg-accent' : 'h-[2px] bg-line-strong'
                     }`}
                   />
                 ) : null}
@@ -88,17 +88,17 @@ export function StudyPath({
                     store.getState().goToStep(step.id, step.nodeId);
                     onChoose?.();
                   }}
-                  className={`flex w-full flex-col items-center gap-1 rounded-control px-1 py-[3px] text-center text-[13px] leading-snug hover:text-ink ${
+                  className={`flex w-full flex-col items-center gap-1 group/step rounded-control px-1 py-[3px] text-center text-[13px] leading-snug hover:text-ink ${
                     isCurrent ? 'font-bold text-ink' : 'text-muted'
                   }`}
                 >
                   <span
-                    className={`grid size-[30px] shrink-0 place-items-center rounded-full border font-bold text-ink ${
+                    className={`grid size-[30px] shrink-0 place-items-center rounded-full border-2 text-[13.5px] font-bold transition-colors ${
                       isCurrent
-                        ? 'border-ink bg-leaf shadow-press-strong'
+                        ? 'border-accent bg-accent text-white ring-3 ring-gilt'
                         : done
-                          ? 'border-ink bg-leaf-light'
-                          : 'border-line-strong bg-raise'
+                          ? 'border-accent bg-accent-soft text-accent-hover group-hover/step:bg-current'
+                          : 'border-line-strong bg-raise text-ink group-hover/step:border-accent'
                     }`}
                   >
                     {index + 1}

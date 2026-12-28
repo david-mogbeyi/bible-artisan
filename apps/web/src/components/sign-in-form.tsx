@@ -194,7 +194,7 @@ export function SignInForm() {
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-[72rem] content-center items-center gap-6 p-4 sm:p-8 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-10">
       <div className="card flex flex-col gap-5 p-5 sm:p-7">
-        <p className="flex items-center gap-2 text-[17px] font-extrabold tracking-tight">
+        <p className="flex items-center gap-2 font-display text-[18px] font-bold tracking-tight">
           {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
           <img src="/scene/cairn.webp" alt="" width={36} height={36} className="-my-1" />
           Bible Artisan

@@ -150,11 +150,11 @@ function QuickAction({
     <Link
       href={href}
       aria-label={label}
-      className="card flex min-w-0 items-center gap-4 px-4 py-3 text-ink no-underline transition-colors hover:border-ink"
+      className="card flex min-w-0 items-center gap-4 px-4 py-3 text-ink no-underline transition-colors hover:border-accent"
     >
       <StillBlock type={block} className="w-20" />
       <span className="flex min-w-0 flex-1 flex-col break-words">
-        <span className="text-[17px] font-extrabold">{label}</span>
+        <span className="font-display text-[18px] font-bold">{label}</span>
         <span className="text-muted">{about}</span>
       </span>
     </Link>

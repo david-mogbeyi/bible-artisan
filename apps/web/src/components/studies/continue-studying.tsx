@@ -68,7 +68,7 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
           <h2 id={headingId} className="section-label">
             Continue studying
           </h2>
-          <p className="text-xl leading-snug font-extrabold tracking-tight break-words">
+          <p className="text-xl leading-snug font-display font-bold tracking-tight break-words">
             {resume.title}
           </p>
           <p className="text-[13px] text-muted">

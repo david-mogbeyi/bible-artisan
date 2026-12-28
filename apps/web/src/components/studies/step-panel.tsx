@@ -15,7 +15,7 @@ import {
   type StudyResponse,
 } from '@bible-artisan/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, Check, HelpCircle } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Check, HelpCircle, Pencil } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { Attribution, usePassage } from '@/components/bible/bible-reader';
 import { type CodePointRange, codePointRuns } from '@/components/bible/code-point-runs';
@@ -261,10 +261,12 @@ function StepContent({
       <div className="flex flex-wrap gap-2">
         {referenceId ? (
           <button type="button" onClick={() => onRead(referenceId)} className="btn btn-sm">
+            <BookOpen aria-hidden="true" className="size-4" />
             Read the chapter
           </button>
         ) : null}
         <button type="button" onClick={() => onOpenItem(node.id)} className="btn btn-sm">
+          {editable ? <Pencil aria-hidden="true" className="size-4" /> : null}
           {editable ? 'Open and edit' : 'Open'}
           <span className="sr-only"> {node.label}</span>
         </button>
@@ -556,7 +558,7 @@ function PictureChooser({
               title={name}
               aria-disabled={busy}
               onClick={() => void choose(picture)}
-              className="grid aspect-square place-items-center rounded-control border border-line-strong bg-raise hover:bg-white aria-pressed:border-2 aria-pressed:border-ink aria-pressed:bg-leaf"
+              className="grid aspect-square place-items-center rounded-control border border-line-strong bg-raise hover:bg-white aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-current"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
               <img
@@ -798,8 +800,10 @@ function Questions({
                 >
                   <span
                     aria-hidden="true"
-                    className={`mt-px grid size-5 shrink-0 place-items-center rounded border border-ink ${
-                      answered ? 'bg-leaf' : 'bg-raise'
+                    className={`mt-px grid size-5 shrink-0 place-items-center rounded-md border ${
+                      answered
+                        ? 'border-accent bg-accent text-white'
+                        : 'border-line-strong bg-raise'
                     }`}
                   >
                     {answered ? <Check className="size-3.5" strokeWidth={3} /> : null}
