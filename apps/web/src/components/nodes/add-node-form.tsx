@@ -21,6 +21,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { addProblemText, isLifecycleRefusal, useAddNode } from '@/lib/add-node';
 import { classifyError, REFERENCE_ERROR_COPY } from '@/lib/api-errors';
 import { fetchTranslations, resolveReference, TRANSLATIONS_QUERY_KEY } from '@/lib/bible';
+import { useUnsavedWork } from '@/lib/save-status';
 import { pictureSrc } from '@/lib/scene';
 import {
   EMPTY_SOURCE,
@@ -84,6 +85,8 @@ export function AddNodeForm({
   const [problem, setProblem] = useState<Problem | null>(null);
   const add = useAddNode<string | null>(study.id);
   const { pending } = add;
+  const { kind: _kind, ...sourceTexts } = source;
+  useUnsavedWork([text, passageText, ...Object.values(sourceTexts)].some((t) => t.trim() !== ''));
   const checkedType = useRef<HTMLInputElement>(null);
   const lastCheck = useRef(0);
 

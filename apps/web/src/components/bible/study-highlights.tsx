@@ -40,6 +40,7 @@ import { ApiError } from '@/lib/api-client';
 import { classifyError, isRetryable } from '@/lib/api-errors';
 import { bibleHref } from '@/lib/bible';
 import { createNote, noteListsKey } from '@/lib/notes';
+import { useUnsavedWork } from '@/lib/save-status';
 import { fetchStudy, invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { invalidateThread } from '@/lib/thread';
 import { AnchorQuote } from './anchor-quote';
@@ -241,6 +242,8 @@ function HighlightFields({
   onLabel: (label: string) => void;
 }) {
   const id = useId();
+  const [initial] = useState(label);
+  useUnsavedWork(label !== initial);
   const length = Array.from(label.trim()).length;
   return (
     <>
