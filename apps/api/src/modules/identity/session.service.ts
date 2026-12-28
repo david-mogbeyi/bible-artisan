@@ -80,6 +80,15 @@ export class SessionService {
     );
   }
 
+  /** Whether the user has ever signed in on a device of this name. */
+  async knowsDevice(
+    userId: string,
+    deviceLabel: string | null,
+    transaction: Transaction,
+  ): Promise<boolean> {
+    return (await AuthSession.count({ where: { userId, deviceLabel }, transaction })) > 0;
+  }
+
   /** The user's live sessions, the most recently used first. */
   async list(userId: string, now: Date = new Date()): Promise<AuthSession[]> {
     return AuthSession.findAll({

@@ -38,6 +38,10 @@ const choices = {
   readingSize: z.enum(READING_SIZES),
   /** The translation the reader opens with. Null: the first one available. */
   defaultEditionId: z.uuid().nullable(),
+  /** Email me when someone signs in on a new device. */
+  signInEmails: z.boolean(),
+  /** Email me once a week while I work on no study. */
+  reminderEmails: z.boolean(),
 };
 
 /** `GET /me/preferences`, and what a `PUT` answers with. */
@@ -46,6 +50,10 @@ export const preferencesResponseSchema = z.object({
   timezone: z.string().nullable(),
   readingSize: z.enum(READING_SIZES),
   defaultEditionId: z.uuid().nullable(),
+  signInEmails: z.boolean(),
+  reminderEmails: z.boolean(),
+  /** False while the app has no email service: neither choice does anything then. */
+  emailsAvailable: z.boolean(),
   revision: z.number().int().positive(),
 });
 export type PreferencesResponse = z.infer<typeof preferencesResponseSchema>;

@@ -305,6 +305,8 @@ export const accountExportDocumentSchema = z.object({
     timezone: z.string().nullable(),
     readingSize: z.enum(READING_SIZES),
     defaultEditionId: z.uuid().nullable(),
+    signInEmails: z.boolean(),
+    reminderEmails: z.boolean(),
     createdAt: timestamp,
   }),
   studies: z.array(studyExportSchema),

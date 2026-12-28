@@ -42,6 +42,27 @@ export class User extends Model {
   @Column({ field: 'default_edition_id', type: DataType.UUID, allowNull: true })
   declare defaultEditionId: string | null;
 
+  /** Emails about a sign-in on a new device. */
+  @Column({
+    field: 'sign_in_emails',
+    type: DataType.BOOLEAN,
+    allowNull: false,
+    defaultValue: true,
+  })
+  declare signInEmails: boolean;
+
+  /** Weekly emails while no study is worked on. */
+  @Column({
+    field: 'reminder_emails',
+    type: DataType.BOOLEAN,
+    allowNull: false,
+    defaultValue: false,
+  })
+  declare reminderEmails: boolean;
+
+  @Column({ field: 'last_reminder_at', type: DataType.DATE, allowNull: true })
+  declare lastReminderAt: Date | null;
+
   /** Checked by `PUT /me/preferences`. */
   @Column({
     field: 'preferences_revision',

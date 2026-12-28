@@ -18,6 +18,7 @@ import { BibleVerse } from './models/bible-verse.model';
 import { MutationReceipt } from './models/mutation-receipt.model';
 import { NodeVersion } from './models/node-version.model';
 import { NodeVersionEvidence } from './models/node-version-evidence.model';
+import { NotificationEmail } from './models/notification-email.model';
 import { NoteVersion } from './models/note-version.model';
 import { Note } from './models/note.model';
 import { ScriptureReference } from './models/scripture-reference.model';
@@ -101,6 +102,7 @@ export function createDatabase(
       BibleSuperscription,
       ScriptureReference,
       Note,
+      NotificationEmail,
       NoteVersion,
       Annotation,
       StudyEdge,
