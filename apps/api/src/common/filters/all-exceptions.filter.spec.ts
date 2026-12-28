@@ -19,6 +19,8 @@ import {
   DependencyUnavailableError,
   IdempotencyKeyReusedError,
   NotFoundError,
+  EmailTakenError,
+  InvalidCredentialsError,
   OtpError,
   RateLimitedError,
   RevisionConflictError,
@@ -157,6 +159,16 @@ describe('AllExceptionsFilter', () => {
     ['OTP_ATTEMPTS_EXHAUSTED', 'Too many attempts for this code'],
   ] as const)('maps OtpError %s to 422 with a fixed message', (code, message) => {
     expect(run(new OtpError(code))).toStrictEqual({
+      status: 422,
+      body: { code, message, retryable: false, correlationId: expect.stringMatching(UUID) },
+    });
+  });
+
+  it.each([
+    [new InvalidCredentialsError(), 'INVALID_CREDENTIALS', 'The email or password is not correct'],
+    [new EmailTakenError(), 'EMAIL_TAKEN', 'An account with this email already exists'],
+  ])('maps %s to 422 with a fixed message', (error, code, message) => {
+    expect(run(error)).toStrictEqual({
       status: 422,
       body: { code, message, retryable: false, correlationId: expect.stringMatching(UUID) },
     });

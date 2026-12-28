@@ -136,6 +136,28 @@ export class OtpError extends Error {
   }
 }
 
+/**
+ * The email and password do not sign anyone in. One message for a wrong password, an unknown email
+ * and an account without a password, never naming which. 422 like `OtpError`: a 401 means "this
+ * session ended" to clients.
+ */
+export class InvalidCredentialsError extends Error {
+  readonly code = 'INVALID_CREDENTIALS';
+  constructor() {
+    super('The email or password is not correct');
+    this.name = 'InvalidCredentialsError';
+  }
+}
+
+/** Creating an account for an email that already has one. The email is never in the message. */
+export class EmailTakenError extends Error {
+  readonly code = 'EMAIL_TAKEN';
+  constructor() {
+    super('An account with this email already exists');
+    this.name = 'EmailTakenError';
+  }
+}
+
 /** A rate limit was hit (PRD §24: 429 with Retry-After). */
 export class RateLimitedError extends Error {
   readonly code = 'RATE_LIMITED';

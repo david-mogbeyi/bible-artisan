@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { otpCodeSchema } from './auth';
 import { studySummarySchema } from './ai-insights';
 
 /**
@@ -318,10 +319,7 @@ export type AccountExportDocument = z.infer<typeof accountExportDocumentSchema>;
  */
 export const deleteAccountRequestSchema = z.strictObject({
   challengeId: z.uuid(),
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, { message: 'Enter the 6-digit code' }),
+  code: otpCodeSchema,
 });
 export type DeleteAccountRequest = z.infer<typeof deleteAccountRequestSchema>;
 

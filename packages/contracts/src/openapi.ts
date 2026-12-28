@@ -3,7 +3,9 @@ import {
   meResponseSchema,
   otpStartRequestSchema,
   otpStartResponseSchema,
-  otpVerifyRequestSchema,
+  passwordResetRequestSchema,
+  passwordSignInRequestSchema,
+  passwordSignUpRequestSchema,
 } from './auth';
 import {
   biblePassageResponseSchema,
@@ -390,24 +392,46 @@ function buildDocument(): OpenApiDocument {
           },
         },
       },
-      '/auth/otp/start': {
+      '/auth/password/sign-up': {
         post: {
           description:
-            'Sends a 10-minute email sign-in code. Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
-          requestBody: jsonBody('OtpStartRequest'),
+            'Creates an account with an email and a password (8 to 128 characters) and sets the session cookie. An email that already has an account is 422 EMAIL_TAKEN.',
+          requestBody: jsonBody('PasswordSignUpRequest'),
           responses: {
-            202: jsonResponse('Code sent', 'OtpStartResponse'),
+            201: jsonResponse('Account created; Set-Cookie carries the session', 'MeResponse'),
             default: errorResponse,
           },
         },
       },
-      '/auth/otp/verify': {
+      '/auth/password/sign-in': {
         post: {
           description:
-            'Verifies a sign-in code (max 5 attempts, single use), creates or resumes the account, and sets the session cookie.',
-          requestBody: jsonBody('OtpVerifyRequest'),
+            'Signs in with an email and password and sets the session cookie. A wrong password, an unknown email and an account without a password are all 422 INVALID_CREDENTIALS. After 10 tries for an account within 15 minutes: 429 with Retry-After.',
+          requestBody: jsonBody('PasswordSignInRequest'),
           responses: {
             200: jsonResponse('Signed in; Set-Cookie carries the session', 'MeResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/auth/password/reset': {
+        post: {
+          description:
+            'Sets a new password with an emailed code from POST /auth/otp/start (max 5 attempts, single use), for an account that forgot its password or never chose one. Signs the account out everywhere, then sets a new session cookie.',
+          requestBody: jsonBody('PasswordResetRequest'),
+          responses: {
+            200: jsonResponse('Password set; Set-Cookie carries the session', 'MeResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/auth/otp/start': {
+        post: {
+          description:
+            'Emails a 10-minute code, to choose a new password (POST /auth/password/reset) or to confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
+          requestBody: jsonBody('OtpStartRequest'),
+          responses: {
+            202: jsonResponse('Code sent', 'OtpStartResponse'),
             default: errorResponse,
           },
         },
@@ -1041,9 +1065,11 @@ function buildDocument(): OpenApiDocument {
         HealthResponse: toSchema(healthResponseSchema),
         LivenessResponse: toSchema(livenessResponseSchema),
         ErrorEnvelope: toSchema(errorEnvelopeSchema),
+        PasswordSignUpRequest: toSchema(passwordSignUpRequestSchema),
+        PasswordSignInRequest: toSchema(passwordSignInRequestSchema),
+        PasswordResetRequest: toSchema(passwordResetRequestSchema),
         OtpStartRequest: toSchema(otpStartRequestSchema),
         OtpStartResponse: toSchema(otpStartResponseSchema),
-        OtpVerifyRequest: toSchema(otpVerifyRequestSchema),
         MeResponse: toSchema(meResponseSchema),
         ResolveReferenceRequest: toSchema(resolveReferenceRequestSchema),
         ResolveReferenceResponse: toSchema(resolveReferenceResponseSchema),

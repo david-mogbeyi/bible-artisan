@@ -370,7 +370,7 @@ describe('schema (composite-key owner isolation)', () => {
         WHERE contype = 'f'
           AND conrelid::regclass::text IN
               ('study', 'study_node', 'study_event', 'study_branch', 'mutation_receipt', 'auth_session',
-               'tag', 'study_tag', 'study_session')
+               'tag', 'study_tag', 'study_session', 'user_password')
         ORDER BY conname`,
       { type: QueryTypes.SELECT },
     );
@@ -395,6 +395,7 @@ describe('schema (composite-key owner isolation)', () => {
       { name: 'study_tag_study_owner_fk', action: 'c' },
       { name: 'study_tag_tag_owner_fk', action: 'c' },
       { name: 'tag_owner_id_fkey', action: 'c' },
+      { name: 'user_password_user_id_fkey', action: 'c' },
     ]);
   });
 

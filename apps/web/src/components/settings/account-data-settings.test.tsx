@@ -104,27 +104,27 @@ describe('Account data settings (BIB-48)', () => {
     const clear = vi.spyOn(queryClient, 'clear');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Email me a confirmation code' }));
-    expect(await screen.findByText('We sent a 6-digit code to reader@example.test.')).toBeTruthy();
+    expect(await screen.findByText('We sent a code to reader@example.test.')).toBeTruthy();
     const [, startInit] = callsTo('/auth/otp/start', 'POST')[0] as [string, RequestInit];
     expect(sentBody(startInit)).toStrictEqual({ email: 'reader@example.test' });
 
     const input = screen.getByLabelText('Confirmation code');
-    fireEvent.change(input, { target: { value: '000000' } });
+    fireEvent.change(input, { target: { value: '1111' } });
     fireEvent.click(screen.getByRole('button', { name: 'Permanently delete my account' }));
     expect((await screen.findByRole('alert')).textContent).toBe(
       'That code is not correct. Check the latest email and try again.',
     );
     expect(replace).not.toHaveBeenCalled();
 
-    fireEvent.change(input, { target: { value: '123456' } });
+    fireEvent.change(input, { target: { value: '0000' } });
     fireEvent.click(screen.getByRole('button', { name: 'Permanently delete my account' }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
     expect(clear).toHaveBeenCalledTimes(1);
     expect(window.localStorage.getItem('draft')).toBeNull();
     const deletes = callsTo('/me', 'DELETE');
     expect(deletes.map(([, init]) => sentBody(init))).toStrictEqual([
-      { challengeId: CHALLENGE, code: '000000' },
-      { challengeId: CHALLENGE, code: '123456' },
+      { challengeId: CHALLENGE, code: '1111' },
+      { challengeId: CHALLENGE, code: '0000' },
     ]);
   });
 

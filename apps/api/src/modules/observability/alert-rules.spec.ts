@@ -60,7 +60,7 @@ describe('route classification', () => {
     expect(isSave('POST', '/v1/studies')).toBe(true);
     expect(isSave('GET', '/v1/studies/:studyId')).toBe(false);
     expect(isSave('POST', '/v1/studies/:studyId/exports')).toBe(false);
-    expect(isSave('POST', '/v1/auth/otp/verify')).toBe(false);
+    expect(isSave('POST', '/v1/auth/password/sign-in')).toBe(false);
   });
 
   it('uses the section 22 targets and excludes probes, sign-in, exports and unmatched', () => {
@@ -161,7 +161,10 @@ describe('evaluateAlerts', () => {
       names(
         snapshot({
           routes: [
-            route('POST', '/v1/auth/otp/verify', { requests: 30, latencyHistogram: slowHist }),
+            route('POST', '/v1/auth/password/sign-in', {
+              requests: 30,
+              latencyHistogram: slowHist,
+            }),
             route('GET', '/v1/me', {
               requests: 19,
               latencyHistogram: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19],

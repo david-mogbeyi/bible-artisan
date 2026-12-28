@@ -45,6 +45,7 @@ import { StudyNode } from '../src/database/models/study-node.model';
 import { StudyTag } from '../src/database/models/study-tag.model';
 import { Study } from '../src/database/models/study.model';
 import { Tag } from '../src/database/models/tag.model';
+import { UserPassword } from '../src/database/models/user-password.model';
 import { User } from '../src/database/models/user.model';
 import { THOUGHT } from './support/nodes';
 
@@ -1382,6 +1383,29 @@ describe('Sequelize models against the real schema', () => {
     ).rejects.toBeInstanceOf(DatabaseError);
     await Study.destroy({ where: { id: study.id } });
     expect(await StudyBranchMember.count({ where: { studyId: study.id } })).toBe(0);
+  });
+
+  it('creates a UserPassword with only required fields, reads it back with defaults, and loses it with its user', async () => {
+    const user = await createUser();
+    const passwordHash = 'scrypt$65536$8$2$c2FsdA$aGFzaA';
+    await UserPassword.create({ userId: user.id, passwordHash });
+    const found = await UserPassword.findByPk(user.id, { rejectOnEmpty: true });
+    expect(found.get({ plain: true })).toStrictEqual({
+      userId: user.id,
+      passwordHash,
+      failedAttempts: 0,
+      attemptsSince: expect.any(Date),
+      updatedAt: expect.any(Date),
+    });
+    await user.destroy();
+    expect(await UserPassword.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  it('refuses to store anything but a hash as a UserPassword (CHECK)', async () => {
+    const user = await createUser();
+    await expect(
+      UserPassword.create({ userId: user.id, passwordHash: 'correct horse battery' }),
+    ).rejects.toMatchObject({ parent: { constraint: 'user_password_hash_check' } });
   });
 
   it('creates an AuthChallenge with only required fields and reads it back with defaults', async () => {

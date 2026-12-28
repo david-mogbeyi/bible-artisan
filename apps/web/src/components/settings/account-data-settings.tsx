@@ -117,7 +117,7 @@ function DeleteAccount({ me }: { me: MeResponse }) {
             if (!remove.isPending) remove.mutate({ challengeId, code: code.trim() });
           }}
         >
-          <p role="status">We sent a 6-digit code to {me.email}.</p>
+          <p role="status">We sent a code to {me.email}.</p>
           <label htmlFor={codeId} className="font-medium">
             Confirmation code
           </label>

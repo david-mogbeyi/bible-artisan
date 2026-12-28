@@ -8,19 +8,21 @@ import { MeController } from './me.controller';
 import { DevOtpProvider } from './otp/dev-otp.provider';
 import { OTP_PROVIDER, type OtpProvider } from './otp/otp-provider';
 import { StytchOtpProvider } from './otp/stytch-otp.provider';
+import { PasswordAuthService } from './password-auth.service';
 import { SessionGuard } from './session.guard';
 import { SessionService } from './session.service';
 import { UserAiConsentService } from './user-ai-consent.service';
 
 /**
- * Identity bounded context (PRD §26). Owns `user`, `auth_challenge`, and `auth_session`: email
- * OTP sign-in, sessions, and the global default-deny SessionGuard that gives every private route
+ * Identity bounded context (PRD §26). Owns `user`, `user_password`, `auth_challenge`, and
+ * `auth_session`: password sign-in, emailed codes, sessions, and the global default-deny SessionGuard that gives every private route
  * its owner (`@CurrentUserId()`).
  */
 @Module({
   controllers: [AuthController, MeController],
   providers: [
     AuthService,
+    PasswordAuthService,
     SessionService,
     UserAiConsentService,
     { provide: APP_GUARD, useClass: SessionGuard },
@@ -39,7 +41,7 @@ import { UserAiConsentService } from './user-ai-consent.service';
             secret: env.STYTCH_SECRET,
           });
         }
-        return new DevOtpProvider(env.NODE_ENV, env.DEV_OTP_OUTBOX_FILE);
+        return new DevOtpProvider(env.NODE_ENV);
       },
     },
   ],
