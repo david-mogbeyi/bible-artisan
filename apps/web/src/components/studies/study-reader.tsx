@@ -25,6 +25,9 @@ export function StudyReader({
   const [used, setUsed] = useState(shown);
   if (shown && !used) setUsed(true);
   const [chosen, setChosen] = useState<string | null>(null);
+  // Pinned once shown: a later save or another tab never moves the text being read.
+  const [start, setStart] = useState<string | null>(null);
+  if (used && start === null && savedReferenceId !== null) setStart(savedReferenceId);
   const pane = useRef<ReadingHandle>(null);
   // Opened from a step or a link before the tab was ever used: the pane starts with that visit.
   const [first, setFirst] = useState<Parameters<ReadingHandle['open']> | null>(null);
@@ -47,7 +50,7 @@ export function StudyReader({
           compact
           studyId={study.id}
           study={study}
-          referenceId={chosen ?? savedReferenceId}
+          referenceId={chosen ?? start}
           onShow={setChosen}
           initialVisit={first ? { referenceId: first[0], origin: first[1] } : null}
         />

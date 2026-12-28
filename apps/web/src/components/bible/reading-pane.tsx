@@ -1,6 +1,6 @@
 'use client';
 
-import type { StudyResponse, VisitOrigin } from '@bible-artisan/contracts';
+import type { ResumeResponse, StudyResponse, VisitOrigin } from '@bible-artisan/contracts';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { type Ref, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
@@ -9,6 +9,7 @@ import {
   referenceFor,
   TRANSLATIONS_QUERY_KEY,
 } from '@/lib/bible';
+import { resumeQueryKey } from '@/lib/resume';
 import { invalidateThread, recordActivity } from '@/lib/thread';
 import { patchViewState } from '@/lib/view-revision';
 import { BibleReader, type FocusRequest, usePassage } from './bible-reader';
@@ -93,7 +94,12 @@ export function ReadingPane({
   const studyActive = study?.lifecycle === 'active';
   useEffect(() => {
     if (!pendingVisit || sentVisit.current === pendingVisit) return;
-    if (!studyId || !studyActive || !loaded || pendingVisit.referenceId !== referenceId) return;
+    if (!studyId || !loaded || pendingVisit.referenceId !== referenceId) return;
+    if (!studyActive) {
+      // Read while the study is archived or in the trash: never recorded, even if it is restored.
+      if (study) sentVisit.current = pendingVisit;
+      return;
+    }
     sentVisit.current = pendingVisit;
     const visited = pendingVisit.referenceId;
     recordActivity(studyId, {
@@ -108,13 +114,20 @@ export function ReadingPane({
         lastVisitEventId.current = recorded.eventId;
         void invalidateThread(queryClient, studyId);
         // BIB-34: where to reopen the reader in this study, saved after the visit (best effort).
-        patchViewState(queryClient, studyId, { readerReferenceId: visited }).catch(() => undefined);
+        patchViewState(queryClient, studyId, { readerReferenceId: visited }).then(
+          () =>
+            // Coming back to the study opens it here, also before that is read again.
+            queryClient.setQueryData<ResumeResponse>(resumeQueryKey(studyId), (old) =>
+              old ? { ...old, viewState: { ...old.viewState, readerReferenceId: visited } } : old,
+            ),
+          () => undefined,
+        );
       },
       // Capture is best effort: a failed visit never blocks reading (the offline queue, BIB-36,
       // will retry it).
       () => undefined,
     );
-  }, [pendingVisit, studyId, studyActive, loaded, referenceId, queryClient]);
+  }, [pendingVisit, studyId, study, studyActive, loaded, referenceId, queryClient]);
 
   /**
    * Navigation order: every navigation the user starts takes the next token, and a result is

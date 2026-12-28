@@ -1,3 +1,4 @@
+import type { ResumeResponse } from '@bible-artisan/contracts';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -8,6 +9,8 @@ import {
   PSALM_4_ID,
   TRANSLATION,
 } from '@/test/bible-fixtures';
+import { resumeQueryKey } from '@/lib/resume';
+import { studyQueryKey } from '@/lib/studies';
 import { jsonResponse, renderWithQuery } from '@/test/render';
 import { StudyPage } from './study-page';
 
@@ -75,11 +78,34 @@ const STUDY = {
   createdAt: '2026-10-01T12:00:00.000Z',
 };
 
+/** The study as it was left, with the reader at Psalm 4. */
+const RESUMED = {
+  studyId: STUDY.id,
+  title: STUDY.title,
+  lifecycle: 'active',
+  lastActivityAt: '2026-10-01T12:00:00.000Z',
+  activeQuestion: null,
+  activeBranch: null,
+  lastPassage: null,
+  recentConclusion: null,
+  openQuestions: { items: [], total: 0 },
+  target: { kind: 'study', nodeId: null, referenceId: null, branchId: null, fallback: false },
+  viewState: {
+    viewRevision: 4,
+    selectedNodeId: null,
+    activeBranchId: null,
+    activeQuestionNodeId: null,
+    readerReferenceId: PSALM_4_ID,
+    viewport: { x: 10, y: 20, zoom: 1.5 },
+    panes: { thread: true },
+    contextSavedAt: null,
+  },
+};
 const VISIT_ID = 'ffffffff-2222-4333-8444-555555555555';
 
 let studyReplies: Array<Response | Error>;
 /** `GET /resume` (BIB-34): the saved view state, or none (404) by default. */
-let resumeReply: () => Response;
+let resumeReply: () => Response | Promise<Response>;
 let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
@@ -110,11 +136,21 @@ beforeEach(() => {
     if (input.includes('/annotations')) return Promise.resolve(jsonResponse(200, { items: [] }));
     if (input.endsWith('/activity')) {
       return Promise.resolve(
-        jsonResponse(201, { eventId: VISIT_ID, sequence: '2', recordedAt: STUDY.createdAt }),
+        jsonResponse(201, {
+          eventId: VISIT_ID,
+          eventType: 'passage_visited',
+          sequence: '2',
+          lastEventSequence: '2',
+        }),
       );
     }
     if (input.endsWith('/view-state')) {
-      return Promise.resolve(jsonResponse(200, { viewRevision: 2 }));
+      return Promise.resolve(
+        jsonResponse(200, {
+          viewState: { ...RESUMED.viewState, viewRevision: 5 },
+          lastEventSequence: '2',
+        }),
+      );
     }
     if (input.includes('/nodes')) return Promise.resolve(jsonResponse(200, { items: [] }));
     if (input.endsWith(`/studies/${STUDY_ID}`)) {
@@ -200,41 +236,82 @@ describe('StudyPage', () => {
       ]),
     );
     // In a new tab it is an ordinary link.
-    window.addEventListener('click', (event) => event.preventDefault(), { once: true });
     fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+    window.addEventListener('click', (event) => event.preventDefault(), { once: true });
     act(() => void followed({ metaKey: true }));
     expect(readTab.getAttribute('aria-selected')).toBe('false');
     expect(visits()).toHaveLength(1);
   });
 
   it("opens the reader at the passage saved in the study's view state (BIB-34)", async () => {
-    resumeReply = () =>
-      jsonResponse(200, {
-        studyId: STUDY.id,
-        title: STUDY.title,
-        lifecycle: 'active',
-        lastActivityAt: '2026-10-01T12:00:00.000Z',
-        activeQuestion: null,
-        activeBranch: null,
-        lastPassage: null,
-        recentConclusion: null,
-        openQuestions: { items: [], total: 0 },
-        target: { kind: 'study', nodeId: null, referenceId: null, branchId: null, fallback: false },
-        viewState: {
-          viewRevision: 4,
-          selectedNodeId: null,
-          activeBranchId: null,
-          activeQuestionNodeId: null,
-          readerReferenceId: PSALM_4_ID,
-          viewport: { x: 10, y: 20, zoom: 1.5 },
-          panes: { thread: true },
-          contextSavedAt: null,
-        },
-      });
+    resumeReply = () => jsonResponse(200, RESUMED);
     studyReplies.push(jsonResponse(200, STUDY));
-    renderWithQuery(<StudyPage />);
+    const { queryClient } = renderWithQuery(<StudyPage />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Read' }));
     expect(await screen.findByRole('heading', { name: 'Psalms 4' })).toBeTruthy();
+    expect(visits()).toStrictEqual([]);
+
+    // Another tab reads on in this study: the text being read here stays.
+    const readAt = (id: string) => ({
+      ...RESUMED,
+      viewState: { ...RESUMED.viewState, readerReferenceId: id },
+    });
+    const savedReader = () =>
+      queryClient.getQueryData<ResumeResponse>(resumeQueryKey(STUDY.id))?.viewState
+        .readerReferenceId;
+    resumeReply = () => jsonResponse(200, readAt(PSALM_3_ID));
+    await act(() => queryClient.invalidateQueries({ queryKey: resumeQueryKey(STUDY.id) }));
+    await waitFor(() => expect(savedReader()).toBe(PSALM_3_ID));
+    expect(screen.getByRole('heading', { name: 'Psalms 4' })).toBeTruthy();
+
+    // Reading on here is a visit, each following the one before, and is where a return opens.
+    queryClient.setQueryData(resumeQueryKey(STUDY.id), readAt(PSALM_4_ID));
+    resumeReply = () => new Promise(() => undefined);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous chapter: Psalms 3' }));
+    expect(await screen.findByRole('heading', { name: 'Psalms 3' })).toBeTruthy();
+    await waitFor(() => expect(savedReader()).toBe(PSALM_3_ID));
+    fireEvent.click(screen.getByRole('button', { name: 'Next chapter: Psalms 4' }));
+    await waitFor(() =>
+      expect(
+        visits().map((visit) => {
+          const { referenceId, origin, parentVisitEventId } = visit as Record<string, unknown>;
+          return { referenceId, origin, parentVisitEventId };
+        }),
+      ).toStrictEqual([
+        {
+          referenceId: PSALM_3_ID,
+          origin: { kind: 'reader', referenceId: PSALM_4_ID },
+          parentVisitEventId: null,
+        },
+        {
+          referenceId: PSALM_4_ID,
+          origin: { kind: 'reader', referenceId: PSALM_3_ID },
+          parentVisitEventId: VISIT_ID,
+        },
+      ]),
+    );
+  });
+
+  it('never records what was read while the study was archived, even once it is restored', async () => {
+    const archived = {
+      ...STUDY,
+      lifecycle: 'archived',
+      startingReference: { ...PSALM_3.reference, id: PSALM_3_ID, label: 'Psalms 3' },
+    };
+    studyReplies.push(jsonResponse(200, archived));
+    const { queryClient } = renderWithQuery(<StudyPage />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Psalms 3' }));
+    expect(await screen.findByRole('heading', { name: 'Psalms 3' })).toBeTruthy();
+    act(
+      () =>
+        void queryClient.setQueryData(studyQueryKey(STUDY.id), {
+          ...archived,
+          lifecycle: 'active',
+        }),
+    );
+    // The page has taken the change in.
+    expect(await screen.findByText('In progress')).toBeTruthy();
     expect(visits()).toStrictEqual([]);
   });
 

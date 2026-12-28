@@ -740,7 +740,15 @@ function AskQuestion({
         >
           {busy ? 'Adding…' : 'Add question'}
         </button>
-        <button type="button" onClick={() => setOpen(false)} className="btn btn-sm">
+        <button
+          type="button"
+          onClick={() => {
+            // Still here if it is opened again on this visit, but not carried to the next one.
+            queryClient.setQueryData(draftKey, '');
+            setOpen(false);
+          }}
+          className="btn btn-sm"
+        >
           Cancel
         </button>
       </div>
