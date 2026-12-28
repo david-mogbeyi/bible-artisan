@@ -251,9 +251,9 @@ export function ConnectDialog({
         cancel();
       }}
       onClose={closedNatively}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded-card border border-ink bg-surface p-6 shadow-popover text-ink backdrop:bg-black/40"
     >
-      <h2 id={titleId} className="text-2xl">
+      <h2 id={titleId} className="text-xl">
         {CONNECT_COPY.title}
       </h2>
       {nodes.length < 2 ? (
@@ -389,7 +389,7 @@ function NodeSelect({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="w-full rounded border border-line bg-canvas px-2 py-1"
+        className="w-full"
       >
         <option value="">{CONNECT_COPY.chooseNode}</option>
         {nodes.map((node) => (

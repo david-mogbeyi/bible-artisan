@@ -84,7 +84,10 @@ export function GraphListView({
             const related = touching.get(node.id) ?? [];
             const relatedId = `${headingId}-${node.id}`;
             return (
-              <li key={node.id} className="flex flex-col gap-2 rounded border border-line p-3">
+              <li
+                key={node.id}
+                className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3"
+              >
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="flex items-center gap-2">
                     <input

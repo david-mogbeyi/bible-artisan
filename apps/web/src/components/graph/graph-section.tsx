@@ -34,6 +34,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { SceneDefs } from '@/components/scene/block';
 import { Maximize, Minus, Pause, Play, Plus, ScanSearch } from 'lucide-react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
@@ -78,7 +79,7 @@ import {
   type ConnectPrefill,
 } from './connect-dialog';
 import { GraphListView } from './graph-list-view';
-import { NODE_TYPES, SceneDefs } from './graph-node';
+import { NODE_TYPES } from './graph-node';
 import { Popover } from './popover';
 import { EDGE_TYPES, SceneGround } from './scene-wire';
 import { type LayoutSaveStatus, usePositionSaver } from './use-position-saver';
@@ -1349,7 +1350,7 @@ class CanvasErrorBoundary extends Component<
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center gap-3 rounded border border-line p-4"
+        className="flex flex-wrap items-center gap-3 rounded-card border border-line bg-surface p-4"
       >
         <p>{GRAPH_COPY.drawFailed}</p>
         <button type="button" onClick={this.props.onOpenList} className="btn btn-sm">

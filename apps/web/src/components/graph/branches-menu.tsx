@@ -192,7 +192,7 @@ export function BranchesMenu({
                 id={selectId}
                 value={chosen?.id ?? ''}
                 onChange={(event) => setTarget(event.target.value)}
-                className="max-w-full rounded border border-line bg-canvas px-2 py-1"
+                className="max-w-full"
               >
                 {branches.map((branch) => (
                   <option key={branch.id} value={branch.id}>
