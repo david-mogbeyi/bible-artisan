@@ -189,7 +189,7 @@ Primary action: open a study. Renaming, pinning, tagging, archiving, exporting a
 
 ## **New Study**
 
-Purpose and layout: compact form with optional title, optional question, optional starting passage, and default translation. Reference validation is inline. At least a question or a passage is required; an explicit Blank Study option creates an untitled empty workspace.
+Purpose and layout: compact form with optional title, optional question, optional starting passage, and default translation. Reference validation is inline. At least a title, a question or a passage is required; a title alone creates an empty workspace with that title. An explicit Blank Study option creates an empty workspace, untitled unless a title is given.
 
 Primary action: Create Study. Secondary: cancel, open Bible first. Default enables creation when valid; loading disables repeated submit; empty shows examples; error retains all inputs; offline retains the draft locally and blocks server creation. Creation atomically makes the study, optional root nodes, initial branch, and study\_created event. Repeated submit with the same mutation key returns the original study.
 
