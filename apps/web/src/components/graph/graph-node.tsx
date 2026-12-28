@@ -62,13 +62,13 @@ function GraphNodeComponent({ data, selected, isConnectable }: NodeProps<GraphFl
         <div
           className={`scene-label flex max-w-full flex-col items-center rounded-[16px] border-2 px-3.5 pt-1.5 pb-2 text-center ${
             selected
-              ? 'border-accent-hover bg-accent text-white'
+              ? 'border-accent-hover bg-accent text-on-accent'
               : 'border-line-strong bg-raise text-ink'
           }`}
         >
           <p
             className={`flex items-center gap-1 text-[13px] leading-tight font-semibold ${
-              selected ? 'text-white' : 'text-muted'
+              selected ? 'text-on-accent' : 'text-muted'
             }`}
           >
             {selected ? (

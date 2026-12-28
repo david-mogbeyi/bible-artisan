@@ -8,6 +8,7 @@ import {
 } from '@bible-artisan/contracts';
 import { apiFetch, apiHref } from './api-client';
 import { clearOfflineQueue } from './offline-queue';
+import { chooseTheme, storedTheme } from './theme';
 
 /**
  * Exports and account deletion (BIB-47, BIB-48). Only opaque ids travel in URLs; the file itself
@@ -61,6 +62,8 @@ export function deleteAccount(challengeId: string, code: string): Promise<Delete
  */
 export async function clearLocalAccountData(): Promise<void> {
   await clearOfflineQueue();
+  // Light or dark is this browser's, not the account's.
+  const theme = storedTheme();
   for (const storage of [() => window.localStorage, () => window.sessionStorage]) {
     try {
       storage().clear();
@@ -68,4 +71,5 @@ export async function clearLocalAccountData(): Promise<void> {
       // Storage blocked: nothing was stored there either.
     }
   }
+  if (theme !== 'light') chooseTheme(theme);
 }

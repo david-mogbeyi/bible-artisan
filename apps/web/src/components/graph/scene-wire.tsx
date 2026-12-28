@@ -105,7 +105,7 @@ export function SceneGround() {
       >
         <path
           d={`M0 0L${w} ${h}M${w} 0L0 ${h}`}
-          stroke="#a9c0c2"
+          stroke="var(--color-ground-grid)"
           strokeWidth={Math.max(0.6, 1.3 * Math.min(zoom, 1))}
         />
       </pattern>

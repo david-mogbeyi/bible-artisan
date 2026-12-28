@@ -8,12 +8,15 @@
   --color-sheet: #fbfaf8;
   --color-surface: #ffffff;
   --color-raise: #ffffff;
+  --color-raise-hover: #f5f7fc;
   --color-subtle: #eceae5;
   /* Lines: `line` separates (decorative); `line-strong` bounds controls (over 3:1 on canvas). */
   --color-line: #dedcd5;
   --color-line-strong: #83858f;
   --color-ink: #1b2133;
   --color-muted: #515767;
+  /* Words on a control that is off. */
+  --color-off: #6d7280;
   /* The binding: the navy spine every place hangs on, and the gilt ribbon that marks yours. */
   --color-binding: #1b2744;
   --color-binding-raise: #2a3a60;
@@ -22,10 +25,12 @@
   --color-on-binding-muted: #b9c3da;
   --color-gilt: #f0c25a;
   --color-gilt-deep: #b67e14;
-  /* `accent` is the binding's navy on paper: the primary action (under white text) and the current
+  --color-on-gilt: #1b2133;
+  /* `accent` is the binding's navy on paper: the primary action (under `on-accent`) and the current
      thing. `current` is its tint, for a chosen thing that keeps its ink text. */
   --color-accent: #2c4379;
   --color-accent-hover: #1f315d;
+  --color-on-accent: #ffffff;
   --color-accent-soft: #e6ebf6;
   --color-current: #dce4f5;
   --color-focus: #2b6cc4;
@@ -58,6 +63,12 @@
   --color-highlight-green: #c9ecc0;
   --color-highlight-blue: #c5ddf8;
   --color-highlight-pink: #f8cfdf;
+  /* The scene's ground, the grid on it and the wires over it. */
+  --color-ground-light: #f3f5ee;
+  --color-ground: #eaf0ea;
+  --color-ground-deep: #d5e2e8;
+  --color-ground-grid: #a9c0c2;
+  --color-wire: #45506b;
   --font-sans: var(--font-hanken), ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --font-display: var(--font-bricolage), var(--font-hanken), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-literata), 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
@@ -70,10 +81,83 @@
   --shadow-primary:
     inset 0 1px 0 rgb(255 255 255 / 0.2), 0 1px 2px rgb(27 39 68 / 0.25),
     0 6px 14px -8px rgb(27 39 68 / 0.7);
+  --shadow-label: 0 10px 22px -8px rgb(27 39 68 / 0.4);
+}
+
+/* Dark: the same roles in the same order, lightest things nearest the reader. `accent` turns pale,
+   since it is also text, so what is written on it turns dark. Set on <html> by lib/theme.ts;
+   contrast-tokens.test.ts holds both themes to the same ratios. The painted blocks, folders and
+   pictures keep their colors: they are objects. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #10131b;
+  --color-sheet: #151925;
+  --color-surface: #1a1f2c;
+  --color-raise: #1f2534;
+  --color-raise-hover: #283047;
+  --color-subtle: #262c3c;
+  --color-line: #2f3648;
+  --color-line-strong: #7b849c;
+  --color-ink: #e8eaf1;
+  --color-muted: #aab1c3;
+  --color-off: #8a91a4;
+  --color-binding: #161d33;
+  --color-binding-raise: #2a3a60;
+  --color-binding-line: #33405f;
+  --color-accent: #a4bcf2;
+  --color-accent-hover: #c2d2f8;
+  --color-on-accent: #10182c;
+  --color-accent-soft: #25304b;
+  --color-current: #2c3a5e;
+  --color-focus: #6ea8f5;
+  --color-link: #a4bcf2;
+  --color-success: #a5d69a;
+  --color-warning: #e6c07a;
+  --color-danger: #f4a594;
+  --color-danger-soft: #45231d;
+  --color-node-scripture: #f0cf8a;
+  --color-node-scripture-soft: #43340f;
+  --color-node-observation: #8fd6ca;
+  --color-node-observation-soft: #143c36;
+  --color-node-thought: #cdbcec;
+  --color-node-thought-soft: #362c4d;
+  --color-node-question: #a5caf2;
+  --color-node-question-soft: #1c3854;
+  --color-node-conclusion: #a8d89c;
+  --color-node-conclusion-soft: #22411c;
+  --color-node-source: #d3c8b8;
+  --color-node-source-soft: #3b352c;
+  --color-verse: #25211a;
+  --color-verse-line: #4d4432;
+  --color-note: #2b253b;
+  --color-note-line: #473d5e;
+  --color-highlight-yellow: #4a3d0c;
+  --color-highlight-green: #1f4424;
+  --color-highlight-blue: #1e3f63;
+  --color-highlight-pink: #5a2a40;
+  --color-ground-light: #1d2431;
+  --color-ground: #171d29;
+  --color-ground-deep: #131a28;
+  --color-ground-grid: #3a475a;
+  --color-wire: #9aa6c2;
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-popover: 0 2px 6px rgb(0 0 0 / 0.4), 0 18px 40px -14px rgb(0 0 0 / 0.8);
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-primary: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-label: 0 10px 22px -8px rgb(0 0 0 / 0.7);
+  /* What the study's overview shows outside the view. */
+  --xy-minimap-mask-background-color: rgb(16 19 27 / 0.6);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23aab1c3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --select-arrow-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23c2d2f8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10 4-4 4 4'/%3E%3C/svg%3E");
+  --select-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23c2d2f8' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
 }
 
 :root {
   color-scheme: light;
+  /* A picture in a data URL can't read a token: `muted`, then `accent-hover`, written out. */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23565c6c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --select-arrow-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231f315d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10 4-4 4 4'/%3E%3C/svg%3E");
+  --select-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231f315d' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
   /* WCAG 2.4.11 (BIB-53): the top bar always sticks to the top, and below 900 px the study's tab list sticks under it; it measures itself
      into this variable so a control scrolled into view by focus is never hidden under it. The 8px
      beyond it keeps the whole focus ring (2px outline, 2px offset) on screen, also when the list
@@ -151,7 +235,7 @@ body {
   }
   select:not([multiple], [size]) {
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23565c6c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-image: var(--select-arrow);
     background-position: right 0.625rem center;
     background-repeat: no-repeat;
     padding-inline-end: 2.125rem;
@@ -190,7 +274,7 @@ body {
     }
     select:not([multiple], [size]):open {
       border-color: var(--color-accent);
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231f315d' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10 4-4 4 4'/%3E%3C/svg%3E");
+      background-image: var(--select-arrow-open);
     }
     select::picker(select) {
       box-sizing: border-box;
@@ -246,8 +330,7 @@ body {
       inline-size: 1rem;
       block-size: 1rem;
       margin-inline-start: auto;
-      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%231f315d' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E")
-        center / contain no-repeat;
+      background: var(--select-tick) center / contain no-repeat;
     }
     select optgroup {
       color: var(--color-muted);
@@ -303,7 +386,7 @@ body {
     }
     .select-numbers option:checked {
       background: var(--color-accent);
-      color: #fff;
+      color: var(--color-on-accent);
     }
     .select-numbers option::checkmark {
       display: none;
@@ -353,7 +436,7 @@ body {
   }
   .btn:hover {
     border-color: var(--color-accent);
-    background: #f5f7fc;
+    background: var(--color-raise-hover);
     color: var(--color-accent-hover);
   }
   .btn:active:not(:disabled, [aria-disabled='true']) {
@@ -364,12 +447,12 @@ body {
     border-color: var(--color-accent-hover);
     background: var(--color-accent);
     box-shadow: var(--shadow-primary);
-    color: #fff;
+    color: var(--color-on-accent);
   }
   .btn-primary:hover {
     border-color: var(--color-accent-hover);
     background: var(--color-accent-hover);
-    color: #fff;
+    color: var(--color-on-accent);
   }
   .btn-ghost {
     border-color: transparent;
@@ -394,12 +477,13 @@ body {
     border-color: var(--color-gilt);
     background: var(--color-gilt);
     box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.45);
+    color: var(--color-on-gilt);
     font-weight: 700;
   }
   .btn-gilt:hover {
     border-color: #f8d588;
     background: #f8d588;
-    color: var(--color-ink);
+    color: var(--color-on-gilt);
   }
   .btn-sm {
     min-block-size: 2.25rem;
@@ -413,7 +497,7 @@ body {
     border-color: var(--color-line);
     background: transparent;
     box-shadow: none;
-    color: #6d7280;
+    color: var(--color-off);
     cursor: not-allowed;
   }
   .btn-ghost:is(:disabled, [aria-disabled='true']) {
@@ -551,7 +635,7 @@ body {
   }
   .workspace-tab[aria-selected='true'] {
     background: var(--color-accent);
-    color: #fff;
+    color: var(--color-on-accent);
     font-weight: 700;
   }
 
@@ -759,8 +843,8 @@ body {
     border: 1px solid var(--color-line);
     border-radius: 14px;
     background:
-      radial-gradient(90% 90% at 25% 15%, #f3f5ee, transparent),
-      linear-gradient(140deg, #eaf0ea, #d5e2e8);
+      radial-gradient(90% 90% at 25% 15%, var(--color-ground-light), transparent),
+      linear-gradient(140deg, var(--color-ground), var(--color-ground-deep));
   }
 
   /* The angled grid on the ground, for a still scene outside the study (Home, New study, sign-in). */
@@ -768,8 +852,8 @@ body {
     background:
       repeating-linear-gradient(30deg, transparent 0 55px, rgb(120 150 160 / 0.16) 55px 56px),
       repeating-linear-gradient(-30deg, transparent 0 55px, rgb(120 150 160 / 0.16) 55px 56px),
-      radial-gradient(90% 90% at 25% 15%, #f3f5ee, transparent),
-      linear-gradient(140deg, #eaf0ea, #d5e2e8);
+      radial-gradient(90% 90% at 25% 15%, var(--color-ground-light), transparent),
+      linear-gradient(140deg, var(--color-ground), var(--color-ground-deep));
   }
   /* An item's words under its block in a still scene. */
   .still-label {
@@ -809,7 +893,7 @@ body {
   .scene-float {
     border: 1px solid var(--color-line);
     border-radius: 12px;
-    background: rgb(255 255 255 / 0.96);
+    background: color-mix(in srgb, var(--color-raise) 96%, transparent);
     box-shadow: var(--shadow-popover);
   }
   /* One of a few kinds to pick, as a picture and its name around a radio button. */
@@ -870,6 +954,7 @@ body {
   --xy-edge-stroke-selected: var(--color-accent);
   --xy-connectionline-stroke: var(--color-accent);
   --xy-minimap-node-background-color: var(--color-muted);
+  --xy-minimap-background-color: var(--color-raise);
 }
 
 /* Keyboard focus on a node is drawn on its block and label (below), not round its empty box. */
@@ -878,7 +963,7 @@ body {
 }
 
 .react-flow .scene-wire {
-  stroke: #45506b;
+  stroke: var(--color-wire);
   stroke-width: 3;
   stroke-linecap: round;
 }
@@ -908,7 +993,7 @@ body {
 /* The scene (graph-node.tsx, scene-wire.tsx). A focused block is outlined itself, and its label
    too, so the ring follows the drawing rather than an empty box. */
 .scene-label {
-  box-shadow: 0 10px 22px -8px rgb(27 39 68 / 0.4);
+  box-shadow: var(--shadow-label);
 }
 .react-flow .react-flow__node-study.selectable:focus-visible .scene-outline {
   stroke: var(--color-focus);

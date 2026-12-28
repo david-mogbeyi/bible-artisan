@@ -45,7 +45,7 @@ import {
 } from '@/lib/nodes';
 import { listNotes, notesQueryKey } from '@/lib/notes';
 import { useUnsavedWork } from '@/lib/save-status';
-import { BLOCK_STYLE, NODE_PICTURE_NAMES, pictureSrc } from '@/lib/scene';
+import { NODE_PICTURE_NAMES, pictureSrc } from '@/lib/scene';
 import { pairKey, type StudyStep } from '@/lib/steps';
 import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { changeNodePicture } from '@/lib/view-revision';
@@ -238,7 +238,7 @@ function StepContent({
     <>
       <div className="flex flex-wrap items-center justify-between gap-2 text-[13px] text-muted">
         <span>{position}</span>
-        <span className="tag" style={{ background: BLOCK_STYLE[node.type].top }}>
+        <span className="tag" style={{ background: `var(--color-node-${node.type}-soft)` }}>
           {stepName(step)}
         </span>
       </div>
@@ -590,7 +590,7 @@ function PictureChooser({
               title={name}
               aria-disabled={busy}
               onClick={() => void choose(picture)}
-              className="grid aspect-square place-items-center rounded-control border border-line-strong bg-raise hover:bg-white aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-(--color-current)"
+              className="grid aspect-square place-items-center rounded-control border border-line-strong bg-raise hover:bg-raise-hover aria-pressed:border-2 aria-pressed:border-accent aria-pressed:bg-(--color-current)"
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
               <img
@@ -834,7 +834,7 @@ function Questions({
                     aria-hidden="true"
                     className={`mt-px grid size-5 shrink-0 place-items-center rounded-md border ${
                       answered
-                        ? 'border-accent bg-accent text-white'
+                        ? 'border-accent bg-accent text-on-accent'
                         : 'border-line-strong bg-raise'
                     }`}
                   >
