@@ -53,19 +53,19 @@ const NAV = [
   },
 ] as const;
 
+/** The sidebar and the bar over the page; below it, one bar across the top. */
+const DESKTOP_QUERY = '(min-width: 900px)';
 /** From here on there is room for the list of studies beside the page. */
 const SIDEBAR_QUERY = '(min-width: 1240px)';
 
-function subscribeSidebar(onChange: () => void): () => void {
-  const query = window.matchMedia?.(SIDEBAR_QUERY);
-  query?.addEventListener('change', onChange);
-  return () => query?.removeEventListener('change', onChange);
-}
-
-function useSidebar(): boolean {
+function useMedia(query: string): boolean {
   return useSyncExternalStore(
-    subscribeSidebar,
-    () => window.matchMedia?.(SIDEBAR_QUERY)?.matches ?? false,
+    (onChange) => {
+      const media = window.matchMedia?.(query);
+      media?.addEventListener('change', onChange);
+      return () => media?.removeEventListener('change', onChange);
+    },
+    () => window.matchMedia?.(query)?.matches ?? false,
     () => false,
   );
 }
@@ -74,11 +74,12 @@ function Wordmark() {
   return (
     <Link
       href="/"
-      className="flex shrink-0 items-center gap-2.5 rounded-control font-display text-[19px] font-bold tracking-tight text-on-binding no-underline min-[900px]:max-[1239px]:flex-col min-[900px]:max-[1239px]:gap-1 min-[900px]:max-[1239px]:text-center min-[900px]:max-[1239px]:text-[14px] min-[900px]:max-[1239px]:leading-tight"
+      className="flex shrink-0 items-center gap-2 rounded-control text-[15px] font-bold tracking-tight text-ink no-underline"
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
-      <img src="/scene/cairn.webp" alt="" width={40} height={40} className="-my-1" />
-      Bible Artisan
+      <img src="/scene/cairn.webp" alt="" width={28} height={28} />
+      {/* The mark stands for the name on the narrow sidebar. */}
+      <span className="min-[900px]:max-[1239px]:sr-only">Bible Artisan</span>
     </Link>
   );
 }
@@ -96,7 +97,7 @@ function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
         }
         className="place"
       >
-        <Icon aria-hidden="true" className="size-5 shrink-0" />
+        <Icon aria-hidden="true" className="size-[18px] shrink-0" />
         {label}
       </Link>
     </li>
@@ -117,8 +118,8 @@ function SaveIndicator() {
   const { text, icon: Icon } = SAVE_TEXT[status];
   return (
     <p
-      className={`shell-save flex items-center gap-2 rounded-control px-3 py-1.5 text-[13.5px] font-semibold max-[899px]:ml-auto max-[479px]:px-1.5 ${
-        status === 'failed' ? 'bg-danger-soft text-danger' : 'text-on-binding-muted'
+      className={`shell-save flex items-center gap-1.5 rounded-control px-2 py-1 text-[13px] whitespace-nowrap max-[899px]:ml-auto max-[479px]:px-1.5 ${
+        status === 'failed' ? 'bg-danger-soft font-semibold text-danger' : 'text-muted'
       }`}
     >
       <Icon aria-hidden="true" className="size-4" />
@@ -128,10 +129,10 @@ function SaveIndicator() {
 }
 
 /**
- * The signed-in frame around every page (docs/design/design-system.md): one navy spine on the left
- * with everything you can go to (New study, the places, on wide screens your studies), whether work
- * is saved, and Sign out. Below 900 px it is a bar across the top with the places behind Menu. Pages keep
- * their own <main>; the skip link jumps to it.
+ * The signed-in frame around every page (docs/design/design-system.md): a sidebar with the places, on
+ * wide screens your studies, and Sign out; and over the page a bar with Bible search, whether work is
+ * saved, and New study. Below 900 px it is one bar across the top with the places behind Menu. Pages
+ * keep their own <main>; the skip link jumps to it.
  */
 export function AppShell({ me, children }: { me: MeResponse; children: ReactNode }) {
   const pathname = useCurrentPath();
@@ -140,7 +141,8 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
   const open = openOn !== null && openOn === (pathname ?? '');
   const menuId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
-  const sidebar = useSidebar();
+  const desktop = useMedia(DESKTOP_QUERY);
+  const sidebar = useMedia(SIDEBAR_QUERY);
 
   return (
     <div className="shell">
@@ -151,7 +153,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
         Skip to content
       </a>
       <div
-        className="shell-spine"
+        className="shell-side"
         onKeyDown={(event) => {
           if (!open || event.key !== 'Escape' || event.defaultPrevented) return;
           event.preventDefault();
@@ -159,13 +161,13 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
           menuButton.current?.focus();
         }}
       >
-        <header className="shell-bar">
+        <header className="shell-head">
           <Wordmark />
-          <SaveIndicator />
+          {desktop ? null : <SaveIndicator />}
           <button
             type="button"
             ref={menuButton}
-            className="btn btn-sm !border-binding-line !bg-binding-raise !text-on-binding max-[899px]:last:ml-auto max-[899px]:[.shell-save+&]:ml-0 min-[900px]:!hidden"
+            className="btn btn-sm max-[899px]:last:ml-auto max-[899px]:[.shell-save+&]:ml-0 min-[900px]:!hidden"
             aria-expanded={open}
             aria-controls={menuId}
             onClick={() => setOpenOn(open ? null : (pathname ?? ''))}
@@ -179,24 +181,16 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
           </button>
         </header>
         <div className="shell-places">
-          <NewStudyLink />
-          <Link
-            href="/bible"
-            className="flex h-10 items-center gap-2.5 rounded-control border border-binding-line bg-black/15 px-3 text-[14.5px] text-on-binding-muted no-underline transition-colors hover:border-on-binding-muted hover:text-on-binding max-[1239px]:hidden"
-          >
-            <Search aria-hidden="true" className="size-4" />
-            Find a verse or a word
-          </Link>
           <nav aria-label="Main">
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-0.5">
               <NavLinks />
             </ul>
           </nav>
         </div>
         {sidebar ? <StudiesSidebar pathname={pathname ?? ''} /> : null}
-        <div className="shell-account border-t border-binding-line pt-3 max-[899px]:hidden">
+        <div className="shell-account pt-3 max-[899px]:hidden">
           <p
-            className="mb-1 text-on-binding-muted min-[1240px]:truncate min-[1240px]:px-3 min-[1240px]:text-[13px]"
+            className="mb-1 text-muted min-[1240px]:truncate min-[1240px]:px-2.5 min-[1240px]:text-[13px]"
             title={me.email}
           >
             {me.email}
@@ -207,28 +201,45 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
           <nav
             id={menuId}
             aria-label="Menu"
-            className="flex flex-col gap-3 border-t border-binding-line px-3 py-3 min-[900px]:hidden"
+            className="flex flex-col gap-3 border-t border-line px-3 py-3 min-[900px]:hidden"
           >
-            <ul className="flex flex-col gap-1">
+            <ul className="flex flex-col gap-0.5">
               <NavLinks onNavigate={() => setOpenOn(null)} />
             </ul>
             <NewStudyLink />
-            <div className="border-t border-binding-line pt-3">
-              <p className="px-3 pb-1 text-[13px] break-words text-on-binding-muted">{me.email}</p>
+            <div className="border-t border-line pt-3">
+              <p className="px-2.5 pb-1 text-[13px] break-words text-muted">{me.email}</p>
               <SignOut accountId={me.id} />
             </div>
           </nav>
         ) : null}
       </div>
-      {/* An open menu stays over the top of the page, so it closes once the keyboard is in the page.
+      <div className="min-w-0 flex-1">
+        {desktop ? <TopBar /> : null}
+        {/* An open menu stays over the top of the page, so it closes once the keyboard is in the page.
           Not on a click, which would move the page from under the pointer. */}
-      <div
-        id="main"
-        tabIndex={-1}
-        onKeyUp={() => setOpenOn(null)}
-        className="min-w-0 flex-1 outline-none"
+        <div id="main" tabIndex={-1} onKeyUp={() => setOpenOn(null)} className="outline-none">
+          {children}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Over every page: Bible search in the middle, saving and the one thing to start on the right. */
+function TopBar() {
+  return (
+    <div className="shell-top">
+      <Link
+        href="/bible"
+        className="col-start-2 flex h-9 items-center gap-2 rounded-full border border-edge bg-raise px-3.5 text-muted no-underline shadow-(--shadow-control) transition-colors hover:bg-sheet hover:text-ink"
       >
-        {children}
+        <Search aria-hidden="true" className="size-4 shrink-0" />
+        <span className="truncate">Find a verse or a word</span>
+      </Link>
+      <div className="flex items-center justify-end gap-2">
+        <SaveIndicator />
+        <NewStudyLink />
       </div>
     </div>
   );
@@ -236,8 +247,8 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
 
 function NewStudyLink() {
   return (
-    <Link href="/studies/new" className="shell-new btn btn-gilt no-underline">
-      <Plus aria-hidden="true" className="size-4.5" strokeWidth={2.5} />
+    <Link href="/studies/new" className="btn btn-primary no-underline">
+      <Plus aria-hidden="true" className="size-4" />
       New study
     </Link>
   );
@@ -256,21 +267,15 @@ function StudiesSidebar({ pathname }: { pathname: string }) {
   });
   const items = studies.data?.items ?? [];
   return (
-    <aside
-      aria-labelledby={headingId}
-      className="shell-studies flex flex-col gap-1.5 border-t border-binding-line pt-3.5"
-    >
-      <h2
-        id={headingId}
-        className="px-3 !font-sans text-[13px] !font-semibold !tracking-normal text-on-binding-muted"
-      >
+    <aside aria-labelledby={headingId} className="shell-studies flex flex-col gap-1">
+      <h2 id={headingId} className="px-2.5 text-[13px] !tracking-normal text-muted">
         My studies
       </h2>
       {studies.isError ? (
-        <p className="px-3 text-[13.5px] text-on-binding-muted">Couldn&apos;t load them.</p>
+        <p className="px-2.5 text-[13px] text-muted">Couldn&apos;t load them.</p>
       ) : null}
       {studies.data && items.length === 0 ? (
-        <p className="px-3 text-[13.5px] text-on-binding-muted">None yet.</p>
+        <p className="px-2.5 text-[13px] text-muted">None yet.</p>
       ) : null}
       <ul className="flex flex-col gap-0.5">
         {items.map((item) => {
@@ -280,7 +285,7 @@ function StudiesSidebar({ pathname }: { pathname: string }) {
               <Link
                 href={studyHref(item.id)}
                 aria-current={current ? 'page' : undefined}
-                className="place !items-start !py-2 !text-[14.5px] !font-medium aria-[current=page]:!font-bold"
+                className="place !items-start"
               >
                 <StudyFolder studyId={item.id} />
                 <span className="line-clamp-2 min-w-0 break-words">{item.title}</span>
@@ -291,7 +296,7 @@ function StudiesSidebar({ pathname }: { pathname: string }) {
         })}
       </ul>
       {studies.data?.nextCursor ? (
-        <Link href="/studies" className="rounded-control px-3 py-1.5 text-[13.5px] text-on-binding">
+        <Link href="/studies" className="place">
           All studies
         </Link>
       ) : null}
@@ -304,7 +309,7 @@ function OpenQuestions({ studyId }: { studyId: string }) {
   const questions = (graph.data?.nodes ?? []).filter((node) => node.type === 'question');
   if (questions.length === 0) return null;
   return (
-    <ul aria-label="Questions" className="mt-1 mb-2 ml-[23px] border-l border-binding-line pl-2">
+    <ul aria-label="Questions" className="mt-0.5 mb-1.5 ml-[21px] border-l border-line pl-2">
       {questions.slice(0, 8).map((question) => (
         <li key={question.id}>
           <Link
@@ -313,7 +318,7 @@ function OpenQuestions({ studyId }: { studyId: string }) {
               if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
               if (showItem(studyId, question.id)) event.preventDefault();
             }}
-            className="flex items-start gap-2 rounded-control px-2 py-1.5 text-[13.5px] leading-snug text-on-binding-muted no-underline transition-colors hover:bg-white/10 hover:text-on-binding"
+            className="flex items-start gap-2 rounded-control px-2 py-1.5 text-[13px] leading-snug text-muted no-underline transition-colors hover:bg-subtle hover:text-ink"
           >
             <HelpCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
             <span className="line-clamp-2 min-w-0 break-words">{question.label}</span>

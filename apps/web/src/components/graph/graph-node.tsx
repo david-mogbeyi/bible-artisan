@@ -21,7 +21,7 @@ const compactSelector = (state: { transform: [number, number, number] }) =>
  * snapshot), its selection or the 50% zoom line changes. A picture stands on a block coloured by
  * type, with a label under it that says everything in text: type, status or kind, the item's own
  * words, whose it is when it isn't the reader's, "Duplicate", "Branch root" and a collapsed root's
- * "+N hidden" (BIB-60). The selected item has a navy label with a tick, a heavier outline and the
+ * "+N hidden" (BIB-60). The selected item has a black label with a tick, a heavier outline and the
  * word itself. Below 50% zoom the label grows and drops the extras (PRD section 12). On an editable
  * study at full width, two handles start a drag-to-connect (BIB-29) while the item is pointed at or
  * selected: a pointer shortcut whose keyboard path is "Connect…". They are never in the tab order.

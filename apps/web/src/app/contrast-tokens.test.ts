@@ -81,10 +81,8 @@ describe('design token contrast (BIB-53)', () => {
     ['white on accent-hover (primary buttons, pointed at)', white, token('accent-hover')],
     ['ink on current (chosen things)', ink, token('current')],
     ['accent-hover on current (pressed toggles)', token('accent-hover'), token('current')],
-    ['ink on gilt (New study)', ink, token('gilt')],
-    ...['on-binding', 'on-binding-muted'].flatMap((text): Pair[] =>
-      ['binding', 'binding-raise'].map((bg) => [`${text} on ${bg}`, token(text), token(bg)]),
-    ),
+    ['muted on current (the view not chosen)', muted, token('current')],
+    ['muted on subtle (a place pointed at)', muted, token('subtle')],
     ['accent on its tint', accent, token('accent-soft')],
     ['danger on its tint', token('danger'), token('danger-soft')],
     ['ink on Scripture paper', ink, token('verse')],
@@ -98,7 +96,7 @@ describe('design token contrast (BIB-53)', () => {
 
   it.each<Pair>([
     ['muted borders and graph edges on canvas', muted, canvas],
-    ['the ribbon and focus ring on the binding', token('gilt'), token('binding-raise')],
+    ['focus ring on a chosen thing', token('focus'), token('current')],
     ...papers.flatMap((paper): Pair[] => [
       [`control edges on ${paper}`, token('line-strong'), token(paper)],
       [`focus ring on ${paper}`, token('focus'), token(paper)],
