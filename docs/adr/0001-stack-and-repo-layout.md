@@ -824,7 +824,7 @@ The user asked for an ordinary email and password sign-in. This replaces "Avoid 
 
 - 8 to 128 characters, no other composition rule, never trimmed, NFKC-normalized before hashing.
 - A wrong password, an unknown email and an account without a password are one 422 `INVALID_CREDENTIALS`, after the same work. 422 like the code errors, because a 401 tells the web app that its session ended.
-- At most 10 tries per account in 15 minutes, counted in PostgreSQL before the password is checked, then 429 with `Retry-After`. Signing in or choosing a new password clears the count. Someone who knows the email can cause that wait on purpose; "Forgot password?" is the way past it.
+- At most 10 tries per account in 15 minutes, counted in PostgreSQL before the password is checked, then 429 with `Retry-After`. Signing in or choosing a new password clears the count. Someone who knows the email can cause that wait on purpose; "Forgot password?" is the way past it, unless they also keep asking for codes for that email (one a minute), which leaves the owner without a usable one.
 - Sign-up answers 422 `EMAIL_TAKEN` for any existing account, so it does reveal that an email is registered. Accepted for a private app, for a message the user can act on.
 - Sign-up does not prove the email is the user's. Choosing a new password does, and it ends every session of the account, so the owner of an email can always take back an account someone else opened with it.
 
@@ -832,7 +832,7 @@ The user asked for an ordinary email and password sign-in. This replaces "Avoid 
 
 **Accounts from before.** They have no `user_password` row. Sign-up refuses them (otherwise knowing the email would be enough to take the account) and sign-in says to use "Forgot password?", which sets their first password and keeps the account and its studies.
 
-**Before a public launch:** limit sign-ups and codes per client address, which needs the hosting decision; there is no such limit today.
+**Before a public launch:** limit sign-ins, sign-ups and codes per client address, which needs the hosting decision; there is no such limit today. It is also what stops someone from keeping an owner out on purpose, as above.
 
 ## Notes
 
