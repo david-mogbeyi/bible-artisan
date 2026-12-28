@@ -1,11 +1,12 @@
 'use client';
 
+import type { StudyNodeType } from '@bible-artisan/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { BookOpen, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { ApiStatus } from '@/components/api-status';
+import { StillBlock } from '@/components/scene/block';
 import { RequireAuth } from '@/components/require-auth';
 import { ContinueStudying } from '@/components/studies/continue-studying';
 import { RecentStudies } from '@/components/studies/recent-studies';
@@ -53,41 +54,26 @@ export function Home() {
   return (
     <RequireAuth>
       {(me) => (
-        <main className="mx-auto flex max-w-5xl flex-col gap-8 px-5 py-8 sm:px-8 lg:py-12">
-          <header className="flex flex-col gap-1">
-            <p className="section-label">Bible Artisan</p>
-            <h1 className="text-3xl sm:text-3xl">Welcome back</h1>
-            <p className="text-muted">Pick up your study exactly where you left it.</p>
+        <main className="page">
+          <header>
+            <h1>Welcome back</h1>
+            <p className="mt-1 text-muted">Pick up your study exactly where you left it.</p>
           </header>
-          <nav aria-label="Quick actions" className="grid gap-3 sm:grid-cols-2">
-            <Link
-              href="/studies/new"
-              aria-label="New study"
-              className="card group flex items-start gap-3 p-4 text-ink no-underline transition-colors hover:border-line-strong"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-white">
-                <Plus aria-hidden="true" className="size-4" />
-              </span>
-              <span className="flex flex-col">
-                <span className="font-semibold">New study</span>
-                <span className="text-sm text-muted">Start from a passage or a question.</span>
-              </span>
-            </Link>
-            <Link
-              href="/bible"
-              aria-label="Read the Bible"
-              className="card group flex items-start gap-3 p-4 text-ink no-underline transition-colors hover:border-line-strong"
-            >
-              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-subtle text-accent">
-                <BookOpen aria-hidden="true" className="size-4" />
-              </span>
-              <span className="flex flex-col">
-                <span className="font-semibold">Read the Bible</span>
-                <span className="text-sm text-muted">World English Bible, with search.</span>
-              </span>
-            </Link>
-          </nav>
           <ContinueStudying />
+          <nav aria-label="Quick actions" className="grid gap-3 sm:grid-cols-2">
+            <QuickAction
+              href="/studies/new"
+              label="New study"
+              about="Start from a passage or a question."
+              block="question"
+            />
+            <QuickAction
+              href="/bible"
+              label="Read the Bible"
+              about="World English Bible, with search."
+              block="scripture"
+            />
+          </nav>
           <RecentStudies />
           {logout.isError ? (
             <div ref={errorRef} role="alert" tabIndex={-1} className="panel px-3 py-2 text-ink">
@@ -145,5 +131,32 @@ export function Home() {
         </main>
       )}
     </RequireAuth>
+  );
+}
+
+/** A place to go, with the kind of item it starts from. */
+function QuickAction({
+  href,
+  label,
+  about,
+  block,
+}: {
+  href: string;
+  label: string;
+  about: string;
+  block: StudyNodeType;
+}) {
+  return (
+    <Link
+      href={href}
+      aria-label={label}
+      className="card flex min-w-0 items-center gap-4 px-4 py-3 text-ink no-underline transition-colors hover:border-ink"
+    >
+      <StillBlock type={block} className="w-20" />
+      <span className="flex min-w-0 flex-1 flex-col break-words">
+        <span className="text-[17px] font-extrabold">{label}</span>
+        <span className="text-muted">{about}</span>
+      </span>
+    </Link>
   );
 }
