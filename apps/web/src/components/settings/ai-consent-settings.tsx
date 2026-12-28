@@ -60,10 +60,8 @@ export function AiConsentSettings() {
   });
 
   return (
-    <section aria-labelledby="ai-settings-heading" className="card flex flex-col gap-3 p-5">
-      <h2 id="ai-settings-heading" className="text-xl">
-        AI features
-      </h2>
+    <section aria-labelledby="ai-settings-heading" className="settings-section">
+      <h2 id="ai-settings-heading">AI features</h2>
       {consent.isPending ? <p>Loading your AI settings…</p> : null}
       {consent.isError ? (
         <div role="alert" className="flex flex-col gap-2">
