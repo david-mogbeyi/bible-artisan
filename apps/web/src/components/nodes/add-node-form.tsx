@@ -21,6 +21,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { addProblemText, isLifecycleRefusal, useAddNode } from '@/lib/add-node';
 import { classifyError, REFERENCE_ERROR_COPY } from '@/lib/api-errors';
 import { fetchTranslations, resolveReference, TRANSLATIONS_QUERY_KEY } from '@/lib/bible';
+import { pictureSrc } from '@/lib/scene';
 import {
   EMPTY_SOURCE,
   type FieldErrors,
@@ -212,7 +213,7 @@ export function AddNodeForm({
   return (
     <section
       aria-labelledby={`${ids.form}-heading`}
-      className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
+      className="well flex flex-col gap-4 !p-4"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -233,9 +234,9 @@ export function AddNodeForm({
       >
         <fieldset className="flex flex-col gap-2">
           <legend className="font-medium">Type</legend>
-          <div className="flex flex-wrap gap-4">
+          <div className="grid grid-cols-2 gap-2">
             {STUDY_NODE_TYPES.map((option) => (
-              <label key={option} className="flex items-center gap-2">
+              <label key={option} className="pick">
                 <input
                   ref={option === type ? checkedType : undefined}
                   type="radio"
@@ -248,6 +249,8 @@ export function AddNodeForm({
                     setProblem(null);
                   }}
                 />
+                {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
+                <img src={pictureSrc(option)} alt="" width={28} height={28} className="-my-1" />
                 {NODE_TYPE_NAMES[option]}
               </label>
             ))}
