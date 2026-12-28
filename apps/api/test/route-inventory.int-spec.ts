@@ -55,6 +55,56 @@ const ROUTES: Record<string, Access> = {
     access: 'private',
     crossUserTest: { file: OWNER_ISOLATION, test: 'GET /v1/me returns only the signed-in user' },
   },
+  // The account's own settings act only on the session's user.
+  'GET /v1/me/security': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "lists and signs out only the signed-in user's own devices",
+    },
+  },
+  'PUT /v1/me/password': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "changes only the signed-in user's password, and signs out only their other devices",
+    },
+  },
+  'POST /v1/me/email/start': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: 'moves only the signed-in user to the email the code went to',
+    },
+  },
+  'PUT /v1/me/email': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: 'moves only the signed-in user to the email the code went to',
+    },
+  },
+  'POST /v1/me/email/confirm': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "confirms only the signed-in user's own email",
+    },
+  },
+  'DELETE /v1/me/devices': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "lists and signs out only the signed-in user's own devices",
+    },
+  },
+  'DELETE /v1/me/devices/:deviceId': {
+    access: 'private',
+    crossUserTest: {
+      file: 'account-settings.int-spec.ts',
+      test: "lists and signs out only the signed-in user's own devices",
+    },
+  },
   // Account deletion (BIB-48) acts only on the session's own account: another user keeps theirs.
   'DELETE /v1/me': {
     access: 'private',

@@ -11,7 +11,8 @@ import { parseBody } from '../../common/validation/parse-body';
 import { ENV } from '../../config/config.module';
 import type { Env } from '../../config/env';
 import { AuthService } from './auth.service';
-import { PasswordAuthService } from './password-auth.service';
+import { deviceLabel } from './device-label';
+import { PasswordAuthService, type SignInClient } from './password-auth.service';
 import { Public } from './public.decorator';
 import { clearSessionCookie, readSessionToken, serializeSessionCookie } from './session-cookie';
 import { SESSION_ABSOLUTE_TTL_MS, SessionService } from './session.service';
@@ -22,6 +23,11 @@ interface CookieRequest {
 interface HeaderResponse {
   setHeader(name: string, value: string): void;
 }
+
+const clientOf = (req: CookieRequest): SignInClient => ({
+  presentedToken: readSessionToken(req.headers.cookie),
+  deviceLabel: deviceLabel(req.headers['user-agent']),
+});
 
 /** Sign-up, sign-in and sign-out (FR-AUTH-001/002). Public: these establish the session. */
 @Public()
@@ -43,8 +49,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: HeaderResponse,
   ): Promise<MeResponse> {
     const { email, password } = parseBody(passwordSignUpRequestSchema, body);
-    const presented = readSessionToken(req.headers.cookie);
-    const { user, token } = await this.passwords.signUp(email, password, presented);
+    const { user, token } = await this.passwords.signUp(email, password, clientOf(req));
     this.setSession(res, token);
     return user;
   }
@@ -58,8 +63,7 @@ export class AuthController {
     @Res({ passthrough: true }) res: HeaderResponse,
   ): Promise<MeResponse> {
     const { email, password } = parseBody(passwordSignInRequestSchema, body);
-    const presented = readSessionToken(req.headers.cookie);
-    const { user, token } = await this.passwords.signIn(email, password, presented);
+    const { user, token } = await this.passwords.signIn(email, password, clientOf(req));
     this.setSession(res, token);
     return user;
   }
@@ -77,7 +81,7 @@ export class AuthController {
       challengeId,
       code,
       password,
-      readSessionToken(req.headers.cookie),
+      clientOf(req),
     );
     this.setSession(res, token);
     return user;

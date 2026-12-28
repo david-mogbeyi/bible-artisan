@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSaveStatus, trackWrite } from '@/lib/save-status';
@@ -8,7 +9,10 @@ import { jsonResponse, renderWithQuery } from '@/test/render';
 import { AppShell } from './app-shell';
 
 let pathname: string;
-vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ replace: vi.fn() }),
+}));
 
 const ME = {
   id: '0b7c0a8e-5d7b-4c1e-9a3f-2f7e1c9d4b60',
@@ -115,14 +119,57 @@ describe('AppShell', () => {
       'page',
     );
     expect(within(nav).getByRole('link', { name: 'New study' })).toBeTruthy();
+    expect(within(nav).getByRole('button', { name: 'Sign out' })).toBeTruthy();
     // Going somewhere closes it.
     pathname = '/settings';
     view.rerender(
-      <AppShell me={ME}>
-        <main />
-      </AppShell>,
+      <QueryClientProvider client={view.queryClient}>
+        <AppShell me={ME}>
+          <main />
+        </AppShell>
+      </QueryClientProvider>,
     );
     expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
+  });
+
+  it('closes the menu on Escape, back to Menu, and once the keyboard is in the page', () => {
+    stubWidth(false);
+    shell();
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    const nav = () => screen.queryByRole('navigation', { name: 'Menu' });
+    fireEvent.click(menu);
+    expect(within(nav()!).getByText(ME.email)).toBeTruthy();
+    fireEvent.keyDown(within(nav()!).getByRole('link', { name: 'Home' }), { key: 'Escape' });
+    expect(nav()).toBeNull();
+    expect(document.activeElement).toBe(menu);
+    fireEvent.click(menu);
+    const page = document.getElementById('main')!;
+    // A click leaves it, so that the page does not move from under the pointer.
+    act(() => page.focus());
+    fireEvent.click(page);
+    expect(nav()).toBeTruthy();
+    fireEvent.keyUp(page, { key: 'Tab' });
+    expect(nav()).toBeNull();
+  });
+
+  it('keeps every place in one list, and marks Studies as where an open study is', () => {
+    stubWidth(false);
+    shell();
+    const main = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(
+      main
+        .getAllByRole('link')
+        .map((link) => [
+          link.textContent,
+          link.getAttribute('href'),
+          link.getAttribute('aria-current'),
+        ]),
+    ).toStrictEqual([
+      ['Home', '/', null],
+      ['Studies', '/studies', 'true'],
+      ['Bible', '/bible', null],
+      ['Settings', '/settings', null],
+    ]);
   });
 
   it('says Saved only after the server confirmed, and says when it did not', () => {

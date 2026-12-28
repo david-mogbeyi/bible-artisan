@@ -431,12 +431,7 @@ function ScriptureContent({
 function SourceUrl({ url }: { url: string }) {
   if (!httpUrlSchema.safeParse(url).success) return <>{url}</>;
   return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer nofollow"
-      className="text-link underline"
-    >
+    <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="link">
       {url} <span className="sr-only">(opens in a new tab)</span>
     </a>
   );
@@ -702,12 +697,12 @@ function EditNode({
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <p>{problem.text}</p>
           {problem.retry ? (
-            <button type="button" onClick={() => void save(true)} className="underline">
+            <button type="button" onClick={() => void save(true)} className="link">
               Retry
             </button>
           ) : null}
           {problem.reload ? (
-            <button type="button" onClick={() => void reloadNode()} className="underline">
+            <button type="button" onClick={() => void reloadNode()} className="link">
               Reload
             </button>
           ) : null}

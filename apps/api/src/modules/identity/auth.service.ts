@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { literal, Op, QueryTypes, type Transaction } from 'sequelize';
+import { literal, Op, QueryTypes, type Transaction, UniqueConstraintError } from 'sequelize';
 import {
   AccountDeletedError,
+  EmailTakenError,
   OtpError,
   RateLimitedError,
   UnauthenticatedError,
@@ -17,6 +18,7 @@ import {
   type OtpProvider,
   type OtpVerifyResult,
 } from './otp/otp-provider';
+import { PasswordAuthService, type SignInClient } from './password-auth.service';
 import { hashPassword } from './password-hash';
 import { SessionService } from './session.service';
 
@@ -33,10 +35,10 @@ export interface SignedInUser {
 }
 
 /**
- * Everything an emailed code is asked for (PRD §29): choosing a new password and confirming an
- * account deletion. Signing in is `PasswordAuthService`. Codes are sent and checked by the managed
- * provider; this service enforces the PRD's limits in PostgreSQL (`auth_challenge`). Provider calls
- * never run inside a transaction.
+ * Everything an emailed code is asked for (PRD §29): choosing a new password, confirming or changing
+ * the account's email, and confirming an account deletion. Signing in is `PasswordAuthService`. Codes
+ * are sent and checked by the managed provider; this service enforces the PRD's limits in PostgreSQL
+ * (`auth_challenge`). Provider calls never run inside a transaction.
  */
 @Injectable()
 export class AuthService {
@@ -44,6 +46,7 @@ export class AuthService {
     @Inject(DATABASE) private readonly db: Database,
     @Inject(OTP_PROVIDER) private readonly provider: OtpProvider,
     private readonly sessions: SessionService,
+    private readonly passwords: PasswordAuthService,
   ) {}
 
   /** `email` is already normalized by the contract schema (trimmed, lower-cased). */
@@ -126,7 +129,7 @@ export class AuthService {
     challengeId: string,
     code: string,
     password: string,
-    presentedToken: string | undefined,
+    client: SignInClient,
   ): Promise<{ user: SignedInUser; token: string }> {
     const now = new Date();
     const { challenge, result } = await this.checkCode(challengeId, code, now);
@@ -142,15 +145,100 @@ export class AuthService {
         { transaction },
       );
       await this.sessions.revokeAll(user.id, transaction, now);
-      if (presentedToken) await this.sessions.revoke(presentedToken, transaction, now);
-      const { token } = await this.sessions.create(user.id, transaction, now);
+      if (client.presentedToken) {
+        await this.sessions.revoke(client.presentedToken, transaction, now);
+      }
+      const { token } = await this.sessions.create(user.id, transaction, now, client.deviceLabel);
       return { user, token };
     });
   }
 
   /**
+   * Emails a code to the address the signed-in user wants to change to. Asks for the password first,
+   * so a device left signed in is not enough to take the account over.
+   */
+  async startEmailChange(
+    userId: string,
+    email: string,
+    password: string,
+  ): Promise<{ challengeId: string; expiresAt: Date; resendAvailableAt: Date }> {
+    await this.passwords.verifyOwn(userId, password);
+    if ((await User.count({ where: { normalizedEmail: email } })) > 0) throw new EmailTakenError();
+    return this.start(email);
+  }
+
+  /**
+   * Moves the account to the email `code` was sent to. The password is asked for again: anyone can
+   * have a code sent to their own address (`start` is public), so the code alone proves only that.
+   */
+  async changeEmail(
+    userId: string,
+    challengeId: string,
+    code: string,
+    password: string,
+  ): Promise<SignedInUser> {
+    const passwordHash = await this.passwords.verifyOwn(userId, password);
+    const now = new Date();
+    const { challenge, result } = await this.checkCode(challengeId, code, now);
+    try {
+      return await this.db.transaction(async (transaction) => {
+        await this.consume(challengeId, now, transaction);
+        await this.passwords.holdPassword(userId, passwordHash, 'UPDATE', transaction);
+        const [user] = await this.db.query<SignedInUser>(
+          `UPDATE "user" SET normalized_email = $2, auth_subject = $3 WHERE id = $1
+           RETURNING id, normalized_email AS email, display_name AS "displayName", timezone`,
+          {
+            bind: [userId, challenge.normalizedEmail, result.subject],
+            type: QueryTypes.SELECT,
+            transaction,
+          },
+        );
+        if (!user) throw new UnauthenticatedError();
+        return user;
+      });
+    } catch (error) {
+      // Someone made an account with that email while the code was on its way.
+      if (error instanceof UniqueConstraintError) throw new EmailTakenError();
+      throw error;
+    }
+  }
+
+  /**
+   * Records that the account's email is the user's own: signing up never asks. `auth_subject`, the
+   * provider's id for a proven address, is that record.
+   */
+  async confirmEmail(userId: string, challengeId: string, code: string): Promise<void> {
+    const user = await User.findOne({ where: { id: userId, deletionRequestedAt: null } });
+    if (!user) throw new UnauthenticatedError();
+    const now = new Date();
+    const email = user.normalizedEmail;
+    const { result } = await this.checkCode(challengeId, code, now, email);
+    await this.db.transaction(async (transaction) => {
+      await this.consume(challengeId, now, transaction);
+      // Only while the email is still the one the code went to.
+      const [confirmed] = await User.update(
+        { authSubject: result.subject },
+        { where: { id: userId, normalizedEmail: email, deletionRequestedAt: null }, transaction },
+      );
+      if (confirmed === 0) throw new OtpError('OTP_EXPIRED');
+    });
+  }
+
+  /**
+   * Spends a code that was right. Only one of several calls at once can. First in every
+   * transaction, so they all lock the code before the account.
+   */
+  private async consume(challengeId: string, now: Date, transaction: Transaction): Promise<void> {
+    const [consumed] = await AuthChallenge.update(
+      { consumedAt: now },
+      { where: { id: challengeId, consumedAt: null }, transaction },
+    );
+    if (consumed === 0) throw new OtpError('OTP_EXPIRED');
+  }
+
+  /**
    * Consumes a challenge whose code was right, and creates or resumes the account of the email it
-   * was sent to. Only one of several concurrent calls can consume it.
+   * was sent to.
    */
   private async redeem(
     challenge: AuthChallenge,
@@ -158,11 +246,7 @@ export class AuthService {
     now: Date,
     transaction: Transaction,
   ): Promise<SignedInUser> {
-    const [consumed] = await AuthChallenge.update(
-      { consumedAt: now },
-      { where: { id: challenge.id, consumedAt: null }, transaction },
-    );
-    if (consumed === 0) throw new OtpError('OTP_EXPIRED');
+    await this.consume(challenge.id, now, transaction);
 
     // The verified email is the identity: create or resume, recording the provider subject. An
     // account whose deletion was confirmed (or that matches a deletion tombstone, e.g. after a
@@ -199,11 +283,7 @@ export class AuthService {
     const now = new Date();
     await this.checkCode(challengeId, code, now, user.normalizedEmail);
     return this.db.transaction(async (transaction) => {
-      const [consumed] = await AuthChallenge.update(
-        { consumedAt: now },
-        { where: { id: challengeId, consumedAt: null }, transaction },
-      );
-      if (consumed === 0) throw new OtpError('OTP_EXPIRED');
+      await this.consume(challengeId, now, transaction);
       // Mark the account and write its tombstone in one statement; a concurrent confirmation
       // that already marked it finds nothing to update and is refused like a signed-out request.
       // AI is switched off in the same write (BIB-40's account switch, a revision bump like any

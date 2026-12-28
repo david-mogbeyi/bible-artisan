@@ -1,6 +1,17 @@
 'use client';
 
 import type { PaneName } from '@bible-artisan/contracts';
+import {
+  BookOpen,
+  Footprints,
+  History,
+  Info,
+  LayoutList,
+  type LucideIcon,
+  NotebookPen,
+  Pencil,
+  Sparkles,
+} from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef, useState } from 'react';
 import { useGraphViewStore } from '@/lib/graph-store';
 
@@ -23,10 +34,21 @@ export const WORKSPACE_TAB_LABELS: Record<WorkspaceTab, string> = {
   items: 'Nodes',
   summary: 'Summary',
   thread: 'Thread',
-  study: 'Study',
+  study: 'Details',
 };
 
-/** The saved pane each tab is (BIB-34). The Study tab is never where a study resumes. */
+/** Each tab's picture, and what is in it, for anyone who points at it. */
+const TAB_ABOUT: Record<WorkspaceTab, { icon: LucideIcon; title: string }> = {
+  step: { icon: Footprints, title: 'The step you are on, and what it changed' },
+  read: { icon: BookOpen, title: 'Read the Bible beside your study' },
+  notes: { icon: NotebookPen, title: 'Write and find your notes' },
+  items: { icon: LayoutList, title: 'Every node in the study: add, open and edit' },
+  summary: { icon: Sparkles, title: 'A summary of where the study stands' },
+  thread: { icon: History, title: 'Everything that happened, newest first' },
+  study: { icon: Info, title: 'Title, tags, export, archive and delete' },
+};
+
+/** The saved pane each tab is (BIB-34). The Details tab is never where a study resumes. */
 export const PANE_OF_TAB: Partial<Record<WorkspaceTab, PaneName>> = {
   step: 'graph',
   read: 'reader',
@@ -52,7 +74,7 @@ export const panelId = (base: string, tab: WorkspaceTab) => `${base}-panel-${tab
 /**
  * The WAI-ARIA tab list for the study's side panel. Automatic activation:
  * Left/Right (wrapping), Home and End move focus and select; only the selected tab is in the Tab
- * order. `unsaved` names tabs holding unsaved work, in text (never colour alone).
+ * order. `unsaved` names tabs holding unsaved work: a pencil on the tab, and words for a screen reader.
  */
 export function WorkspaceTabList({
   idBase,
@@ -126,14 +148,16 @@ export function WorkspaceTabList({
       role="tablist"
       aria-label="Study workspace"
       onKeyDown={onKeyDown}
-      className={`flex flex-wrap gap-x-px gap-y-1 min-[1240px]:gap-x-1 ${
+      className={`flex flex-wrap gap-0.5 ${
         narrow
-          ? `${sticky ? 'sticky top-[var(--shell-header-height)] z-20 ' : ''}-mx-3 border-b border-line bg-canvas px-3 py-2`
-          : ''
+          ? `${sticky ? 'sticky top-[var(--shell-header-height)] z-20 ' : ''}-mx-3 border-b border-line bg-surface px-2 py-1.5`
+          : 'card shrink-0 p-1'
       }`}
     >
       {WORKSPACE_TABS.map((tab) => {
         const isSelected = tab === selected;
+        const { icon: Icon, title } = TAB_ABOUT[tab];
+        const isUnsaved = unsaved.has(tab);
         return (
           <button
             key={tab}
@@ -148,10 +172,17 @@ export function WorkspaceTabList({
             aria-selected={isSelected}
             tabIndex={isSelected ? 0 : -1}
             onClick={() => onSelect(tab)}
+            title={isUnsaved ? `${title}. Unsaved work here.` : title}
             className="workspace-tab"
           >
+            <Icon aria-hidden="true" className="size-[18px]" />
             {WORKSPACE_TAB_LABELS[tab]}
-            {unsaved.has(tab) ? <span> (unsaved)</span> : null}
+            {isUnsaved ? (
+              <span className="absolute top-0.5 right-0.5 grid size-[18px] place-items-center rounded-full bg-gilt text-ink">
+                <Pencil aria-hidden="true" className="size-2.5" strokeWidth={3} />
+                <span className="sr-only"> (unsaved)</span>
+              </span>
+            ) : null}
           </button>
         );
       })}

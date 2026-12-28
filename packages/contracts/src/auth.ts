@@ -74,6 +74,61 @@ export const passwordResetRequestSchema = z.object({
 
 export type PasswordResetRequest = z.infer<typeof passwordResetRequestSchema>;
 
+/** A password being checked, not chosen: only that something was typed. */
+const typedPasswordSchema = passwordSignInRequestSchema.shape.password;
+
+/** `PUT /me/password`. */
+export const changePasswordRequestSchema = z.object({
+  currentPassword: typedPasswordSchema,
+  newPassword: newPasswordSchema,
+});
+
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+
+/** `POST /me/email/start`: a code for the new address. */
+export const startEmailChangeRequestSchema = z.object({
+  email: emailSchema,
+  password: typedPasswordSchema,
+});
+
+export type StartEmailChangeRequest = z.infer<typeof startEmailChangeRequestSchema>;
+
+/** `PUT /me/email`: the new address is the one the code was sent to. */
+export const changeEmailRequestSchema = z.object({
+  challengeId: z.uuid(),
+  code: otpCodeSchema,
+  password: typedPasswordSchema,
+});
+
+export type ChangeEmailRequest = z.infer<typeof changeEmailRequestSchema>;
+
+/** `POST /me/email/confirm`: a code sent to the account's own email. */
+export const confirmEmailRequestSchema = z.object({ challengeId: z.uuid(), code: otpCodeSchema });
+
+export type ConfirmEmailRequest = z.infer<typeof confirmEmailRequestSchema>;
+
+/** One place the account is signed in. `label` is e.g. "Chrome on Mac"; null when unknown. */
+export const signedInDeviceSchema = z.object({
+  id: z.uuid(),
+  label: z.string().nullable(),
+  signedInAt: z.iso.datetime(),
+  lastSeenAt: z.iso.datetime(),
+  current: z.boolean(),
+});
+
+export type SignedInDevice = z.infer<typeof signedInDeviceSchema>;
+
+/** `GET /me/security`. */
+export const accountSecurityResponseSchema = z.object({
+  /** A code sent to the account's email has been entered at least once. Signing up does not ask. */
+  emailConfirmed: z.boolean(),
+  /** False for an account that signed in with emailed codes and never chose a password. */
+  hasPassword: z.boolean(),
+  devices: z.array(signedInDeviceSchema),
+});
+
+export type AccountSecurityResponse = z.infer<typeof accountSecurityResponseSchema>;
+
 export const meResponseSchema = z.object({
   id: z.uuid(),
   email: z.string(),

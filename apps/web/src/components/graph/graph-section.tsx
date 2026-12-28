@@ -35,7 +35,19 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { SceneDefs } from '@/components/scene/block';
-import { Maximize, Minus, Pause, Play, Plus, ScanSearch } from 'lucide-react';
+import {
+  Crosshair,
+  LayoutGrid,
+  Link2,
+  List,
+  Maximize,
+  Minus,
+  Pause,
+  Play,
+  Plus,
+  ScanSearch,
+  Workflow,
+} from 'lucide-react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
@@ -190,6 +202,7 @@ export function GraphSection({
   openedNodeId = null,
   steps = NO_STEPS,
   tools = null,
+  onAdd,
 }: {
   study: StudyResponse;
   /** Re-reads the study (the locked alert's Reload). */
@@ -202,6 +215,8 @@ export function GraphSection({
   steps?: readonly StudyStep[];
   /** Undo and redo: beside the canvas's own tools, and there when the canvas isn't. */
   tools?: ReactNode;
+  /** Opens the form that adds an item (it lives beside the scene, in the Items tab). */
+  onAdd?: () => void;
 }) {
   const headingId = useId();
   const graph = useQuery({
@@ -209,7 +224,11 @@ export function GraphSection({
     queryFn: () => fetchGraph(study.id),
   });
   return (
-    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col gap-2">
+    <section
+      aria-labelledby={headingId}
+      // The scene never shrinks into the path under it: in a short window the sheet scrolls.
+      className="flex min-h-0 flex-1 flex-col gap-2 has-[.scene-stage]:min-h-fit"
+    >
       <h2 id={headingId} className="sr-only">
         Graph
       </h2>
@@ -219,7 +238,7 @@ export function GraphSection({
           {graph.isError ? (
             <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
               <p>{GRAPH_COPY.refreshFailed}</p>
-              <button type="button" onClick={() => void graph.refetch()} className="underline">
+              <button type="button" onClick={() => void graph.refetch()} className="link">
                 Retry
               </button>
             </div>
@@ -231,6 +250,12 @@ export function GraphSection({
                 {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
                 <img src="/scene/book.webp" alt="" width={180} height={180} />
                 <p className="font-semibold">{GRAPH_COPY.empty}</p>
+                {onAdd && study.lifecycle === 'active' ? (
+                  <button type="button" onClick={onAdd} className="btn btn-primary mt-2">
+                    <Plus aria-hidden="true" className="size-4" />
+                    Add node
+                  </button>
+                ) : null}
               </div>
             </>
           ) : (
@@ -243,6 +268,7 @@ export function GraphSection({
                 openedNodeId={openedNodeId}
                 steps={steps}
                 tools={tools}
+                onAdd={onAdd}
               />
             </ReactFlowProvider>
           )}
@@ -285,6 +311,7 @@ function GraphCanvas({
   openedNodeId,
   steps,
   tools,
+  onAdd,
 }: {
   study: StudyResponse;
   graph: GraphResponse;
@@ -293,6 +320,7 @@ function GraphCanvas({
   openedNodeId: string | null | undefined;
   steps: readonly StudyStep[];
   tools: ReactNode;
+  onAdd: (() => void) | undefined;
 }) {
   const store = useGraphViewStore();
   const flow = useReactFlow();
@@ -878,9 +906,12 @@ function GraphCanvas({
 
   const playable = steps.length > 1;
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2" onKeyDown={onKeyDown}>
+    <div
+      className="flex min-h-0 flex-1 flex-col gap-2 has-[.scene-stage]:min-h-fit"
+      onKeyDown={onKeyDown}
+    >
       <div className="flex flex-wrap items-center gap-2">
-        <div role="group" aria-label="View" className="flex items-center gap-1.5">
+        <div role="group" aria-label="View" className="segmented">
           {(['graph', 'list'] as const).map((mode) => (
             <button
               key={mode}
@@ -889,6 +920,11 @@ function GraphCanvas({
               onClick={() => switchView(mode)}
               className="btn btn-sm"
             >
+              {mode === 'graph' ? (
+                <Workflow aria-hidden="true" className="size-4" />
+              ) : (
+                <List aria-hidden="true" className="size-4" />
+              )}
               {mode === 'graph' ? 'Graph' : 'List'}
             </button>
           ))}
@@ -897,7 +933,7 @@ function GraphCanvas({
         <div
           role="toolbar"
           aria-label="Graph tools"
-          className="flex flex-wrap items-center gap-1.5 min-[900px]:ml-auto"
+          className="graph-tools flex flex-wrap items-center gap-1.5 min-[900px]:ml-auto"
         >
           {focus ? (
             <>
@@ -929,6 +965,7 @@ function GraphCanvas({
               }
               className="btn btn-sm"
             >
+              <Crosshair aria-hidden="true" className="size-4" />
               Focus
             </button>
           )}
@@ -948,6 +985,7 @@ function GraphCanvas({
                 }
                 className="btn btn-sm"
               >
+                <Link2 aria-hidden="true" className="size-4" />
                 Connect…
               </button>
               {connectReason ? (
@@ -966,6 +1004,7 @@ function GraphCanvas({
               onClick={startTidy}
               className="btn btn-sm"
             >
+              <LayoutGrid aria-hidden="true" className="size-4" />
               {GRAPH_COPY.tidy}
             </button>
           ) : null}
@@ -1044,6 +1083,12 @@ function GraphCanvas({
               }}
             />
           </Popover>
+          {editable && onAdd ? (
+            <button type="button" onClick={onAdd} className="btn btn-sm btn-primary">
+              <Plus aria-hidden="true" className="size-4" />
+              Add node
+            </button>
+          ) : null}
         </div>
       </div>
       <p role="status" aria-live="polite" className="sr-only">
@@ -1067,7 +1112,7 @@ function GraphCanvas({
           <button
             type="button"
             onClick={() => store.getState().setSoloBranch(null)}
-            className="underline"
+            className="link"
           >
             Show all
           </button>
@@ -1084,7 +1129,7 @@ function GraphCanvas({
                 store.getState().setFocus(null);
                 setLargeNotice(false);
               }}
-              className="underline"
+              className="link"
             >
               Show all
             </button>
@@ -1110,7 +1155,7 @@ function GraphCanvas({
         >
           <p id={readOnlyId}>{GRAPH_COPY.locked}</p>
           {onReload ? (
-            <button type="button" onClick={() => void onReload()} className="underline">
+            <button type="button" onClick={() => void onReload()} className="link">
               Reload
             </button>
           ) : null}
@@ -1146,12 +1191,7 @@ function GraphCanvas({
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <p role="status">{arrangeMessage}</p>
           {lastArrangement && movable ? (
-            <button
-              type="button"
-              ref={undoArrangeButton}
-              onClick={undoArrange}
-              className="underline"
-            >
+            <button type="button" ref={undoArrangeButton} onClick={undoArrange} className="link">
               Undo arrangement
             </button>
           ) : null}
@@ -1180,7 +1220,7 @@ function GraphCanvas({
               {replay ? null : (
                 <ul
                   aria-label="In this study"
-                  className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap gap-x-4 gap-y-0.5 rounded-control border border-ink bg-raise px-3 py-1.5 text-[13px] font-semibold shadow-press max-[899px]:hidden"
+                  className="pointer-events-none max-w-[calc(100%-12.5rem)] absolute top-3 left-3 z-10 flex flex-wrap gap-x-4 gap-y-0.5 scene-float px-3.5 py-1.5 text-[13.5px] font-semibold max-[1099px]:hidden"
                 >
                   {counts.map((text) => (
                     <li key={text}>{text}</li>
@@ -1193,7 +1233,7 @@ function GraphCanvas({
                   aria-label={GRAPH_COPY.play}
                   className="absolute top-3 right-3 z-10 flex flex-wrap items-center justify-end gap-2"
                 >
-                  <p className="rounded-control border border-ink bg-raise px-3 py-1.5 text-[13px] font-semibold shadow-press">
+                  <p className="scene-float px-3 py-1.5 text-[13.5px] font-semibold">
                     Step {replayIndex + 1} of {steps.length}. Later nodes are hidden.
                   </p>
                   <button
@@ -1223,7 +1263,7 @@ function GraphCanvas({
                     setAnnouncement('');
                     store.getState().setReplay({ index: 0, playing: true });
                   }}
-                  className="btn btn-primary absolute top-3 right-3 z-10"
+                  className="btn absolute top-3 right-3 z-10 !shadow-popover"
                 >
                   <Play aria-hidden="true" className="size-3.5 fill-current" />
                   {GRAPH_COPY.play}
@@ -1380,7 +1420,7 @@ function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
     <div
       role="toolbar"
       aria-label="Zoom"
-      className="absolute right-3 bottom-3 z-10 flex items-center rounded-control border border-ink bg-raise p-0.5 shadow-press"
+      className="absolute right-3 bottom-3 z-10 scene-float flex items-center p-0.5"
     >
       <button
         type="button"
@@ -1429,14 +1469,14 @@ function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
 /** What the blocks mean, in pictures and words. */
 function SceneKey() {
   return (
-    <details className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-control border border-ink bg-raise shadow-press max-[899px]:hidden">
+    <details className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] scene-float max-[899px]:hidden">
       <summary className="cursor-pointer px-3 py-1.5 text-[13px] font-semibold">Key</summary>
       <ul className="grid grid-cols-2 gap-x-4 gap-y-1 px-3 pb-2.5 text-[13px]">
         {STUDY_NODE_TYPES.map((type) => (
           <li key={type} className="flex items-center gap-2">
             <span
               aria-hidden="true"
-              className="grid size-7 shrink-0 place-items-center rounded-md border border-ink"
+              className="grid size-7 shrink-0 place-items-center rounded-lg"
               style={{ background: BLOCK_STYLE[type].top }}
             >
               {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
@@ -1485,12 +1525,12 @@ function LayoutIndicator({
         {text}
       </p>
       {status.state === 'failed' ? (
-        <button type="button" onClick={onRetry} className="underline">
+        <button type="button" onClick={onRetry} className="link">
           Retry
         </button>
       ) : null}
       {status.state === 'conflict' ? (
-        <button type="button" onClick={onReload} className="underline">
+        <button type="button" onClick={onReload} className="link">
           Reload
         </button>
       ) : null}

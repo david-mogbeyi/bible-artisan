@@ -1,15 +1,11 @@
-import 'fake-indexeddb/auto';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { clearOfflineQueue, listQueued, queueNoteSave } from '@/lib/offline-queue';
 import { invalidateLibrary } from '@/lib/studies';
-import { captureDownloads } from '@/test/downloads';
 import { expectNoA11yViolations } from '@/test/axe';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
-import { Home, SIGN_OUT_UNSYNCED } from './home';
+import { Home } from './home';
 
-const replace = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
 
 const ME = {
   id: '0b7c0a8e-5d7b-4c1e-9a3f-2f7e1c9d4b60',
@@ -17,9 +13,7 @@ const ME = {
   displayName: null,
   timezone: 'UTC',
 };
-const SIGN_OUT_ERROR = "You're still signed in. Something went wrong signing out. Try again.";
 
-let logoutResponses: Array<Response | Error>;
 let recentResponses: Array<Response | Error>;
 let resumeResponses: Response[];
 let fetchMock: ReturnType<typeof vi.fn>;
@@ -80,22 +74,10 @@ function resumeOf(studyId: string, overrides: object = {}) {
 }
 
 beforeEach(() => {
-  replace.mockReset();
-  logoutResponses = [];
   recentResponses = [];
   resumeResponses = [];
   fetchMock = vi.fn((input: string) => {
     if (input.endsWith('/me')) return Promise.resolve(jsonResponse(200, ME));
-    if (input.endsWith('/health')) {
-      return Promise.resolve(
-        jsonResponse(200, {
-          status: 'ok',
-          database: 'up',
-          migrations: 'current',
-          corpus: 'ready',
-        }),
-      );
-    }
     if (input.includes('/studies?')) {
       const next = recentResponses.shift() ?? jsonResponse(200, EMPTY_LIBRARY);
       return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
@@ -103,11 +85,6 @@ beforeEach(() => {
     if (input.includes('/resume')) {
       const id = /\/studies\/([^/]+)\/resume/.exec(input)?.[1] ?? '';
       return Promise.resolve(resumeResponses.shift() ?? jsonResponse(200, resumeOf(id)));
-    }
-    if (input.endsWith('/auth/logout')) {
-      const next = logoutResponses.shift();
-      if (!next) throw new Error('unexpected logout call');
-      return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
     }
     throw new Error(`unexpected fetch ${input}`);
   });
@@ -120,111 +97,9 @@ afterEach(() => {
 
 async function renderSignedIn() {
   const rendered = renderWithQuery(<Home />);
-  await screen.findByText('Signed in as reader@example.test');
-  await screen.findByText('API ok · database up');
+  await screen.findByText('reader@example.test');
   return rendered;
 }
-
-const logoutCalls = () =>
-  fetchMock.mock.calls.filter(([input]) => String(input).endsWith('/auth/logout'));
-
-describe('Home sign-out', () => {
-  it('clears cached private data and goes to sign-in once logout succeeds', async () => {
-    logoutResponses.push(jsonResponse(204, null));
-    const { queryClient } = await renderSignedIn();
-    const clear = vi.spyOn(queryClient, 'clear');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
-    expect(clear).toHaveBeenCalledTimes(1);
-    expect(logoutCalls()).toHaveLength(1);
-    const [, init] = logoutCalls()[0] as [string, RequestInit];
-    expect(init.method).toBe('POST');
-    expect(screen.queryByRole('alert')).toBeNull();
-  });
-
-  it.each([
-    [
-      'a server error',
-      jsonResponse(503, {
-        code: 'DEPENDENCY_UNAVAILABLE',
-        message: 'A required service is temporarily unavailable',
-        retryable: true,
-        correlationId: '6f1c2b9e-8a4d-4e3f-9b21-7c5d0e8a1f42',
-      }),
-    ],
-    ['a network failure', new TypeError('Failed to fetch')],
-  ])(
-    'stays signed in on the page with a focused alert after %s, and can retry',
-    async (_label, failure) => {
-      logoutResponses.push(failure);
-      const { queryClient } = await renderSignedIn();
-      const clear = vi.spyOn(queryClient, 'clear');
-
-      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-
-      const alert = await screen.findByRole('alert');
-      expect(alert.textContent).toBe(SIGN_OUT_ERROR);
-      await waitFor(() => expect(document.activeElement).toBe(alert));
-      expect(replace).not.toHaveBeenCalled();
-      expect(clear).not.toHaveBeenCalled();
-      expect(queryClient.getQueryData(['me'])).toStrictEqual(ME);
-      expect(screen.getByText('Signed in as reader@example.test')).toBeTruthy();
-
-      // Retrying works once the API recovers.
-      logoutResponses.push(jsonResponse(204, null));
-      fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-      await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
-      expect(logoutCalls()).toHaveLength(2);
-    },
-  );
-});
-
-describe('Home sign-out with unsynced offline edits (BIB-36)', () => {
-  beforeEach(async () => {
-    await clearOfflineQueue();
-  });
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it('offers the unsynced drafts as a download first, then clears the offline queue and storage on sign-out', async () => {
-    // Offline, so the background replay leaves the entry waiting.
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
-    await queueNoteSave({
-      accountId: ME.id,
-      studyId: 'aaaaaaaa-2222-4333-8444-555555555555',
-      noteId: 'bbbbbbbb-2222-4333-8444-555555555555',
-      revision: 1,
-      attempt: null,
-      draft: {
-        type: 'doc',
-        content: [{ type: 'paragraph', content: [{ type: 'text', text: 'Mine' }] }],
-      },
-    });
-    window.localStorage.setItem('bible-artisan.test', 'private');
-    logoutResponses.push(jsonResponse(204, null));
-    await renderSignedIn();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
-    const offer = await screen.findByRole('region', { name: 'Unsynced edits' });
-    expect(within(offer).getByRole('alert').textContent).toBe(SIGN_OUT_UNSYNCED(1));
-    expect(logoutCalls()).toHaveLength(0);
-    const created = captureDownloads();
-    fireEvent.click(within(offer).getByRole('button', { name: 'Download unsynced drafts' }));
-    const file = JSON.parse(await created[0]!.text()) as { drafts: { text: string }[] };
-    expect(file.drafts.map((d) => d.text)).toStrictEqual(['Mine']);
-
-    fireEvent.click(within(offer).getByRole('button', { name: 'Sign out anyway' }));
-    await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
-    expect([
-      logoutCalls().length,
-      await listQueued(ME.id),
-      window.localStorage.getItem('bible-artisan.test'),
-    ]).toStrictEqual([1, [], null]);
-  });
-});
 
 describe('Home navigation', () => {
   it('offers New study and Read the Bible', async () => {

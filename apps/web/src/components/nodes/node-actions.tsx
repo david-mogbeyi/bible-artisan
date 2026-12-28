@@ -441,7 +441,7 @@ export function DeleteNodeButton({
           event.preventDefault();
           closeDialog();
         }}
-        className="m-auto max-w-md rounded-card border border-ink bg-surface p-6 shadow-popover text-ink backdrop:bg-black/40"
+        className="m-auto max-w-md rounded-card border border-line bg-surface p-6 shadow-popover text-ink backdrop:bg-binding/50"
       >
         <h2 id={titleId} className="text-xl">
           Delete this node?

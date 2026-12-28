@@ -28,11 +28,11 @@ export function StudyFolder({ studyId }: { studyId: string }) {
 
 /** The same folder on a study's card, open, with the book in it when the study began at a passage. */
 export function OpenStudyFolder({ studyId, passage }: { studyId: string; passage: boolean }) {
-  const [fill, , back] = folderColours(studyId);
+  const [fill, stroke, back] = folderColours(studyId);
   return (
     <svg aria-hidden="true" viewBox="0 0 96 84" className="h-auto w-[84px] shrink-0">
       <ellipse cx="48" cy="77" rx="42" ry="6" fill="#3c4a4a" opacity=".16" />
-      <g stroke="var(--color-ink)" strokeWidth="1.75" strokeLinejoin="round">
+      <g stroke={stroke} strokeWidth="1.75" strokeLinejoin="round">
         <path
           d="M10 22a5 5 0 0 1 5-5h20l7 8h38a5 5 0 0 1 5 5v40a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5z"
           fill={back}
@@ -48,7 +48,7 @@ export function OpenStudyFolder({ studyId, passage }: { studyId: string; passage
       <path
         d="M5 43a4 4 0 0 1 4-4.500h78a4 4 0 0 1 4 4.500l-4.500 28a5 5 0 0 1-5 4H14.500a5 5 0 0 1-5-4z"
         fill={fill}
-        stroke="var(--color-ink)"
+        stroke={stroke}
         strokeWidth="1.75"
         strokeLinejoin="round"
       />

@@ -36,7 +36,7 @@ export function ReasoningPath({ studyId, nodeId }: { studyId: string; nodeId: st
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="self-start underline"
+        className="link self-start"
       >
         {open ? REASONING_COPY.close : REASONING_COPY.open}
       </button>

@@ -9,6 +9,7 @@ import {
 } from '@bible-artisan/contracts';
 import { ItemSummary } from './node-type-style';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import {
@@ -91,6 +92,7 @@ export function NodesSection({
   onReload,
   initialNodeId = null,
   restoredNodeId = null,
+  addRequest = 0,
 }: {
   study: StudyResponse;
   onReload: () => Promise<unknown>;
@@ -101,6 +103,8 @@ export function NodesSection({
    * `?node=`) once the list has it: selected quietly, without taking focus or moving the canvas.
    */
   restoredNodeId?: string | null;
+  /** Goes up each time Add item is pressed elsewhere on the page: the form opens, or takes focus. */
+  addRequest?: number;
 }) {
   const queryClient = useQueryClient();
   const headingId = useId();
@@ -115,6 +119,18 @@ export function NodesSection({
   const [lockedAt, setLockedAt] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState('');
   const [revisit, setRevisit] = useState<Revisit | null>(null);
+  const [answeredAdd, setAnsweredAdd] = useState(addRequest);
+  if (addRequest !== answeredAdd) {
+    setAnsweredAdd(addRequest);
+    setAnnouncement('');
+    setRevisit(null);
+    setAdding(true);
+  }
+  const addForm = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    // A form that was already open keeps what is in it; it only takes focus.
+    if (addRequest > 0) addForm.current?.querySelector<HTMLElement>('input:checked')?.focus();
+  }, [addRequest]);
   /** The open detail's edit holds unsaved changes (NodeDetail's `onUnsavedChange`). */
   const [detailUnsaved, setDetailUnsaved] = useState(false);
   const [deletedStatus, setDeletedStatus] = useState<DeletedStatus | null>(null);
@@ -316,7 +332,7 @@ export function NodesSection({
           className="flex flex-wrap items-center gap-3"
         >
           <p>{NODES_COPY.locked}</p>
-          <button type="button" onClick={() => void onReload()} className="underline">
+          <button type="button" onClick={() => void onReload()} className="link">
             Reload
           </button>
         </div>
@@ -334,20 +350,23 @@ export function NodesSection({
               setRevisit(null);
               setAdding(true);
             }}
-            className="btn btn-sm"
+            className="btn btn-sm btn-primary"
           >
+            <Plus aria-hidden="true" className="size-4" />
             Add node
           </button>
         </div>
       ) : null}
       {editable && adding ? (
-        <AddNodeForm
-          study={study}
-          onCreated={created}
-          onCancel={cancelAdd}
-          onLocked={lockAndAlert}
-          onReload={onReload}
-        />
+        <div ref={addForm}>
+          <AddNodeForm
+            study={study}
+            onCreated={created}
+            onCancel={cancelAdd}
+            onLocked={lockAndAlert}
+            onReload={onReload}
+          />
+        </div>
       ) : null}
       {editable && revisit && revisit.nodeId === shownId ? (
         <RevisitStatus
@@ -550,7 +569,7 @@ function RevisitStatus({
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <p>{problem.text}</p>
           {problem.retry ? (
-            <button type="button" onClick={() => void addCopy(true)} className="underline">
+            <button type="button" onClick={() => void addCopy(true)} className="link">
               Retry
             </button>
           ) : null}

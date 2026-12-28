@@ -18,6 +18,9 @@ import { studyNodeHref } from '@/lib/nodes';
 export const NOTE_LINK_REL = 'noopener noreferrer nofollow';
 export const NOTE_LINK_TARGET = '_blank';
 
+/** Bold can be the user's own here, so a link in a note keeps a faint underline to be told by. */
+const INLINE_LINK = 'text-link underline decoration-link/60 decoration-1 hover:decoration-link';
+
 /** Only an http(s) URL the shared schema accepts becomes a link; anything else stays text. */
 const safeHref = (href: string): string | null => {
   const parsed = httpUrlSchema.safeParse(href);
@@ -33,12 +36,7 @@ function withMarks(text: string, marks: readonly NoteMark[] | undefined): ReactN
       const href = safeHref(mark.attrs.href);
       if (href !== null) {
         node = (
-          <a
-            href={href}
-            rel={NOTE_LINK_REL}
-            target={NOTE_LINK_TARGET}
-            className="text-link underline"
-          >
+          <a href={href} rel={NOTE_LINK_REL} target={NOTE_LINK_TARGET} className={INLINE_LINK}>
             {node}
           </a>
         );
@@ -77,7 +75,7 @@ function inline(content: readonly NoteInline[] | undefined, context: Context): R
         );
       }
       return (
-        <Link key={index} href={studyNodeHref(studyId, nodeId)} className="text-link underline">
+        <Link key={index} href={studyNodeHref(studyId, nodeId)} className={INLINE_LINK}>
           {label}
         </Link>
       );
@@ -85,7 +83,12 @@ function inline(content: readonly NoteInline[] | undefined, context: Context): R
     if (node.type === 'scriptureReference') {
       // A verified internal link (BIB-24): an opaque reference id, its canonical label as text.
       return (
-        <PassageLink key={index} referenceId={node.attrs.referenceId} studyId={studyId}>
+        <PassageLink
+          key={index}
+          referenceId={node.attrs.referenceId}
+          studyId={studyId}
+          className={INLINE_LINK}
+        >
           {node.attrs.label}
         </PassageLink>
       );

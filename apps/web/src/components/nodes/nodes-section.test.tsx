@@ -8,6 +8,7 @@ import { libraryQueryKey, studyQueryKey } from '@/lib/studies';
 import { EDITION_ID, TRANSLATION } from '@/test/bible-fixtures';
 import { expectNoA11yViolations } from '@/test/axe';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
+import { hasUnsavedWork } from '@/lib/save-status';
 import { ADD_NODE_COPY } from './add-node-form';
 import { NODE_DETAIL_COPY } from './node-detail';
 import { NODES_COPY, NodesSection } from './nodes-section';
@@ -715,7 +716,9 @@ describe('NodesSection', () => {
     rendered.queryClient.setQueryData(studyQueryKey(STUDY_ID), STUDY);
     const add = async () => {
       await openAdd();
+      expect(hasUnsavedWork()).toBe(false);
       fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Kept' } });
+      expect(hasUnsavedWork()).toBe(true);
       fireEvent.click(screen.getByRole('button', { name: 'Create' }));
       await screen.findByRole('button', { name: 'Undo: Add thought' });
     };
@@ -749,7 +752,9 @@ describe('NodesSection', () => {
     );
     const { onReload } = renderSection();
     await openAdd();
+    expect(hasUnsavedWork()).toBe(false);
     fireEvent.change(screen.getByLabelText('Text'), { target: { value: 'Kept' } });
+    expect(hasUnsavedWork()).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
     expect(textOf(await screen.findByRole('alert'))).toBe(NODE_ADD_COPY.conflict('Create'));
     expect(onReload).toHaveBeenCalledTimes(1);

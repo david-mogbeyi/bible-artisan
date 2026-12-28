@@ -16,6 +16,7 @@ import { isLifecycleRefusal, NODE_ADD_COPY, useAddNode } from '@/lib/add-node';
 import { ApiError } from '@/lib/api-client';
 import { invalidateGraph } from '@/lib/graph';
 import { nodesQueryKey } from '@/lib/nodes';
+import { useUnsavedWork } from '@/lib/save-status';
 import { studyQueryKey } from '@/lib/studies';
 import { TextAreaField } from '../nodes/node-fields';
 
@@ -67,6 +68,7 @@ export function MakeNodeForm({
   const [error, setError] = useState<string | undefined>();
   const [problem, setProblem] = useState<{ text: string; retry: boolean } | null>(null);
   const add = useAddNode(studyId);
+  useUnsavedWork(text !== initialText);
   const firstType = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -213,7 +215,7 @@ export function MakeNodeForm({
           <div role="alert" className="flex flex-wrap items-center gap-3">
             <p>{problem.text}</p>
             {problem.retry ? (
-              <button type="button" onClick={() => void submit(true)} className="underline">
+              <button type="button" onClick={() => void submit(true)} className="link">
                 Retry
               </button>
             ) : null}

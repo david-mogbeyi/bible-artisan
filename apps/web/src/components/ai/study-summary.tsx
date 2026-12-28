@@ -117,7 +117,7 @@ export function StudySummaryPanel({
     const quote = 'quote' in ref && ref.quote ? ` — “${ref.quote}”` : '';
     const follow = (label: string, onClick: () => void) => (
       <>
-        <button type="button" onClick={onClick} className="text-link underline">
+        <button type="button" onClick={onClick} className="link">
           {label}
         </button>
         {quote}

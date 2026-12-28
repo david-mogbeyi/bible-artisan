@@ -468,9 +468,7 @@ describe('changing a node into another type', () => {
     await restoreInPlace(studyId, id, original);
     expect(byType(await liveEdges(studyId))).toStrictEqual(byType(onQuestion));
     await restoreInPlace(studyId, original, id);
-    expect(byType(await liveEdges(studyId))).toStrictEqual(
-      byType(onThought),
-    );
+    expect(byType(await liveEdges(studyId))).toStrictEqual(byType(onThought));
   });
 
   it('a node deleted before the change connects to whichever node is live when it is restored', async () => {

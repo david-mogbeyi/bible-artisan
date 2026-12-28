@@ -345,6 +345,44 @@ describe('content-redacted operational logs', () => {
     }
   });
 
+  it('logs account settings without the passwords, emails, codes or device ids', async () => {
+    const wrong = {
+      errorType: 'InvalidCredentialsError',
+      body: envelope({
+        code: 'INVALID_CREDENTIALS',
+        message: 'The email or password is not correct',
+      }),
+    };
+    const attempts = [
+      ['put', '/v1/me/password', { currentPassword: secret('old'), newPassword: secret('new') }],
+      [
+        'post',
+        '/v1/me/email/start',
+        { email: track(`sentinel-${randomUUID()}@example.test`), password: secret('password') },
+      ],
+      [
+        'put',
+        '/v1/me/email',
+        { challengeId: track(randomUUID()), code: '482913', password: secret('password') },
+      ],
+    ] as const;
+    for (const [method, route, body] of attempts) {
+      const res = await withPrivateChannels(http()[method](`${route}${query()}`), cookie).send(
+        body,
+      );
+      await expectLogged(res, { method: method.toUpperCase(), route, status: 422 }, wrong);
+    }
+    const device = await withPrivateChannels(
+      http().delete(`/v1/me/devices/${track(randomUUID())}`),
+      cookie,
+    );
+    await expectLogged(
+      device,
+      { method: 'DELETE', route: '/v1/me/devices/:deviceId', status: 404 },
+      { errorType: 'NotFoundError', body: NOT_FOUND },
+    );
+  });
+
   it('logs OTP validation failures without the submitted values', async () => {
     const badEmail = await withPrivateChannels(http().post('/v1/auth/otp/start')).send({
       email: secret('not-an-email'),

@@ -68,7 +68,7 @@ function SceneWireComponent({ id, source, target, data, selected }: EdgeProps<Gr
           className={`scene-wire-label absolute rounded-full border-2 px-2 text-[14px] leading-[22px] font-semibold whitespace-nowrap ${
             data.opposes
               ? 'border-danger bg-danger-soft text-danger'
-              : 'border-ink bg-raise text-ink'
+              : 'border-line-strong bg-raise text-ink'
           } ${current ? '' : 'opacity-90'}`}
           style={{
             transform: `translate(-50%,-50%) translate(${drawn.label.x}px,${drawn.label.y}px)`,
@@ -94,7 +94,7 @@ export function SceneGround() {
   // Item boxes are (120, 200) from their ground centre: shift the lines so blocks sit on crossings.
   const offset = baseOf({ x: 0, y: 0 });
   return (
-    <svg aria-hidden="true" className="scene-ground absolute inset-0 -z-10 h-full w-full">
+    <svg aria-hidden="true" className="absolute inset-0 -z-10 h-full w-full">
       <pattern
         id="scene-grid"
         width={w}

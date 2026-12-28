@@ -38,7 +38,7 @@ export function RecentStudies() {
         <h2 id={headingId} className="text-xl">
           Recent studies
         </h2>
-        <Link href="/studies" className="text-sm text-link underline">
+        <Link href="/studies" className="link text-sm">
           All studies
         </Link>
       </div>
