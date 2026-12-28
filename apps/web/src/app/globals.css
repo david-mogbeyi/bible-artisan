@@ -535,3 +535,20 @@ body {
     touch-action: pan-y;
   }
 }
+
+/* Scripture at the size chosen in Settings: on <html>, and on the sample beside that choice. */
+[data-reading-size='small'] {
+  --reading-scale: 0.875;
+}
+[data-reading-size='standard'] {
+  --reading-scale: 1;
+}
+[data-reading-size='large'] {
+  --reading-scale: 1.25;
+}
+[data-reading-size='extra_large'] {
+  --reading-scale: 1.5;
+}
+.font-serif.text-lg {
+  font-size: calc(var(--text-lg) * var(--reading-scale, 1));
+}

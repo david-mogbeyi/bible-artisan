@@ -181,7 +181,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
         </nav>
       ) : null}
       <div className="flex flex-1">
-        {sidebar ? <StudiesSidebar email={me.email} pathname={pathname ?? ''} /> : null}
+        {sidebar ? <StudiesSidebar me={me} pathname={pathname ?? ''} /> : null}
         <div id="main" tabIndex={-1} className="min-w-0 flex-1 outline-none">
           {children}
         </div>
@@ -194,7 +194,7 @@ const SIDEBAR_STUDIES: LibraryRequest = { sort: 'recent', limit: 12 };
 const STUDY_PATH = /^\/studies\/([0-9a-f-]{36})$/i;
 
 /** "My studies": the latest ones (pinned first), with the open study's questions under it. */
-function StudiesSidebar({ email, pathname }: { email: string; pathname: string }) {
+function StudiesSidebar({ me, pathname }: { me: MeResponse; pathname: string }) {
   const headingId = useId();
   const openId = STUDY_PATH.exec(pathname)?.[1]?.toLowerCase() ?? null;
   const studies = useQuery({
@@ -243,8 +243,8 @@ function StudiesSidebar({ email, pathname }: { email: string; pathname: string }
           All studies
         </Link>
       ) : null}
-      <p className="mt-auto truncate text-xs text-muted" title={email}>
-        {email}
+      <p className="mt-auto truncate text-xs text-muted" title={me.email}>
+        {me.displayName ?? me.email}
       </p>
     </aside>
   );
