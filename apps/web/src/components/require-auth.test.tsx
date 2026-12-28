@@ -31,6 +31,9 @@ const PREFERENCES = {
   timezone: 'Pacific/Kiritimati',
   readingSize: 'large',
   defaultEditionId: OTHER,
+  signInEmails: true,
+  reminderEmails: false,
+  emailsAvailable: false,
   revision: 2,
 };
 const problem = (status: number, code: string) =>

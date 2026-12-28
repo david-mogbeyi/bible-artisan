@@ -7,6 +7,8 @@ const CHOICES = {
   timezone: 'Africa/Lagos',
   readingSize: 'large',
   defaultEditionId: null,
+  signInEmails: true,
+  reminderEmails: false,
 };
 
 describe('updatePreferencesRequestSchema', () => {

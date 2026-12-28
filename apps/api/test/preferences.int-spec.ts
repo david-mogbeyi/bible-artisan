@@ -17,6 +17,9 @@ const DEFAULTS = {
   timezone: null,
   readingSize: 'standard',
   defaultEditionId: null,
+  signInEmails: true,
+  reminderEmails: false,
+  emailsAvailable: false,
   revision: 1,
 };
 
@@ -46,6 +49,8 @@ describe('preferences', () => {
     timezone: 'Africa/Lagos',
     readingSize: 'large',
     defaultEditionId: editionId,
+    signInEmails: false,
+    reminderEmails: true,
   });
 
   beforeAll(async () => {
@@ -67,7 +72,7 @@ describe('preferences', () => {
     const body = { expectedRevision: 1, ...choices() };
     const saved = await save(alice, body, key);
     expect(saved.status).toBe(200);
-    expect(saved.body).toStrictEqual({ ...choices(), revision: 2 });
+    expect(saved.body).toStrictEqual({ ...choices(), emailsAvailable: false, revision: 2 });
     // A retry after a lost answer gets that answer again.
     expect((await save(alice, body, key)).body).toStrictEqual(saved.body);
     expect((await read(alice)).body).toStrictEqual(saved.body);
@@ -75,7 +80,12 @@ describe('preferences', () => {
 
     // An emptied name is no name.
     const cleared = await save(alice, { expectedRevision: 2, ...choices(), displayName: ' ' });
-    expect(cleared.body).toStrictEqual({ ...choices(), displayName: null, revision: 3 });
+    expect(cleared.body).toStrictEqual({
+      ...choices(),
+      displayName: null,
+      emailsAvailable: false,
+      revision: 3,
+    });
   });
 
   it('needs the current revision', async () => {

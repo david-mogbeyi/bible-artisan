@@ -11,24 +11,29 @@ import { MutationResult, MutationService } from '../../common/mutation/mutation.
 import { requireExpectedRevision } from '../../common/revision/expected-revision';
 import { parseBody } from '../../common/validation/parse-body';
 import { User } from '../../database/models/user.model';
+import { NotificationEmailService } from './email/notification-email.service';
 
 /** What the user chose about how the app looks and calls them. The owner is the session's. */
 @Injectable()
 export class PreferencesService {
-  constructor(private readonly mutations: MutationService) {}
+  constructor(
+    private readonly mutations: MutationService,
+    private readonly emails: NotificationEmailService,
+  ) {}
 
   async get(userId: string): Promise<PreferencesResponse> {
     const user = await User.findByPk(userId);
     if (!user) throw new UnauthenticatedError();
-    return preferencesOf(user);
+    return this.preferencesOf(user);
   }
 
   async update(userId: string, mutation: MutationRequestInfo): Promise<MutationResult> {
     const expectedRevision = requireExpectedRevision(mutation.body);
-    const { displayName, timezone, readingSize, defaultEditionId } = parseBody(
-      updatePreferencesRequestSchema,
-      mutation.body,
-    );
+    const {
+      displayName,
+      expectedRevision: _checked,
+      ...choices
+    } = parseBody(updatePreferencesRequestSchema, mutation.body);
     try {
       return await this.mutations.executeForOwner(userId, mutation, async (transaction) => {
         const user = await User.findByPk(userId, { transaction, lock: Transaction.LOCK.UPDATE });
@@ -39,14 +44,12 @@ export class PreferencesService {
         await user.update(
           {
             displayName: displayName || null,
-            timezone,
-            readingSize,
-            defaultEditionId,
+            ...choices,
             preferencesRevision: expectedRevision + 1,
           },
           { transaction },
         );
-        return { status: 200, body: preferencesOf(user) };
+        return { status: 200, body: this.preferencesOf(user) };
       });
     } catch (error) {
       // Its foreign key is the check that the translation exists.
@@ -57,14 +60,17 @@ export class PreferencesService {
       throw error;
     }
   }
-}
 
-function preferencesOf(user: User): PreferencesResponse {
-  return {
-    displayName: user.displayName,
-    timezone: user.timezone,
-    readingSize: user.readingSize,
-    defaultEditionId: user.defaultEditionId,
-    revision: user.preferencesRevision,
-  };
+  private preferencesOf(user: User): PreferencesResponse {
+    return {
+      displayName: user.displayName,
+      timezone: user.timezone,
+      readingSize: user.readingSize,
+      defaultEditionId: user.defaultEditionId,
+      signInEmails: user.signInEmails,
+      reminderEmails: user.reminderEmails,
+      emailsAvailable: this.emails.available,
+      revision: user.preferencesRevision,
+    };
+  }
 }

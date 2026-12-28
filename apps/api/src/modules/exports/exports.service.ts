@@ -210,6 +210,8 @@ export class ExportsService {
         timezone: data.user.timezone,
         readingSize: data.user.readingSize,
         defaultEditionId: data.user.defaultEditionId,
+        signInEmails: data.user.signInEmails,
+        reminderEmails: data.user.reminderEmails,
         createdAt: data.user.createdAt.toISOString(),
       },
       studies: data.studies,

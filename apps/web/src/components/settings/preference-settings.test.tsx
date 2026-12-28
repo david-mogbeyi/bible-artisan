@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ME_QUERY_KEY } from '@/lib/auth';
 import { setTimeZone } from '@/lib/dates';
@@ -26,6 +26,9 @@ const DEFAULTS = {
   timezone: null,
   readingSize: 'standard',
   defaultEditionId: null,
+  signInEmails: true,
+  reminderEmails: false,
+  emailsAvailable: false,
   revision: 1,
 };
 const CHOSEN = {
@@ -33,6 +36,8 @@ const CHOSEN = {
   timezone: 'Africa/Lagos',
   readingSize: 'large',
   defaultEditionId: EDITION,
+  signInEmails: true,
+  reminderEmails: false,
 };
 
 let reads: Response[];
@@ -86,7 +91,7 @@ function choose() {
 
 describe('Preferences', () => {
   it('shows what is saved, and saves what the user chooses', async () => {
-    writes = [jsonResponse(200, { ...CHOSEN, revision: 2 })];
+    writes = [jsonResponse(200, { ...CHOSEN, emailsAvailable: false, revision: 2 })];
     const { queryClient } = await open();
     expect([field('Name').value, field('Time zone').value]).toStrictEqual(['', '']);
     expect([field('Bible translation').value, field('Standard').checked]).toStrictEqual(['', true]);
@@ -124,7 +129,10 @@ describe('Preferences', () => {
   });
 
   it('keeps the choices when saving fails, and tries again with the same key', async () => {
-    writes = [new TypeError('offline'), jsonResponse(200, { ...CHOSEN, revision: 2 })];
+    writes = [
+      new TypeError('offline'),
+      jsonResponse(200, { ...CHOSEN, emailsAvailable: false, revision: 2 }),
+    ];
     await open();
     choose();
     save();
@@ -154,6 +162,21 @@ describe('Preferences', () => {
     await noticed(PREFERENCES_CHANGED_ELSEWHERE);
     await waitFor(() => expect(field('Name').value).toBe('Grace'));
     expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('offers a choice of emails only when the app can send them', async () => {
+    await open();
+    expect(screen.queryByRole('group', { name: 'Email me' })).toBeNull();
+    cleanup();
+
+    reads = [jsonResponse(200, { ...DEFAULTS, emailsAvailable: true })];
+    writes = [jsonResponse(200, { ...DEFAULTS, emailsAvailable: true, revision: 2 })];
+    await open();
+    fireEvent.click(field('When someone signs in on a new device'));
+    fireEvent.click(field("Once a week, if I haven't worked on a study"));
+    save();
+    await noticed('Your preferences are saved.');
+    expect(sent[0]?.body).toMatchObject({ signInEmails: false, reminderEmails: true });
   });
 
   it('offers to try again when they cannot be loaded', async () => {

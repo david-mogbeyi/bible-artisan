@@ -86,6 +86,8 @@ function PreferencesForm({
   const [timezone, setTimezone] = useState(saved.timezone ?? '');
   const [readingSize, setReadingSize] = useState(saved.readingSize);
   const [defaultEditionId, setDefaultEditionId] = useState(saved.defaultEditionId ?? '');
+  const [signInEmails, setSignInEmails] = useState(saved.signInEmails);
+  const [reminderEmails, setReminderEmails] = useState(saved.reminderEmails);
   const [invalid, setInvalid] = useState<string | null>(null);
   // One key per intended change, reused by retries of the same body.
   const attempt = useRef<{ json: string; key: string } | null>(null);
@@ -129,6 +131,8 @@ function PreferencesForm({
           timezone: timezone || null,
           readingSize,
           defaultEditionId: defaultEditionId || null,
+          signInEmails,
+          reminderEmails,
         });
         setInvalid(checked.success ? null : `${checked.error.issues[0]?.message ?? ''}.`);
         if (checked.success) save.mutate(checked.data);
@@ -213,6 +217,31 @@ function PreferencesForm({
           Scripture will look like this.
         </p>
       </fieldset>
+
+      {saved.emailsAvailable ? (
+        <fieldset aria-describedby={`${id}-emails-help`} className="flex flex-col gap-2">
+          <legend className="mb-1.5 font-medium">Email me</legend>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={signInEmails}
+              onChange={(event) => setSignInEmails(event.target.checked)}
+            />
+            When someone signs in on a new device
+          </label>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={reminderEmails}
+              onChange={(event) => setReminderEmails(event.target.checked)}
+            />
+            Once a week, if I haven&apos;t worked on a study
+          </label>
+          <p id={`${id}-emails-help`} className="text-sm text-muted">
+            Sent only to a confirmed email. We always email you when your password or email changes.
+          </p>
+        </fieldset>
+      ) : null}
 
       {save.isError && !conflicted ? <ProblemAlert error={save.error} copy={SAVE_COPY} /> : null}
       <div>
