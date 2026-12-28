@@ -200,7 +200,7 @@ describe('SignInForm', () => {
     await waitFor(() => expect(back.disabled).toBe(true));
     expect(screen.getByLabelText<HTMLInputElement>('Email address').readOnly).toBe(true);
 
-    await act(async () => answer(started()));
+    answer(started());
     expect(await screen.findByText(`Enter the code sent to ${EMAIL}.`)).toBeTruthy();
     expect(back.disabled).toBe(false);
   });
