@@ -138,7 +138,7 @@ describe('ThreadPanel', () => {
     const tombstone = await screen.findByText('Wrote a thought (deleted)');
     const card = tombstone.closest('article');
     if (!card) throw new Error('expected a card');
-    expect(within(card).getByText('No longer in the graph')).toBeTruthy();
+    expect(within(card).getByText('No longer in this study')).toBeTruthy();
     expect(within(card).queryByRole('link', { name: 'Show in study' })).toBeNull();
     await expectNoA11yViolations(document.body);
     expect(screen.queryByRole('button', { name: 'Load more events' })).toBeNull();

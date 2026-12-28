@@ -4,6 +4,7 @@ import type { AiProposal, AiSuggestion, NodeSummary } from '@bible-artisan/contr
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import Link from 'next/link';
 import { useEffect, useId, useRef, useState } from 'react';
+import { PassageLink } from '@/components/bible/passage-link';
 import {
   acceptAiSuggestion,
   acceptProposal,
@@ -17,7 +18,6 @@ import {
   requestInsight,
 } from '@/lib/ai';
 import { ApiError } from '@/lib/api-client';
-import { bibleHref } from '@/lib/bible';
 import { edgeSentence, invalidateEdgeChange } from '@/lib/edges';
 import { invalidateNodeChange, listNodes, nodeOptionText, nodesQueryKey } from '@/lib/nodes';
 import { invalidateThread } from '@/lib/thread';
@@ -359,12 +359,9 @@ function InsightItem({
       {problem ? <p role="alert">{problem}</p> : null}
       <div className="flex flex-wrap gap-3">
         {item.kind === 'proposal' && item.proposal.capability === 'passages' ? (
-          <Link
-            href={bibleHref(item.proposal.reference.referenceId, studyId)}
-            className="text-link underline"
-          >
+          <PassageLink referenceId={item.proposal.reference.referenceId} studyId={studyId}>
             {INSIGHTS_COPY.openPassage} <span className="sr-only">{title}</span>
-          </Link>
+          </PassageLink>
         ) : null}
         {active && !expired ? (
           <button

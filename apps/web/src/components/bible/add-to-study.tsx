@@ -18,6 +18,8 @@ import {
 } from '@/lib/add-node';
 import { ApiError } from '@/lib/api-client';
 import { nodesQueryKey, studyNodeHref } from '@/lib/nodes';
+import { invalidateGraph } from '@/lib/graph';
+import { showItem } from '@/lib/show-item';
 import { fetchStudy, invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { ProblemAlert } from './problem-alert';
 import { type ReaderStudy, studyIsWritable, useStudyRevision } from './study-highlights';
@@ -121,6 +123,8 @@ export function AddToStudy({
     // prop catches up with the cache.
     setKnownRevision((known) => Math.max(known, node.studyRevision));
     void queryClient.invalidateQueries({ queryKey: nodesQueryKey(study.id) });
+    // The study may be beside the reader: its scene and steps show the new item.
+    void invalidateGraph(queryClient, study.id);
     void invalidateLibrary(queryClient);
     setResult(node);
     onAnnounce(outcomeText(node, reference.label));
@@ -164,7 +168,15 @@ export function AddToStudy({
                   {NODE_ADD_COPY.separateCopy}
                 </button>
               ) : null}
-              <Link href={studyNodeHref(study.id, result.id)} className="text-link underline">
+              <Link
+                href={studyNodeHref(study.id, result.id)}
+                className="text-link underline"
+                onClick={(event) => {
+                  // Read beside the study: the item is on this page, so it is shown in place.
+                  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+                  if (showItem(study.id, result.id)) event.preventDefault();
+                }}
+              >
                 {ADD_TO_STUDY_COPY.show}
               </Link>
             </div>

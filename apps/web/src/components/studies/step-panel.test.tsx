@@ -1,4 +1,5 @@
 import type { GraphResponse, NodeSummary } from '@bible-artisan/contracts';
+import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { graphQueryKey } from '@/lib/graph';
@@ -252,6 +253,26 @@ describe('StepPanel and StudyPath', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add question' }));
     await waitFor(() => expect(screen.getByRole('alert')).toBeTruthy());
     expect(field().value).toBe('Half a thought');
+  });
+
+  it('still has a half-written question after visiting another study', async () => {
+    const view = await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask a new question' }));
+    fireEvent.change(screen.getByRole('textbox', { name: STEP_COPY.askLabel }), {
+      target: { value: 'Half a thought' },
+    });
+    view.rerender(<QueryClientProvider client={view.queryClient}>Elsewhere</QueryClientProvider>);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    view.rerender(
+      <QueryClientProvider client={view.queryClient}>
+        <Panel />
+      </QueryClientProvider>,
+    );
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox', {
+      name: STEP_COPY.askLabel,
+    });
+    expect(field.value).toBe('Half a thought');
+    expect(document.activeElement).not.toBe(field);
   });
 
   it("changes a passage's picture against the view revision, and says when it could not", async () => {

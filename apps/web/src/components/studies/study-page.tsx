@@ -4,8 +4,10 @@ import type { PaneName, StudyResponse } from '@bible-artisan/contracts';
 import { useQuery } from '@tanstack/react-query';
 import { Pin } from 'lucide-react';
 import Link from 'next/link';
-import { type ComponentProps, useCallback, useId, useState } from 'react';
-import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import { type ComponentProps, useCallback, useId, useRef, useState } from 'react';
+import { useParams, useSearchParams } from 'next/navigation';
+import { type OpenPassage, OpenPassageContext, PassageLink } from '@/components/bible/passage-link';
+import type { ReadingHandle } from '@/components/bible/reading-pane';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { StudyInsights } from '@/components/ai/study-insights';
 import { StudySummaryPanel } from '@/components/ai/study-summary';
@@ -17,7 +19,6 @@ import { NotesPanel } from '@/components/notes/notes-panel';
 import { RequireAuth } from '@/components/require-auth';
 import { ThreadPanel } from '@/components/thread/thread-panel';
 import { classifyError } from '@/lib/api-errors';
-import { bibleHref } from '@/lib/bible';
 import { createStudyExport } from '@/lib/exports';
 import { GraphViewProvider, useGraphViewStore } from '@/lib/graph-store';
 import { fetchResume, resumeQueryKey } from '@/lib/resume';
@@ -32,6 +33,7 @@ import { StudyLifecycleActions } from './study-lifecycle-actions';
 import { StudyLimitsNotice } from './study-limits-notice';
 import { StepPanel } from './step-panel';
 import { StudyPath } from './study-path';
+import { StudyReader } from './study-reader';
 import { ViewStateSaver } from './view-state-saver';
 import {
   FollowNodeDetail,
@@ -197,18 +199,18 @@ function StudyDetails({
     [tab],
   );
   const { steps, loading: stepsLoading } = useStudySteps(study.id);
-  const router = useRouter();
+  // A passage opened anywhere on this page is read beside the scene.
+  const reader = useRef<ReadingHandle>(null);
+  const openPassage = useCallback<OpenPassage>((referenceId, origin) => {
+    setOpenedTab('read');
+    reader.current?.open(referenceId, origin);
+  }, []);
   // BIB-53: a note cited by the summary opens in the Notes panel (a new object per request).
   const [noteRequest, setNoteRequest] = useState<{ noteId: string } | null>(null);
   const openCitedNote = useCallback((noteId: string) => {
     setOpenedTab('notes');
     setNoteRequest({ noteId });
   }, []);
-  const readerHref = bibleHref(
-    // BIB-34: back to the reader's saved passage, else the starting passage.
-    viewState?.readerReferenceId ?? study.startingReference?.id ?? null,
-    study.id,
-  );
   const lifecycle =
     study.lifecycle === 'archived'
       ? 'Archived'
@@ -218,212 +220,218 @@ function StudyDetails({
   const question = study.mainQuestion?.text ?? null;
   return (
     <main className="study-workspace">
-      <GraphViewProvider initialSoloBranchId={branchParam}>
-        {/* BIB-34: saves the selection, branch, viewport and pane the user picks, for Resume. */}
-        <ViewStateSaver
-          studyId={study.id}
-          active={study.lifecycle === 'active'}
-          openedNodeId={uuidOrNull(nodeParam) ?? restoredNodeId}
-          openedBranchId={branchParam}
-          openPane={pickedTab ? (PANE_OF_TAB[pickedTab] ?? null) : null}
-        />
-        <FollowNodeDetail onOpen={openItems} />
-        <div className="study-sheet card">
-          <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2 px-1">
-            <div className="min-w-0 flex-1 basis-72">
-              <h1 className="text-[clamp(1.5rem,2.4vw,1.875rem)] break-words">{study.title}</h1>
-              {question && question.trim() !== study.title.trim() ? (
-                <p className="mt-1 line-clamp-2 break-words text-muted">{question}</p>
-              ) : study.startingReference ? (
-                <p className="mt-1 text-muted">
-                  A study that began at {study.startingReference.label}.
-                </p>
-              ) : null}
-            </div>
-            <ul aria-label="About this study" className="flex flex-wrap gap-2">
-              <li className="tag !bg-node-scripture-soft">{lifecycle}</li>
-              {steps.length > 0 ? (
-                <li className="tag !bg-note">
-                  {steps.length.toLocaleString('en-US')} {steps.length === 1 ? 'step' : 'steps'}
-                </li>
-              ) : null}
-              {study.pinned ? (
-                <li className="tag">
-                  <Pin aria-hidden="true" className="size-3.5" />
-                  Pinned
-                </li>
-              ) : null}
-              {study.tags.map((tag) => (
-                <li key={tag.name} className="tag">
-                  {tag.name}
-                </li>
-              ))}
-            </ul>
-          </header>
-          {/* BIB-52: warnings from 80% of a safety cap, and what still works at one. */}
-          <StudyLimitsNotice studyId={study.id} />
-          <GraphSection
-            study={study}
-            onReload={onReload}
-            savedViewport={viewState?.viewport ?? null}
-            // Not known until the saved view state is read: the scene opens on it.
-            openedNodeId={uuidOrNull(nodeParam) ?? restoredFrom}
-            steps={steps}
-            // BIB-63: undo / redo recent graph and content changes, there when the graph is empty
-            // or shown as List View too.
-            tools={<UndoControls studyId={study.id} editable={study.lifecycle === 'active'} />}
+      <OpenPassageContext value={openPassage}>
+        <GraphViewProvider initialSoloBranchId={branchParam}>
+          {/* BIB-34: saves the selection, branch, viewport and pane the user picks, for Resume. */}
+          <ViewStateSaver
+            studyId={study.id}
+            active={study.lifecycle === 'active'}
+            openedNodeId={uuidOrNull(nodeParam) ?? restoredNodeId}
+            openedBranchId={branchParam}
+            openPane={pickedTab ? (PANE_OF_TAB[pickedTab] ?? null) : null}
           />
-          <StudyPath steps={steps} loading={stepsLoading} onChoose={showStep} />
-        </div>
-        <div className="study-side">
-          <WorkspaceTabList
-            idBase={idBase}
-            selected={tab}
-            onSelect={pickTab}
-            unsaved={unsavedTabs}
-            narrow={narrow}
-          />
-          <div className="study-side-body">
-            <WorkspacePanel {...panel} tab="step">
-              <StepTab
-                study={study}
-                steps={steps}
-                onRead={(referenceId) => router.push(bibleHref(referenceId, study.id))}
-                onOpenNote={openCitedNote}
-                onUnsavedChange={setUnsavedQuestion}
-                onShow={openStep}
-              />
-            </WorkspacePanel>
-            <WorkspacePanel {...panel} tab="read">
-              <section aria-label="Read" className="panel flex flex-col items-start gap-3">
-                <h2 className="text-xl">Read</h2>
-                <p>Open the reader where you left off. Your highlights show on the text.</p>
-                <Link href={readerHref} className="btn btn-primary no-underline">
-                  Read in this study
-                </Link>
-              </section>
-            </WorkspacePanel>
-            <WorkspacePanel {...panel} tab="notes">
-              <div className="panel flex flex-col gap-4">
-                <NotesPanel
-                  study={study}
-                  onReload={onReload}
-                  onUnsavedChange={setUnsavedNote}
-                  openRequest={noteRequest}
-                />
-              </div>
-            </WorkspacePanel>
-            <WorkspacePanel {...panel} tab="items">
-              {/* BIB-25: the study's typed nodes, readable in every state. Its Add node form is
-                  the canvas-free way to capture anything (BIB-38). */}
-              <div className="panel flex flex-col gap-4">
-                <NodesSection
-                  study={study}
-                  onReload={onReload}
-                  initialNodeId={nodeParam}
-                  restoredNodeId={restoredNodeId}
-                />
-              </div>
-            </WorkspacePanel>
-            <WorkspacePanel {...panel} tab="summary">
-              {/* BIB-43: the living summary; BIB-44/45: study-wide AI suggestions (collapsed).
-                  Inside the graph view store, so a cited node opens its detail (BIB-53). */}
-              <div className="panel flex flex-col gap-4">
-                <StudySummaryPanel
-                  studyId={study.id}
-                  active={study.lifecycle !== 'trashed'}
-                  onOpenNote={openCitedNote}
-                />
-                <StudyInsights studyId={study.id} active={study.lifecycle === 'active'} />
-              </div>
-            </WorkspacePanel>
-            <WorkspacePanel {...panel} tab="thread">
-              {/* BIB-32: what happened in this study, newest first. */}
-              <div className="panel flex flex-col gap-4">
-                <ThreadPanel study={study} />
-              </div>
-            </WorkspacePanel>
-            <WorkspacePanel {...panel} tab="study">
-              <section aria-labelledby={`${idBase}-details`} className="panel flex flex-col gap-5">
-                <h2 id={`${idBase}-details`} className="text-xl">
-                  About this study
-                </h2>
-                {study.description ? (
-                  <p className="break-words whitespace-pre-wrap">{study.description}</p>
+          <FollowNodeDetail onOpen={openItems} />
+          <div className="study-sheet card">
+            <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2 px-1">
+              <div className="min-w-0 flex-1 basis-72">
+                <h1 className="text-[clamp(1.5rem,2.4vw,1.875rem)] break-words">{study.title}</h1>
+                {question && question.trim() !== study.title.trim() ? (
+                  <p className="mt-1 line-clamp-2 break-words text-muted">{question}</p>
+                ) : study.startingReference ? (
+                  <p className="mt-1 text-muted">
+                    A study that began at {study.startingReference.label}.
+                  </p>
                 ) : null}
-                <dl className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <dt className="section-label mb-0.5">Starting passage</dt>
-                    <dd>
-                      {study.startingReference ? (
-                        <Link
-                          href={bibleHref(study.startingReference.id, study.id)}
-                          className="text-link underline"
-                        >
-                          {study.startingReference.label}
-                        </Link>
-                      ) : (
-                        <span className="text-muted">None yet</span>
-                      )}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="section-label mb-0.5">Tags</dt>
-                    <dd>
-                      {study.tags.length > 0 ? (
-                        study.tags.map((tag) => tag.name).join(', ')
-                      ) : (
-                        <span className="text-muted">None yet</span>
-                      )}
-                    </dd>
-                  </div>
-                  <div className="sm:col-span-2">
-                    <dt className="section-label mb-0.5">Main question</dt>
-                    <dd className="break-words whitespace-pre-wrap">
-                      {study.mainQuestion ? (
-                        study.mainQuestion.text
-                      ) : (
-                        <span className="text-muted">None yet</span>
-                      )}
-                    </dd>
-                  </div>
-                  {showOriginal && study.originalQuestion ? (
-                    <div className="sm:col-span-2">
-                      <dt className="section-label mb-0.5">Original question</dt>
-                      <dd className="break-words whitespace-pre-wrap">
-                        {study.originalQuestion.text}
-                      </dd>
-                    </div>
-                  ) : null}
-                </dl>
-                {study.pinned ? <p className="text-sm text-muted">Pinned study</p> : null}
-                {/* Read-only while archived or in the trash: the server refuses edits then
-                    anyway. Archive and Move to trash wait while the editor holds unsaved work. */}
-                {study.lifecycle === 'active' ? (
-                  <StudyEditor
+              </div>
+              <ul aria-label="About this study" className="flex flex-wrap gap-2">
+                <li className="tag !bg-node-scripture-soft">{lifecycle}</li>
+                {steps.length > 0 ? (
+                  <li className="tag !bg-note">
+                    {steps.length.toLocaleString('en-US')} {steps.length === 1 ? 'step' : 'steps'}
+                  </li>
+                ) : null}
+                {study.pinned ? (
+                  <li className="tag">
+                    <Pin aria-hidden="true" className="size-3.5" />
+                    Pinned
+                  </li>
+                ) : null}
+                {study.tags.map((tag) => (
+                  <li key={tag.name} className="tag">
+                    {tag.name}
+                  </li>
+                ))}
+              </ul>
+            </header>
+            {/* BIB-52: warnings from 80% of a safety cap, and what still works at one. */}
+            <StudyLimitsNotice studyId={study.id} />
+            <GraphSection
+              study={study}
+              onReload={onReload}
+              savedViewport={viewState?.viewport ?? null}
+              // Not known until the saved view state is read: the scene opens on it.
+              openedNodeId={uuidOrNull(nodeParam) ?? restoredFrom}
+              steps={steps}
+              // BIB-63: undo / redo recent graph and content changes, there when the graph is empty
+              // or shown as List View too.
+              tools={<UndoControls studyId={study.id} editable={study.lifecycle === 'active'} />}
+            />
+            <StudyPath steps={steps} loading={stepsLoading} onChoose={showStep} />
+          </div>
+          <div className="study-side">
+            <WorkspaceTabList
+              idBase={idBase}
+              selected={tab}
+              onSelect={pickTab}
+              unsaved={unsavedTabs}
+              narrow={narrow}
+            />
+            <div className="study-side-body">
+              <WorkspacePanel {...panel} tab="step">
+                <StepTab
+                  study={study}
+                  steps={steps}
+                  onRead={(referenceId) => openPassage(referenceId, { kind: 'study' })}
+                  onOpenNote={openCitedNote}
+                  onUnsavedChange={setUnsavedQuestion}
+                  onShow={openStep}
+                />
+              </WorkspacePanel>
+              <WorkspacePanel {...panel} tab="read">
+                <StudyReader
+                  ref={reader}
+                  study={study}
+                  // BIB-34: where the reader was left, else the starting passage.
+                  savedReferenceId={
+                    saved.isPending
+                      ? null
+                      : (viewState?.readerReferenceId ?? study.startingReference?.id ?? null)
+                  }
+                  shown={tab === 'read'}
+                />
+              </WorkspacePanel>
+              <WorkspacePanel {...panel} tab="notes">
+                <div className="panel flex flex-col gap-4">
+                  <NotesPanel
                     study={study}
                     onReload={onReload}
-                    onUnsavedChange={setUnsavedEdits}
+                    onUnsavedChange={setUnsavedNote}
+                    openRequest={noteRequest}
                   />
-                ) : null}
-                <ExportControls
-                  label="Export this study"
-                  description="Saved changes only. The download link works for 15 minutes; the file is kept for 24 hours."
-                  create={(format, idempotencyKey) =>
-                    createStudyExport(study.id, format, idempotencyKey)
-                  }
-                  copy={EXPORT_COPY}
-                />
-                <StudyLifecycleActions
-                  study={study}
-                  onReload={onReload}
-                  unsavedEdits={unsavedEdits || unsavedNote || unsavedQuestion}
-                />
-              </section>
-            </WorkspacePanel>
+                </div>
+              </WorkspacePanel>
+              <WorkspacePanel {...panel} tab="items">
+                {/* BIB-25: the study's typed nodes, readable in every state. Its Add node form is
+                  the canvas-free way to capture anything (BIB-38). */}
+                <div className="panel flex flex-col gap-4">
+                  <NodesSection
+                    study={study}
+                    onReload={onReload}
+                    initialNodeId={nodeParam}
+                    restoredNodeId={restoredNodeId}
+                  />
+                </div>
+              </WorkspacePanel>
+              <WorkspacePanel {...panel} tab="summary">
+                {/* BIB-43: the living summary; BIB-44/45: study-wide AI suggestions (collapsed).
+                  Inside the graph view store, so a cited node opens its detail (BIB-53). */}
+                <div className="panel flex flex-col gap-4">
+                  <StudySummaryPanel
+                    studyId={study.id}
+                    active={study.lifecycle !== 'trashed'}
+                    onOpenNote={openCitedNote}
+                  />
+                  <StudyInsights studyId={study.id} active={study.lifecycle === 'active'} />
+                </div>
+              </WorkspacePanel>
+              <WorkspacePanel {...panel} tab="thread">
+                {/* BIB-32: what happened in this study, newest first. */}
+                <div className="panel flex flex-col gap-4">
+                  <ThreadPanel study={study} />
+                </div>
+              </WorkspacePanel>
+              <WorkspacePanel {...panel} tab="study">
+                <section
+                  aria-labelledby={`${idBase}-details`}
+                  className="panel flex flex-col gap-5"
+                >
+                  <h2 id={`${idBase}-details`} className="text-xl">
+                    About this study
+                  </h2>
+                  {study.description ? (
+                    <p className="break-words whitespace-pre-wrap">{study.description}</p>
+                  ) : null}
+                  <dl className="grid gap-4 sm:grid-cols-2">
+                    <div>
+                      <dt className="section-label mb-0.5">Starting passage</dt>
+                      <dd>
+                        {study.startingReference ? (
+                          <PassageLink referenceId={study.startingReference.id} studyId={study.id}>
+                            {study.startingReference.label}
+                          </PassageLink>
+                        ) : (
+                          <span className="text-muted">None yet</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt className="section-label mb-0.5">Tags</dt>
+                      <dd>
+                        {study.tags.length > 0 ? (
+                          study.tags.map((tag) => tag.name).join(', ')
+                        ) : (
+                          <span className="text-muted">None yet</span>
+                        )}
+                      </dd>
+                    </div>
+                    <div className="sm:col-span-2">
+                      <dt className="section-label mb-0.5">Main question</dt>
+                      <dd className="break-words whitespace-pre-wrap">
+                        {study.mainQuestion ? (
+                          study.mainQuestion.text
+                        ) : (
+                          <span className="text-muted">None yet</span>
+                        )}
+                      </dd>
+                    </div>
+                    {showOriginal && study.originalQuestion ? (
+                      <div className="sm:col-span-2">
+                        <dt className="section-label mb-0.5">Original question</dt>
+                        <dd className="break-words whitespace-pre-wrap">
+                          {study.originalQuestion.text}
+                        </dd>
+                      </div>
+                    ) : null}
+                  </dl>
+                  {study.pinned ? <p className="text-sm text-muted">Pinned study</p> : null}
+                  {/* Read-only while archived or in the trash: the server refuses edits then
+                    anyway. Archive and Move to trash wait while the editor holds unsaved work. */}
+                  {study.lifecycle === 'active' ? (
+                    <StudyEditor
+                      study={study}
+                      onReload={onReload}
+                      onUnsavedChange={setUnsavedEdits}
+                    />
+                  ) : null}
+                  <ExportControls
+                    label="Export this study"
+                    description="Saved changes only. The download link works for 15 minutes; the file is kept for 24 hours."
+                    create={(format, idempotencyKey) =>
+                      createStudyExport(study.id, format, idempotencyKey)
+                    }
+                    copy={EXPORT_COPY}
+                  />
+                  <StudyLifecycleActions
+                    study={study}
+                    onReload={onReload}
+                    unsavedEdits={unsavedEdits || unsavedNote || unsavedQuestion}
+                  />
+                </section>
+              </WorkspacePanel>
+            </div>
           </div>
-        </div>
-      </GraphViewProvider>
+        </GraphViewProvider>
+      </OpenPassageContext>
     </main>
   );
 }

@@ -1,6 +1,13 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { EDITION_ID } from '@/test/bible-fixtures';
+import {
+  EDITION_ID,
+  PSALM_3,
+  PSALM_3_ID,
+  PSALM_4,
+  PSALM_4_ID,
+  TRANSLATION,
+} from '@/test/bible-fixtures';
 import { jsonResponse, renderWithQuery } from '@/test/render';
 import { StudyPage } from './study-page';
 
@@ -68,6 +75,8 @@ const STUDY = {
   createdAt: '2026-10-01T12:00:00.000Z',
 };
 
+const VISIT_ID = 'ffffffff-2222-4333-8444-555555555555';
+
 let studyReplies: Array<Response | Error>;
 /** `GET /resume` (BIB-34): the saved view state, or none (404) by default. */
 let resumeReply: () => Response;
@@ -91,6 +100,22 @@ beforeEach(() => {
     // The page's safety-cap notice (BIB-52): everything well below the caps in these tests.
     if (input.endsWith('/limits')) return Promise.resolve(jsonResponse(200, LIMITS_OK));
     if (input.endsWith('/resume')) return Promise.resolve(resumeReply());
+    // The Read tab: two chapters, and what opening one records.
+    if (input.endsWith('/bible/translations')) {
+      return Promise.resolve(jsonResponse(200, { translations: [TRANSLATION] }));
+    }
+    if (input.includes('/bible/passages?')) {
+      return Promise.resolve(jsonResponse(200, input.includes(PSALM_4_ID) ? PSALM_4 : PSALM_3));
+    }
+    if (input.includes('/annotations')) return Promise.resolve(jsonResponse(200, { items: [] }));
+    if (input.endsWith('/activity')) {
+      return Promise.resolve(
+        jsonResponse(201, { eventId: VISIT_ID, sequence: '2', recordedAt: STUDY.createdAt }),
+      );
+    }
+    if (input.endsWith('/view-state')) {
+      return Promise.resolve(jsonResponse(200, { viewRevision: 2 }));
+    }
     if (input.includes('/nodes')) return Promise.resolve(jsonResponse(200, { items: [] }));
     if (input.endsWith(`/studies/${STUDY_ID}`)) {
       const next = studyReplies.shift();
@@ -128,14 +153,61 @@ describe('StudyPage', () => {
     );
     // The main question, under the title and among the study's details.
     expect(screen.getAllByText('What is conscience?')).toHaveLength(2);
-    fireEvent.click(screen.getByRole('tab', { name: 'Read' }));
-    expect(screen.getByRole('link', { name: 'Read in this study' }).getAttribute('href')).toBe(
-      `/bible?ref=${ROMANS.id}&study=${STUDY.id}`,
+  });
+
+  const visits = () =>
+    fetchMock.mock.calls
+      .filter(([url]) => String(url).endsWith('/activity'))
+      .map(([, init]) => JSON.parse((init as RequestInit).body as string) as unknown);
+
+  it('reads a passage beside the study: one visit for what is opened, none for where it was left', async () => {
+    studyReplies.push(
+      jsonResponse(200, {
+        ...STUDY,
+        startingReference: { ...PSALM_3.reference, id: PSALM_3_ID, label: 'Psalms 3' },
+      }),
     );
+    renderWithQuery(<StudyPage />);
+    // Nothing is loaded for a tab nobody has opened.
+    const readTab = await screen.findByRole('tab', { name: 'Read' });
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/bible/'))).toBe(false);
+    fireEvent.click(readTab);
+    expect(await screen.findByRole('heading', { name: 'Psalms 3' })).toBeTruthy();
+    expect(visits()).toStrictEqual([]);
+
+    // A passage link opens here, focused, instead of leaving the study.
+    fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+    const link = screen.getByRole('link', { name: 'Psalms 3' });
+    const followed = (init: MouseEventInit) =>
+      link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
+    let left = true;
+    act(() => void (left = followed({})));
+    expect(left).toBe(false);
+    expect(readTab.getAttribute('aria-selected')).toBe('true');
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Psalms 3' })),
+    );
+    await waitFor(() =>
+      expect(visits()).toStrictEqual([
+        {
+          kind: 'visit',
+          clientMutationId: expect.any(String) as string,
+          occurredAt: expect.any(String) as string,
+          referenceId: PSALM_3_ID,
+          origin: { kind: 'study' },
+          parentVisitEventId: null,
+        },
+      ]),
+    );
+    // In a new tab it is an ordinary link.
+    window.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+    act(() => void followed({ metaKey: true }));
+    expect(readTab.getAttribute('aria-selected')).toBe('false');
+    expect(visits()).toHaveLength(1);
   });
 
   it("opens the reader at the passage saved in the study's view state (BIB-34)", async () => {
-    const JOHN_ID = '99999999-2222-4333-8444-555555555555';
     resumeReply = () =>
       jsonResponse(200, {
         studyId: STUDY.id,
@@ -153,7 +225,7 @@ describe('StudyPage', () => {
           selectedNodeId: null,
           activeBranchId: null,
           activeQuestionNodeId: null,
-          readerReferenceId: JOHN_ID,
+          readerReferenceId: PSALM_4_ID,
           viewport: { x: 10, y: 20, zoom: 1.5 },
           panes: { thread: true },
           contextSavedAt: null,
@@ -162,11 +234,8 @@ describe('StudyPage', () => {
     studyReplies.push(jsonResponse(200, STUDY));
     renderWithQuery(<StudyPage />);
     fireEvent.click(await screen.findByRole('tab', { name: 'Read' }));
-    await waitFor(() =>
-      expect(screen.getByRole('link', { name: 'Read in this study' }).getAttribute('href')).toBe(
-        `/bible?ref=${JOHN_ID}&study=${STUDY.id}`,
-      ),
-    );
+    expect(await screen.findByRole('heading', { name: 'Psalms 4' })).toBeTruthy();
+    expect(visits()).toStrictEqual([]);
   });
 
   it('shows "None yet" for a blank study\'s passage, question and tags', async () => {

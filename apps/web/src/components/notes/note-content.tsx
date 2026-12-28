@@ -7,7 +7,7 @@ import {
 } from '@bible-artisan/contracts';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { bibleHref } from '@/lib/bible';
+import { PassageLink } from '@/components/bible/passage-link';
 import { studyNodeHref } from '@/lib/nodes';
 
 /**
@@ -85,13 +85,9 @@ function inline(content: readonly NoteInline[] | undefined, context: Context): R
     if (node.type === 'scriptureReference') {
       // A verified internal link (BIB-24): an opaque reference id, its canonical label as text.
       return (
-        <Link
-          key={index}
-          href={bibleHref(node.attrs.referenceId, studyId)}
-          className="text-link underline"
-        >
+        <PassageLink key={index} referenceId={node.attrs.referenceId} studyId={studyId}>
           {node.attrs.label}
-        </Link>
+        </PassageLink>
       );
     }
     return <span key={index}>{withMarks(node.text, node.marks)}</span>;

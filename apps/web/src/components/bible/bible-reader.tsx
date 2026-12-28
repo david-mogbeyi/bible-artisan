@@ -9,7 +9,7 @@ import type {
   BibleTranslation,
 } from '@bible-artisan/contracts';
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { captureAnchor } from '@/lib/anchors';
 import { type ChapterTarget, fetchPassage, passageQueryKey } from '@/lib/bible';
@@ -94,6 +94,11 @@ interface BibleReaderProps {
    * captured selection can be highlighted or noted. Null outside a study.
    */
   study?: ReaderStudy | null;
+  /**
+   * Beside a study: the search, folded away with the selectors under "Find another passage", and
+   * a tighter layout. Absent on the Bible page, where they stand above the text.
+   */
+  finder?: ReactNode;
 }
 
 const NOT_CONTINUOUS_TEXT = 'Select one continuous passage.';
@@ -126,10 +131,13 @@ export function BibleReader({
   onChangeEdition,
   focusRequest,
   study = null,
+  finder,
 }: BibleReaderProps) {
+  const compact = finder !== undefined;
+  const finderRef = useRef<HTMLDetailsElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const targetRef = useRef<HTMLLIElement>(null);
-  const handledFocus = useRef(focusRequest?.n ?? 0);
+  const handledFocus = useRef(0);
   const settledOn = useRef<string | null>(null);
   const passage = usePassage(referenceId);
 
@@ -152,6 +160,7 @@ export function BibleReader({
     if (focusRequest && handledFocus.current !== focusRequest.n) {
       if (focusRequest.referenceId !== shownId) return;
       handledFocus.current = focusRequest.n;
+      if (finderRef.current) finderRef.current.open = false;
       headingRef.current?.focus();
       targetRef.current?.scrollIntoView?.({ block: 'center' });
       return;
@@ -307,36 +316,51 @@ export function BibleReader({
   const status =
     (loading ? progress : '') || said || progress || highlightsLoading || selectionStatus;
 
+  const pickers = (
+    <div className="flex flex-wrap items-end gap-4">
+      <TranslationPicker
+        translations={translations}
+        editionId={translation?.id ?? editionId}
+        onApply={(id) => {
+          // References are edition-bound, so the new edition opens the same book and chapter,
+          // without the old target. Nothing is written (FR-BIBLE-007).
+          if (shown) {
+            onOpenChapter(
+              { editionId: id, bookCode: shown.book.code, chapter: shown.chapter },
+              false,
+            );
+          } else {
+            onChangeEdition(id);
+          }
+        }}
+      />
+      {translation ? (
+        <ChapterPicker
+          translation={translation}
+          currentBook={shown?.book.code}
+          currentChapter={shown?.chapter}
+          onOpen={(bookCode, chapter) =>
+            onOpenChapter({ editionId: translation.id, bookCode, chapter }, true)
+          }
+        />
+      ) : null}
+    </div>
+  );
+
   return (
     <section ref={sectionRef} aria-label="Reader" className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <TranslationPicker
-          translations={translations}
-          editionId={translation?.id ?? editionId}
-          onApply={(id) => {
-            // References are edition-bound, so the new edition opens the same book and chapter,
-            // without the old target. Nothing is written (FR-BIBLE-007).
-            if (shown) {
-              onOpenChapter(
-                { editionId: id, bookCode: shown.book.code, chapter: shown.chapter },
-                false,
-              );
-            } else {
-              onChangeEdition(id);
-            }
-          }}
-        />
-        {translation ? (
-          <ChapterPicker
-            translation={translation}
-            currentBook={shown?.book.code}
-            currentChapter={shown?.chapter}
-            onOpen={(bookCode, chapter) =>
-              onOpenChapter({ editionId: translation.id, bookCode, chapter }, true)
-            }
-          />
-        ) : null}
-      </div>
+      {compact ? (
+        // Open while there is nothing to read; opening a passage from it folds it away again.
+        <details ref={finderRef} open={!referenceId} className="well">
+          <summary className="cursor-pointer font-semibold">Find another passage</summary>
+          <div className="flex flex-col gap-4 pt-3">
+            {finder}
+            {pickers}
+          </div>
+        </details>
+      ) : (
+        pickers
+      )}
 
       {/* One live region, mounted from the first render; only its text changes. */}
       <p role="status" aria-live="polite" className={progress ? 'text-muted' : 'sr-only'}>
@@ -359,7 +383,12 @@ export function BibleReader({
       {shown ? (
         <article aria-labelledby="passage-heading" className="flex flex-col gap-3">
           <header className="flex flex-col gap-1">
-            <h2 id="passage-heading" ref={headingRef} tabIndex={-1} className="text-3xl">
+            <h2
+              id="passage-heading"
+              ref={headingRef}
+              tabIndex={-1}
+              className={compact ? 'text-xl' : 'text-3xl'}
+            >
               {chapterTitle(shown)}
             </h2>
             <Attribution edition={shown.edition} />
@@ -370,7 +399,8 @@ export function BibleReader({
               </p>
             ) : null}
           </header>
-          <div className="flex flex-col gap-2">
+          {/* Beside a study the wrapper is no box, so the Selection bar can stick over the verses. */}
+          <div className={compact ? 'contents' : 'flex flex-col gap-2'}>
             <p className="text-sm text-muted">
               Select text, tick verses, or choose a phrase word by word.
             </p>
@@ -390,6 +420,7 @@ export function BibleReader({
             ) : null}
             <SelectionBar
               passage={shown}
+              sticky={compact}
               payload={payload}
               capture={captureState}
               onCapture={startCapture}
