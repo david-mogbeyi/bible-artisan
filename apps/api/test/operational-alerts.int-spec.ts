@@ -86,8 +86,11 @@ describe('operational alerts (BIB-50)', () => {
   const captured: string[] = [];
   const spies: MockInstance[] = [];
   const userIds: string[] = [];
-  /** A random minute of 2001, so reruns (and a crashed earlier run) never share a window. */
-  const t0 = Date.UTC(2001, Math.floor(Math.random() * 12), 1 + Math.floor(Math.random() * 27));
+  /**
+   * A random day of 2001, so reruns (and a crashed earlier run) never share a window. Never the 1st:
+   * the AI jobs made just before it would count towards the month before.
+   */
+  const t0 = Date.UTC(2001, Math.floor(Math.random() * 12), 2 + Math.floor(Math.random() * 26));
   /** Opaque values that must never appear in an operational line. */
   const sentinels: string[] = [];
 
