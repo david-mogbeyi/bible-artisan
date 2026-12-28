@@ -17,6 +17,7 @@ import {
 } from '@bible-artisan/contracts';
 import type { QueryClient } from '@tanstack/react-query';
 import { apiFetch } from './api-client';
+import { dateFormat } from './dates';
 
 /**
  * Study data access (BIB-19). The title, question and passage travel only in request bodies;
@@ -86,7 +87,7 @@ export function changeStudyLifecycle(
   });
 }
 
-const purgeDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'long' });
+const purgeDateFormat = dateFormat({ dateStyle: 'long' });
 
 /** The day a trashed study is permanently deleted (its `purgeAt`), as the UI shows it. */
 export function formatPurgeDate(purgeAt: string): string {

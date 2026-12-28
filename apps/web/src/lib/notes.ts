@@ -17,6 +17,7 @@ import {
   type UpdateNoteRequest,
 } from '@bible-artisan/contracts';
 import { apiFetch } from './api-client';
+import { dateFormat } from './dates';
 
 /**
  * Note data access (BIB-23). Note text travels only in request and response bodies; URLs carry
@@ -123,7 +124,7 @@ export function changeNoteState(
   });
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const timeFormat = dateFormat({ dateStyle: 'medium', timeStyle: 'short' });
 
 /** A note or version timestamp as the UI shows it. */
 export function formatNoteTime(iso: string): string {

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import { ENV } from '../../config/config.module';
 import type { Env } from '../../config/env';
+import { MutationModule } from '../../common/mutation/mutation.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { MeController } from './me.controller';
@@ -9,6 +10,8 @@ import { DevOtpProvider } from './otp/dev-otp.provider';
 import { OTP_PROVIDER, type OtpProvider } from './otp/otp-provider';
 import { StytchOtpProvider } from './otp/stytch-otp.provider';
 import { PasswordAuthService } from './password-auth.service';
+import { PreferencesController } from './preferences.controller';
+import { PreferencesService } from './preferences.service';
 import { SessionGuard } from './session.guard';
 import { SessionService } from './session.service';
 import { UserAiConsentService } from './user-ai-consent.service';
@@ -19,10 +22,12 @@ import { UserAiConsentService } from './user-ai-consent.service';
  * its owner (`@CurrentUserId()`).
  */
 @Module({
-  controllers: [AuthController, MeController],
+  imports: [MutationModule],
+  controllers: [AuthController, MeController, PreferencesController],
   providers: [
     AuthService,
     PasswordAuthService,
+    PreferencesService,
     SessionService,
     UserAiConsentService,
     { provide: APP_GUARD, useClass: SessionGuard },

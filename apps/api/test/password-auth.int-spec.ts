@@ -99,7 +99,7 @@ describe('email and password sign-in', () => {
       password: PASSWORD,
     });
     expect(created.status).toBe(201);
-    const me = { id: expect.stringMatching(UUID), email, displayName: null, timezone: 'UTC' };
+    const me = { id: expect.stringMatching(UUID), email, displayName: null, timezone: null };
     expect(created.body).toStrictEqual(me);
     expect(created.headers['cache-control']).toBe('no-store');
     expect(await meStatus(sessionCookie(created))).toBe(200);
@@ -226,7 +226,7 @@ describe('email and password sign-in', () => {
       id: expect.stringMatching(UUID),
       email,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
     });
     expect(await meStatus(sessionCookie(reset))).toBe(200);
     expect(await meStatus(elsewhere)).toBe(401);
@@ -282,7 +282,7 @@ describe('email and password sign-in', () => {
     const email = newEmail();
     const user = await User.create({ normalizedEmail: email, displayName: 'Reader' });
     const reset = await post('reset', { ...(await emailedCode(email)), password: PASSWORD });
-    const me = { id: user.id, email, displayName: 'Reader', timezone: 'UTC' };
+    const me = { id: user.id, email, displayName: 'Reader', timezone: null };
     expect(reset.body).toStrictEqual(me);
     expect((await post('sign-in', { email, password: PASSWORD })).body).toStrictEqual(me);
   });
