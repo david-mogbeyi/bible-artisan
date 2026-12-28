@@ -4,11 +4,18 @@ import {
   type ChangeEmailRequest,
   type ChangePasswordRequest,
   type ConfirmEmailRequest,
+  type EnableTwoStepRequest,
   meResponseSchema,
   otpStartResponseSchema,
   type MeResponse,
   type OtpStartResponse,
+  type RecoveryCodesResponse,
+  recoveryCodesResponseSchema,
   type StartEmailChangeRequest,
+  type StartTwoStepRequest,
+  type StartTwoStepResponse,
+  startTwoStepResponseSchema,
+  type TwoStepProofRequest,
 } from '@bible-artisan/contracts';
 import { z } from 'zod';
 import { apiFetch } from './api-client';
@@ -27,20 +34,24 @@ export function createAccount(email: string, password: string): Promise<MeRespon
   });
 }
 
-export function signIn(email: string, password: string): Promise<MeResponse> {
+/** `code` is for an account with two-step sign-in, which refuses the first try without one. */
+export function signIn(email: string, password: string, code?: string): Promise<MeResponse> {
   return apiFetch('/auth/password/sign-in', meResponseSchema, {
     method: 'POST',
-    body: JSON.stringify({ email, password }),
+    body: JSON.stringify({ email, password, code }),
   });
 }
 
-/** Sets a new password with the code `startOtp` emailed, and signs in. */
+/**
+ * Sets a new password with the code `startOtp` emailed, and signs in. Undefined when the password
+ * is saved but two-step sign-in wants a code first: sign in with the new password then.
+ */
 export function resetPassword(
   challengeId: string,
   code: string,
   password: string,
-): Promise<MeResponse> {
-  return apiFetch('/auth/password/reset', meResponseSchema, {
+): Promise<MeResponse | undefined> {
+  return apiFetch('/auth/password/reset', meResponseSchema.optional(), {
     method: 'POST',
     body: JSON.stringify({ challengeId, code, password }),
   });
@@ -92,6 +103,36 @@ export function changeEmail(body: ChangeEmailRequest): Promise<MeResponse> {
 export function confirmEmail(body: ConfirmEmailRequest): Promise<undefined> {
   return apiFetch('/me/email/confirm', z.undefined(), {
     method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** A new secret for an authenticator app. Nothing changes until `enableTwoStep` gets its code. */
+export function startTwoStep(body: StartTwoStepRequest): Promise<StartTwoStepResponse> {
+  return apiFetch('/me/two-step/start', startTwoStepResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+/** Answers with the recovery codes, which can't be read again. */
+export function enableTwoStep(body: EnableTwoStepRequest): Promise<RecoveryCodesResponse> {
+  return apiFetch('/me/two-step', recoveryCodesResponseSchema, {
+    method: 'PUT',
+    body: JSON.stringify(body),
+  });
+}
+
+export function renewRecoveryCodes(body: TwoStepProofRequest): Promise<RecoveryCodesResponse> {
+  return apiFetch('/me/two-step/recovery-codes', recoveryCodesResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify(body),
+  });
+}
+
+export function disableTwoStep(body: TwoStepProofRequest): Promise<undefined> {
+  return apiFetch('/me/two-step', z.undefined(), {
+    method: 'DELETE',
     body: JSON.stringify(body),
   });
 }

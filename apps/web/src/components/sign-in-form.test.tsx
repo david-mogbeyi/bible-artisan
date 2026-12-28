@@ -303,6 +303,70 @@ describe('SignInForm', () => {
     expect(screen.queryByText(/You can request a new code in/)).toBeNull();
   });
 
+  it('asks for a code after the right password when two-step sign-in is on', async () => {
+    fetchMock
+      .mockResolvedValueOnce(envelope(422, 'TWO_STEP_REQUIRED'))
+      .mockResolvedValueOnce(envelope(422, 'TWO_STEP_INVALID'))
+      .mockResolvedValueOnce(jsonResponse(200, ME));
+    const { container } = renderWithQuery(<SignInForm />);
+    type('Email address', EMAIL);
+    type('Password', PASSWORD);
+    press('Sign in');
+    expect(await screen.findByRole('heading', { name: 'Enter your code' })).toBeTruthy();
+    const code = screen.getByLabelText('Code');
+    await waitFor(() => expect(document.activeElement).toBe(code));
+    expect(code.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(screen.queryByRole('alert')).toBeNull();
+    await expectNoA11yViolations(container);
+
+    press('Sign in');
+    expect(screen.getByRole('alert').textContent).toBe('Enter a code.');
+    type('Code', '123456');
+    press('Sign in');
+    await waitFor(() =>
+      expect(screen.getByRole('alert').textContent).toMatch(/isn't right, or was already used/),
+    );
+    type('Code', 'abcd-efgh-2345');
+    press('Sign in');
+    await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
+    const body = { email: EMAIL, password: PASSWORD };
+    expect(sent()).toStrictEqual([
+      ['/auth/password/sign-in', body],
+      ['/auth/password/sign-in', { ...body, code: '123456' }],
+      ['/auth/password/sign-in', { ...body, code: 'abcd-efgh-2345' }],
+    ]);
+  });
+
+  it('forgets the password on the way back from the code', async () => {
+    fetchMock.mockResolvedValueOnce(envelope(422, 'TWO_STEP_REQUIRED'));
+    renderWithQuery(<SignInForm />);
+    type('Email address', EMAIL);
+    type('Password', PASSWORD);
+    press('Sign in');
+    await screen.findByLabelText('Code');
+    press('Back to sign in');
+    expect([valueOf('Email address'), valueOf('Password')]).toStrictEqual([EMAIL, '']);
+  });
+
+  it('goes on to the two-step code after a new password was saved', async () => {
+    fetchMock
+      .mockResolvedValueOnce(started())
+      .mockResolvedValueOnce(jsonResponse(204, null))
+      .mockResolvedValueOnce(envelope(422, 'TWO_STEP_REQUIRED'));
+    renderWithQuery(<SignInForm />);
+    await askForCode();
+    type('Code', '0000');
+    type('New password', PASSWORD);
+    press('Save password and sign in');
+    expect(await screen.findByRole('heading', { name: 'Enter your code' })).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe('Your new password is saved.');
+    expect(valueOf('Code')).toBe('');
+    expect(sent().at(-1)).toStrictEqual([
+      '/auth/password/sign-in',
+      { email: EMAIL, password: PASSWORD },
+    ]);
+  });
+
   it('shows a generic error when the network fails, keeping what was typed', async () => {
     fetchMock.mockRejectedValueOnce(new TypeError('network down'));
     renderWithQuery(<SignInForm />);
