@@ -1,12 +1,42 @@
-<!-- Snapshot of the approved PRD taken 2026-09-30 for offline agent/engineer reference.
+<!-- Snapshot of the PRD, version 1.1, taken 2026-12-28 for offline agent/engineer reference.
      Source of truth: https://docs.google.com/document/d/1SRkPCB7mp4kgpaACI5ERztOvZSvTfeOfFgns_Vuce-U/edit
      If the Google Doc changes, re-export and replace this file in its own PR. -->
 
 # **Bible Artisan Product Requirements Document**
 
-Version 1.0 • Proposed implementation baseline • Desktop first responsive web
+Version 1.1 • 28 December 2026 • Implementation baseline, updated to match the build • Desktop first responsive web
 
-This document specifies a private Bible study workspace that preserves a user's investigation across Scripture passages, questions, observations, and conclusions. It is the implementation baseline for product design, UX, database and API contracts, and later Linear epic planning. The MVP validates whether people can follow a complex study and reliably resume it without reconstructing their reasoning. Requirements marked MVP are launch requirements; future capabilities are explicitly separated. Product targets below are proposed validation thresholds, not measured results.
+This document specifies a private Bible study workspace that preserves a user's investigation across Scripture passages, questions, observations, and conclusions. It is the implementation baseline for product design, UX, database and API contracts, and later Linear epic planning. The MVP validates whether people can follow a complex study and reliably resume it without reconstructing their reasoning. Requirements marked MVP are launch requirements; future capabilities are explicitly separated. Product targets below are proposed validation thresholds, not measured results, unless a measurement is given.
+
+# **Status at Version 1.1**
+
+Version 1.0 (30 September 2026) was the plan. Version 1.1 updates it to match what is on the main branch on 28 December 2026. Section numbers and requirement IDs are unchanged; new requirements have new IDs. The sixteen core capabilities in section 7 are in the code, with AI switched off by default. Nothing is deployed yet.
+
+## **What changed since Version 1.0**
+
+  - Sign-in uses an email address and password, with optional two-step sign-in. Emailed codes remain for password resets, confirming or changing an email address, and account deletion (sections 21 and 29).
+  - The study screen is an illustrated scene with a numbered path and one side panel of tabs. It replaces the docked graph, reader, thread and inspector panes (sections 9, 11 and 12).
+  - Every page shares one visual design and one navigation column. The separate Library page is now part of Studies (sections 9 and 11).
+  - Settings covers the account, two-step sign-in, preferences and account emails (sections 11, 21 and 29).
+
+  - The American Standard Version is a second translation beside the World English Bible (sections 7 and 20).
+  - A node's type can be changed by converting it to a new node (section 12).
+  - Anthropic is the chosen AI provider. AI stays off until its retention and processing-region terms are verified (sections 25 and 38).
+  - Exports are stored in PostgreSQL, and only conclusions keep node versions (sections 23 and 26).
+
+## **Required but not built**
+
+  - AI: branch summary, continuation text on resume, AI narration of reasoning, reporting a misrepresentation, a maximum cost per request, and the 50-case evaluation set (sections 16, 25, 28 and 31).
+  - Home and resume: open questions across studies, recently viewed passages, and summary freshness on the resume card (sections 11 and 18).
+  - Graph: the one-step Follow into Study action, automatic branch membership, and undo for question and conclusion changes (section 12).
+  - Thread: the API accepts search and phrase-selection activity, but the web app sends visits only (section 13).
+  - Offline: queued questions, thoughts and node moves, cached reading, a study-wide save indicator, and side-by-side conflict review for nodes and conclusions (section 27).
+  - Limits and measurement: the continuation study at the event cap, and product analytics with its opt-out (sections 22 and 30).
+  - Launch evidence: hosting, end-to-end tests, the backup restore drill, a staging load test, and the manual accessibility checks (sections 22, 31 and 32).
+
+## **In review**
+
+Three changes are open for review and are not described below as built: quick actions on a node, including delete and Add from here; signing in with Google; and an About and privacy page.
 
 # **1. Executive Summary**
 
@@ -16,7 +46,7 @@ The graph answers “What is connected to what?” The thread answers “How did
 
 The core value proposition is continuity of thought. AI helps track, connect, retrieve, challenge, and synthesize. Users author or explicitly adopt their conclusions. An AI output never silently becomes an accepted interpretation, an established finding, or an answer to a question.
 
-Ship a single-user responsive web MVP with one public-domain English translation, reference and keyword search, six node types, typed edges, automatic event capture, a readable thread, provenance-aware AI summaries, autosave, and study resumption. Use a TypeScript modular monolith and PostgreSQL. Exclude multiplayer, native mobile, semantic retrieval infrastructure, and integrated scholarly corpora until the core model is validated.
+Ship a single-user responsive web MVP with two public-domain English translations, reference and keyword search, six node types, typed edges, automatic event capture, a readable thread, provenance-aware AI summaries, autosave, and study resumption. Use a TypeScript modular monolith and PostgreSQL. Exclude multiplayer, native mobile, semantic retrieval infrastructure, and integrated scholarly corpora until the core model is validated.
 
 # **2. Product Vision**
 
@@ -75,9 +105,9 @@ Do not assume a denomination, level of theological education, or acceptance of A
 
 Include all sixteen core capabilities requested in the brief: authentication, study creation, reference navigation, keyword search, Scripture nodes, questions, thoughts and observations, conclusions, connections, graph canvas, automatic activity tracking, Study Thread, AI living summary, autosave, resume, and study library. Each is necessary to validate continuity of study.
 
-Additional MVP support includes phrase anchors, highlights, basic rich notes, manual source citations, manual reference-following, question branches, user-marked established findings, conclusion versions, undo for graph mutations, desktop graph/list modes, mobile capture and review, and Markdown plus structured JSON export. Export is included to make the private study portable and reduce data-loss concerns.
+Additional MVP support includes phrase anchors, highlights, basic rich notes, manual source citations, manual reference-following, question branches, user-marked established findings, conclusion versions, undo for graph mutations, desktop graph/list modes, mobile capture and review, and Markdown plus structured JSON export. Export is included to make the private study portable and reduce data-loss concerns. Version 1.1 adds account settings: change the password or email address, confirm the email address, and sign out other devices. It also adds two-step sign-in, preferences and emails about the account.
 
-Ship one WEB edition initially. Keep translation selection in the reader, even if only one enabled option exists. The architecture supports more; translation comparison is not a launch requirement.
+Ship the World English Bible (WEB) and the American Standard Version (ASV), with the WEB as the default. Keep translation selection in the reader and in Settings. The architecture supports more; translation comparison is not a launch requirement.
 
 ## **Post MVP**
 
@@ -107,21 +137,25 @@ Source: bibliographic metadata and an optional quoted excerpt from external mate
 
 AI suggestion: a proposed relationship, passage, question, thought, or tension. It exists outside the canonical graph until accepted. Accepted content retains AI origin and user adoption.
 
-Branch: an investigation route rooted in a question or passage. It is a lightweight navigation grouping, not a tree constraint on the knowledge graph. A node can belong to multiple branches.
+Branch: an investigation route rooted in a question or passage. It is a lightweight navigation grouping, not a tree constraint on the knowledge graph. A node can belong to multiple branches. A branch is named after its root node.
+
+Scene: the illustrated drawing of a study's graph. Each node is a block and each edge is a labelled wire. List View shows the same nodes and edges as text.
+
+Step: a recorded event that changed the graph, such as adding a node or revising a conclusion. A study's numbered steps form its path. Steps come from StudyEvents and are never inferred.
 
 # **9. Information Architecture**
 
-Global navigation contains New Study, Home, Bible, Studies, Library/Search, and up to five recent studies. “Studies” opens the study library; “Library/Search” searches saved study titles, tags, and user notes, with sources as a later tab. “Bible” supports reading outside a study without producing study events.
+Global navigation is a column on the left with Home, Studies, Bible and Settings, each shown as an icon with its name, and Sign out at the foot. “Studies” opens the study library, which also searches titles, descriptions, tags and note text; sources can follow later. From 1240px wide the column also holds Bible search and the user's studies. From 900px to 1239px it narrows to icons above their names. Below 900px it becomes a top bar with a menu. Signing out asks first when anything is unsaved or unsynced. “Bible” supports reading outside a study without producing study events.
 
-Routes: /home; /studies; /studies/new; /studies/:id; /bible; /library; /settings. Workspace selection and pane state use stable query parameters where useful; private note text and search text never appear in public URLs. Sign-in returns to the requested authorized route.
+Routes: / (Home); /studies; /studies/new; /studies/:id; /bible; /settings; /sign-in. Workspace selection and pane state use stable query parameters where useful; private note text and search text never appear in public URLs. Sign-in returns to the requested authorized route.
 
-Workspace toolbar contains editable study title, graph/list modes, Search Bible, Add Note, AI Assistant, View Options, and save status. Workspace content has graph/list as the primary center, Study Thread as the lower or adjacent chronological region, and a right inspector with Reader, Summary, and Assistant tabs. This preserves the three conceptual regions without forcing four permanently visible narrow panes. Desktop users can dock the reader beside the graph and collapse the thread or summary independently.
+The study screen has three parts: the scene, the numbered path “In this study”, and one side panel with the tabs Step, Read, Notes, Nodes, Summary, Thread and Details. The reader opens beside the scene, so the user can read and see the graph together. Panels stay loaded when the user changes tab, so unsaved work is kept. Details holds the title, description, tags, export, archive and delete.
 
-Persist last selected node, active branch, reader passage and translation, viewport, pane widths, and collapsed branches as per-user view state. Persisted content remains independent of the layout library's objects.
+Persist the last selected node, active branch and question, reader passage, viewport, and open tab as view state, kept once per study. Persisted content remains independent of the layout library's objects.
 
 # **10. Complete User Experience**
 
-A new user signs in using an email OTP, sees a short introduction to graph/thread/summary, and starts with Romans 9:1. A title is derived deterministically from the starting reference until the user edits it. The main question is optional; adding “What is conscience?” creates a Question node and establishes the initial branch.
+A new user signs up with an email address and password, sees a short introduction to graph/thread/summary, and starts with Romans 9:1. A title is derived deterministically from the starting reference until the user edits it. The main question is optional; adding “What is conscience?” creates a Question node and establishes the initial branch.
 
 Selecting the conscience phrase offers Ask Question, Add Observation, Add Note, and Highlight. The user opens Romans 2:15 from search while the question branch is active. The graph receives one Scripture node and a neutral references edge to the origin when the user explicitly follows into the study. The thread records the origin, query context, branch, and new visit. AI may suggest a more specific semantic edge; no suggestion silently replaces the neutral relationship.
 
@@ -135,17 +169,23 @@ The user closes the browser after save acknowledgment. On return, the resume car
 
 Shared behavior: loading never blanks previously saved content; empty states offer the next useful action; errors are scoped to the failed component; offline status is persistent and distinguishes locally queued content from server-saved content. Focus moves to an error summary or opened panel appropriately and returns to the invoking control on close. Screen-level acceptance is specified below and formalized in section 21.
 
+Visual design: every screen follows docs/design/design-system.md in the repository. Pages are white, navy marks the main action and the current place, and gilt marks New Study and the user's place in a study. A serif typeface is used only for Scripture. There is no dark theme, nothing moves in a loop, and motion respects the reduced-motion setting.
+
+## **Sign In**
+
+Purpose and layout: sign in or sign up with an email address and password, with “Forgot password?” to choose a new password using an emailed code. After sign-in the user returns to the page they asked for. With two-step sign-in on, the page also asks for a code from an authenticator app or a recovery code.
+
 ## **Home**
 
-Purpose and layout: provide one clear continuation route, with Continue Studying first, three recent studies, up to five open questions, and New Study plus Bible Search. Recently viewed passages appear below; frequently explored topics are deferred to avoid a dashboard-heavy launch.
+Purpose and layout: provide one clear continuation route, with Continue Studying first, three recent studies, up to five open questions, and New Study plus Bible Search. Recently viewed passages appear below; frequently explored topics are deferred to avoid a dashboard-heavy launch. The Continue Studying card shows the last passage, current question and latest conclusion as blocks from the scene.
 
 Primary action: resume the most recently active study. Secondary actions: create, browse library, open a question. Default shows saved cards; loading shows card skeletons; empty offers Start with a Passage or Start with a Question; error preserves available cards and offers Retry; offline allows cached review and routes to previously loaded study content. Clicking a question opens its parent study and selects that node.
 
 ## **Study Library**
 
-Purpose and layout: searchable study list with title, starting passage, last activity, tag chips, pin and archive state. Controls include title/tag search, recent/title/created sorting, and Archived filter. Pinned studies form a separate group, using the same sort within that group.
+Purpose and layout: searchable study list with title, starting passage, last activity, tag chips, pin and archive state. Controls include search, recent/title/created sorting, and a choice of Active, Archived or Trash. Pinned studies form a separate group, using the same sort within that group.
 
-Primary action: open a study. Secondary actions: rename, pin, tag, archive, export, delete to trash. Default lists the latest 50 with cursor pagination; loading preserves current results; empty distinguishes no studies from no filter matches; error offers Retry; offline shows cached results with freshness label. Archive removes a study from active results but remains searchable in Archived. Empty search resets filters. No list action generates study reasoning events except lifecycle changes.
+Primary action: open a study. Renaming, pinning, tagging, archiving, exporting and deleting are done on the study's own page, in Details. Default lists the latest 50 with cursor pagination; loading preserves current results; empty distinguishes no studies from no filter matches; error offers Retry; offline shows cached results with freshness label. Archive removes a study from active results but remains searchable in Archived. Empty search resets filters. No list action generates study reasoning events except lifecycle changes.
 
 ## **New Study**
 
@@ -155,19 +195,21 @@ Primary action: Create Study. Secondary: cancel, open Bible first. Default enabl
 
 ## **Study Workspace**
 
-Purpose and layout: left global navigation, top toolbar, graph/list center, thread region, reader/summary inspector. At widths ≥1280px support simultaneous graph, reader, thread, and summary through docking; at 900–1279px allow one inspector tab and collapsible thread. Below 900px show Reader, Notes, Thread, Summary, and Graph Preview tabs; full drag-based graph editing is unavailable on phones.
+Purpose and layout: the scene, the numbered path, and one side panel of tabs (section 9). From 900px wide the panel sits beside the scene. Below 900px the page is one column of scene, path and panel, and List View is the default. Moving blocks needs 900px, so drag-based graph editing is unavailable on phones.
 
 Primary actions: read, capture a question or observation, connect evidence, inspect summary. Secondary: view options, export, archive, undo/redo. Default restores view state; loading renders the shell then graph/reader independently; empty graph offers Add Passage or Question; partial errors do not disable notes; offline shows cached study and a bounded local queue. A missing or unauthorized study shows a neutral unavailable page. Archive makes the workspace read-only until unarchived.
 
+Path and Step tab: the path lists the study's steps in recorded order. The Step tab shows one step, what it changed, and Back and Next. Play My Study replays the steps from the first. Ask a New Question adds a Question node.
+
 ## **Graph Canvas**
 
-Purpose and layout: node canvas with zoom/pan controls, fit button, minimap, filter button, and selection inspector. Nodes show type icon, title, origin label, and status; previews show at most 160 characters. Text and icons supplement color.
+Purpose and layout: an illustrated isometric scene with zoom/pan controls, fit button, minimap, filter button, and selection inspector. Nodes show type icon, title, origin label, and status; previews show at most 160 characters. Text and icons supplement color. Color and picture show the type: gold with an open book for Scripture, sky blue with a lantern for Question, teal with a magnifying glass for Observation, lilac with a quill for Thought, green with a cairn for Conclusion, and stone with books for Source. The user can give a Scripture node one of nine other pictures. A contradicts relationship is a dashed red wire.
 
 Primary actions: select/open, move, connect, create. Secondary: focus branch, collapse branch, multi-select, layout selection, duplicate, hide sources, delete. Default restores positions; loading shows canvas skeleton; empty offers first node; error offers List View; offline allows cached movement and queued edits subject to queue limits. Enter opens a selected node; Escape clears selection; text editors suppress canvas shortcuts. Zoom and pan do not change content revision or thread.
 
 ## **Bible Reader**
 
-Purpose and layout: reference input, translation selector, chapter navigation, passage text, selection action menu, and linked notes. A chapter is the reading context; the exact selected verse range is the graph target. Show translation/edition attribution adjacent to text.
+Purpose and layout: reference input, translation selector, chapter navigation, passage text, selection action menu, and linked notes. A chapter is the reading context; the exact selected verse range is the graph target. Show translation/edition attribution adjacent to text. Inside a study the reader is the Read tab; outside one it is the Bible page.
 
 Primary actions: navigate and select text. Secondary: add to study, ask question, create note/observation, highlight, follow a recognized reference. Default opens saved passage; loading retains prior text with an overlay; empty asks for a reference; error shows Retry and preserves existing notes; offline opens cached chapters only. Selection never rewrites text. A selection across verses records per-verse anchors. Translation changes replace reader text, retain the existing node, and never remap highlights by guessed offsets.
 
@@ -183,17 +225,21 @@ Primary actions: inspect evidence and regenerate. Secondary: edit the main quest
 
 ## **Search**
 
-Purpose and layout: Bible tab with reference/keyword input, translation and optional book filter; saved-content tab for title/tag/note lookup. Primary action: open a result; secondary: add to active study, refine filters. Default shows recent local Bible searches; loading occurs after 300ms debounce or submit; empty distinguishes no results from empty query; error retains query/results; offline offers cached reference lookup and disables uncached keyword search. Search previews do not add graph nodes or visit events until opened.
+Purpose and layout: Bible search with reference/keyword input, translation and optional book filter. Saved content is searched from the study library. Primary action: open a result; secondary: add to active study, refine filters. Recent searches are not kept, because that would store queries on the device; loading occurs after 300ms debounce or submit; empty distinguishes no results from empty query; error retains query/results; offline offers cached reference lookup and disables uncached keyword search. Search previews do not add graph nodes or visit events until opened.
 
 ## **Study Resume Experience**
 
 Purpose and layout: entry card or overlay with last meaningful passage/question, latest saved user conclusion, open questions, last activity, and summary freshness. Primary action: Resume from Last Point. Secondary: Open Graph, Review Summary, Explore Open Questions. Default uses saved deterministic state immediately; loading affects only optional AI continuation text; empty study offers Add Passage; error falls back to saved graph/thread; offline restores cached state. Dismissal opens the workspace without changing the original question.
 
+## **Settings**
+
+Purpose and layout: Account, Preferences, AI consent, then data export and account deletion. Account shows the email address, the password and the signed-in devices. Primary actions: change the password, change or confirm the email address, and sign out one device or all others. A device has a short label such as “Chrome on Mac”; the browser's full identifier is not stored. Account also turns two-step sign-in on and off. Preferences holds the name, time zone, Bible translation and Scripture text size, and the email choices once an email service is configured.
+
 # **12. Graph System**
 
 ## **Typed nodes and identity**
 
-Use a StudyNode base entity with typed payload validation and common title, body, origin, created/updated metadata, revision, and soft-deletion timestamp. Scripture has immutable reference, translation, and edition identity; Question has status; Observation has observationKind and establishment marker; Conclusion has its current version; Source points to bibliographic metadata. Changing a type after creation is disallowed; conversion creates a new node with a derived-from link.
+Use a StudyNode base entity with typed payload validation and common title, body, origin, created/updated metadata, revision, and soft-deletion timestamp. Scripture has immutable reference, translation, and edition identity; Question has status; Observation has observationKind and establishment marker; Conclusion has its current version; Source points to bibliographic metadata. Changing a type after creation is disallowed; conversion creates a new node with a derived-from link. “Change to…” does this in one request. By default the new node takes over the original's relationships, notes, branches and place, and the original goes to Deleted Nodes; the user can keep both instead. Status, establishment and earlier conclusion versions do not carry over. A relationship that must point to a question cannot move to another type, and the app names it before and after the change. The change can be undone.
 
 Question statuses: open, partially\_answered, answered, deferred. Every transition requires the user; an answered question may reopen. Answer links do not automatically change status.
 
@@ -217,11 +263,11 @@ AI proposals appear as dashed previews with “AI suggested,” explanation, and
 
 ## **Layout and interactions**
 
-Place new nodes near the active branch root with collision avoidance, preserving existing coordinates. Save positions on drag end, not every frame. Manual positioning is primary; provide explicit arrange-selection/arrange-branch using a deterministic layered layout with cycle handling. Preview the arrangement and allow cancel/undo; do not reflow the whole graph after each insertion.
+Place a new node beside the node it connects to, or near the active branch root when it has none, with collision avoidance, preserving existing coordinates. Save positions on drag end, not every frame. Manual positioning is primary; provide explicit arrange-selection/arrange-branch using a deterministic layered layout with cycle handling. Preview the arrangement and allow cancel/undo; do not reflow the whole graph after each insertion. Tidy Up offers a new layout for the whole scene in the same way.
 
 MVP includes drag, keyboard move, pan, zoom 25–200%, minimap, fit all/selection, previews, selection, Shift multi-selection, edge creation through handles or an accessible Connect dialog, edge editing/removal, deliberate duplication, node-type filters, source toggle, branch collapse, two-hop focus mode, local back/forward selection history, and undo/redo. Duplicating a non-Scripture node copies current content but no edges; duplicating a conclusion starts tentative without an establishment marker.
 
-Branch collapse hides members exclusive to that branch and shows counts; shared nodes stay visible. Focus mode shows the selected node and two-hop neighbors, with a hidden-neighbor count and Expand action. Below 50% zoom, use title/icon/status only. Filters and collapse affect presentation, never export or AI evidence scope. At 500 nodes default to the saved focused branch or List View, rather than displaying every edge. Advanced automatic topic clustering and separately saved subgraphs follow MVP.
+Branch collapse hides members exclusive to that branch and shows counts; shared nodes stay visible. Focus mode shows the selected node and two-hop neighbors, with a hidden-neighbor count and Expand action. Below 50% zoom, use title/icon/status only. Filters and collapse affect presentation, never export or AI evidence scope. A study of more than 40 nodes opens on its main question and everything within two links, with Show All. Without a main question it opens on the oldest branch root, then the oldest node. If fewer than five nodes are that close, the whole study is shown, except at 500 nodes and above, where the focused view always applies. Advanced automatic topic clustering and separately saved subgraphs follow MVP.
 
 Undo retains the last 50 acknowledged graph/content commands per tab; a command whose entity revision changed externally requires resolution rather than overwriting. Conclusion revision remains in history after undo. Navigation back/forward is separate from content undo.
 
@@ -229,9 +275,9 @@ Undo retains the last 50 acknowledged graph/content commands per tab; a command 
 
 A domain mutation and its event commit in one database transaction. Read/navigation events commit through an idempotent activity endpoint. Events have server-assigned study sequence, client occurrence timestamp, server recorded timestamp, session, actor, origin, target, branch, parentVisitEventId, content/version references, correlation ID, and schema version. Ordering uses server sequence; offline-delayed events show their original occurrence time and a delayed-sync label.
 
-Visible event families: study\_created; study\_renamed; study\_archived/unarchived; scripture\_opened; scripture\_added\_to\_graph; question\_created/status\_changed; thought\_created; observation\_created/updated/established; conclusion\_created/updated/challenged/established/abandoned; node\_connected; edge\_updated/removed; node\_deleted/restored; cross\_reference\_followed; source\_opened; note\_created; AI\_suggestion\_accepted/rejected; summary\_generated. Future word\_study\_opened remains reserved.
+Visible event families: study\_created; study\_renamed; study\_archived/unarchived; scripture\_opened; scripture\_added\_to\_graph; question\_created/status\_changed; thought\_created; observation\_created/updated/established; conclusion\_created/updated/challenged/established/abandoned; node\_connected; edge\_updated/removed; node\_deleted/restored; cross\_reference\_followed; source\_opened; note\_created; AI\_suggestion\_accepted/rejected; summary\_generated. Version 1.1 adds scripture\_revisited, source\_created/updated, highlight\_created, branch\_created, main\_question\_changed, conclusion\_establishment\_cleared, edge\_restored, and note\_conflict\_resolved. Future word\_study\_opened remains reserved.
 
-Internal-only families: phrase\_selected, search\_performed, note\_autosaved, node\_position\_saved, view\_state\_saved, summary\_queued/failed, session\_started/ended, and validation failures. Phrase selection is captured only when committed to an action or stable selection for at least two seconds; cap retained passive selection events at 100 per session. Search stores scoped query only in the private study event, never analytics. Pan/zoom, pointer motion, keystrokes, and transient selections are not retained as events.
+Internal-only families: phrase\_selected, search\_performed, note\_autosaved, node\_position\_saved, view\_state\_saved, summary\_queued/failed, session\_started/ended, node\_picture\_saved, study\_trashed/restored, and validation failures. Phrase selection is captured only when committed to an action or stable selection for at least two seconds; cap retained passive selection events at 100 per session. Search stores scoped query only in the private study event, never analytics. Pan/zoom, pointer motion, keystrokes, and transient selections are not retained as events.
 
 A reader open is recorded after visible text loads successfully. Re-rendering and reload restoration do not create visits. Re-opening the same passage via a deliberate user navigation does. Rapid search input does not create visits. A combined follow action may create several atomic events sharing a correlation ID; the thread renders one human-readable card while the raw events remain available.
 
@@ -241,11 +287,11 @@ Events are append-oriented, not full event sourcing. Current node data is the op
 
 # **14. Bible Reader & Search**
 
-Support single verses, chapter-bounded ranges, whole chapters, and cross-chapter ranges within one book up to 200 verses. Longer requests open a reading chapter rather than create a huge graph node. Book-only requests open chapter one. Multi-book/discontiguous input requires separate selections. Validate chapter and verse boundaries against the chosen edition's versification.
+Support single verses, chapter-bounded ranges, whole chapters, and cross-chapter ranges within one book up to 200 verses. Longer requests open a reading chapter rather than create a huge graph node. Book-only requests open chapter one. A book name that is also an ordinary word, such as Job or Mark, searches as a keyword and offers to open the book. Multi-book/discontiguous input requires separate selections. Validate chapter and verse boundaries against the chosen edition's versification.
 
 Reference resolution accepts case-insensitive standard English names and aliases, including Romans 9:1 and Rom 9:1, numeric book forms such as 1 Timothy/1 Tim, spaces, and range separators. Ambiguous abbreviations return candidates; invalid input never fabricates a verse. Normalize to a stable book code and ordered start/end verse IDs. A chapter reference expands deterministically using stored boundaries.
 
-Keyword search defaults to all entered terms, case-insensitive, using the selected translation. Quoted text uses contiguous phrase search, so “bearing witness” is different from bearing witness. Normalize punctuation/Unicode for search while displaying original text. Use PostgreSQL full-text indexes, verify literal phrase adjacency for phrase results, and return highlights plus reference. Sort by text relevance with canonical Bible order as tie-breaker. Default 25 results, maximum 100, cursor pagination. No semantic matching or inferred synonym expansion in MVP. The PostgreSQL documentation recommends GIN indexes for text search; this is a storage choice, not a promise of measured latency. [PostgreSQL text search indexes](https://www.postgresql.org/docs/current/textsearch-indexes.html)
+Keyword search defaults to all entered terms, case-insensitive, using the selected translation. Quoted text uses contiguous phrase search, so “bearing witness” is different from bearing witness. Normalize punctuation/Unicode for search while displaying original text. Use PostgreSQL full-text indexes, verify literal phrase adjacency for phrase results, and return highlights plus reference. Sort by text relevance with canonical Bible order as tie-breaker. Default 25 results, maximum 100, cursor pagination. No semantic matching or inferred synonym expansion in MVP. Words match as written, without stemming. The letters æ, ï and ü also match ae, i and u. The PostgreSQL documentation recommends GIN indexes for text search; this is a storage choice, not a promise of measured latency. [PostgreSQL text search indexes](https://www.postgresql.org/docs/current/textsearch-indexes.html)
 
 Reference lookup takes precedence only when the parser recognizes a complete reference shape. Otherwise treat input as keywords; a malformed reference shows a correction rather than a misleading keyword result. Study search covers title, tags, and owned note text, with separate result labels.
 
@@ -259,7 +305,7 @@ Provide study-wide notes and notes attached to a node, Scripture verse range, or
 
 Typing a Bible reference offers a resolve action and, after validation, an internal reference link. Typing a node mention selects from nodes in the current study and stores the node ID. A pasted external URL becomes a safe link; it does not automatically fetch a webpage. A general study note remains outside the graph until the user converts a selected excerpt into an Observation or Thought, retaining derived-from provenance.
 
-Highlights support four named colors plus an optional label; text contrast remains readable. A highlight is bound to edition and phrase/verse anchors. Notes are limited to 50,000 characters of derived text; node bodies to 10,000; question/conclusion statements to 4,000; title to 200. Show limits before rejection and preserve the local draft. Note revisions are saved at explicit checkpoints or 30-second intervals while editing, capped at 100 versions per note; conclusion versions have no per-study cap within overall account storage limits.
+Highlights support four named colors plus an optional label; text contrast remains readable. A highlight is bound to edition and phrase/verse anchors. Notes are limited to 50,000 characters of derived text; node bodies to 10,000; question/conclusion statements to 4,000; title to 200. Show limits before rejection and preserve the local draft. Note revisions are saved at explicit checkpoints or 30-second intervals while editing, capped at 100 versions per note; conclusion versions have no per-study cap within overall account storage limits. A study holds up to 1,000 live notes and 2,000 highlights.
 
 On deleted targets, retain note content in orphaned-note review with its historical anchor; restoration relinks it. Deleting a note is reversible from trash. AI reads notes only when enabled and relevant to the active request; it never rewrites the note body.
 
@@ -333,7 +379,7 @@ Initial schema includes owner IDs, canonical Scripture references, typed provena
 
 Recommend the World English Bible Protestant edition as the MVP English corpus, sourced from the publisher and imported as an immutable, checksummed release. The publisher states that its text is public domain and identifies the World English Bible name as a trademark; modified text must not be presented under that name. Preserve Scripture verbatim and display translation/edition attribution. [World English Bible publisher notice](https://ebible.org/study/content/texts/engwebp/about.html)
 
-The initial canon is this edition's 66-book corpus. Model book identities and versification explicitly so additional canons and editions can be added later. Choosing this starting corpus is a scope decision, not a theological ranking. Never silently remap deuterocanonical references or verse numbering.
+The initial canon is this edition's 66-book corpus. Model book identities and versification explicitly so additional canons and editions can be added later. Choosing this starting corpus is a scope decision, not a theological ranking. The American Standard Version (1901) is the second edition. It is also in the public domain and comes from the same publisher. A study keeps the translation it was made in. Never silently remap deuterocanonical references or verse numbering.
 
 Store the permitted corpus locally in PostgreSQL for deterministic reading, lookup, search, and AI citation validation. This avoids a runtime Bible API dependency. Content import checks verse counts, reference boundaries, Unicode, checksums, and sample passages; a bad import never replaces the active release.
 
@@ -345,9 +391,31 @@ The requirements below are atomic release checks. Their interaction, persistence
 
 ## **Identity and study lifecycle**
 
-**FR-AUTH-001 —** Given an unauthenticated visitor, when they verify a valid email OTP, then the server creates or resumes their account and redirects to the authorized requested screen.
+**FR-AUTH-001 —** Given an unauthenticated visitor, when they sign up or sign in with a valid email address and password, then the server creates or resumes their account and redirects to the authorized requested screen.
 
-**FR-AUTH-002 —** Given an expired or reused OTP, when verification is attempted, then access is refused and the user can request another code without losing form input.
+**FR-AUTH-002 —** Given an expired or reused emailed code, when verification is attempted, then the action is refused and the user can request another code without losing form input.
+
+**FR-AUTH-003 —** Given an unknown email address, a wrong password, or an account with no password, when sign-in is attempted, then the same INVALID\_CREDENTIALS error is returned.
+
+**FR-AUTH-004 —** Given ten sign-in attempts on one account within 15 minutes, when another is made, then it is refused with 429 and Retry-After.
+
+**FR-AUTH-005 —** Given a forgotten password, when the user submits an emailed code and a new password, then the password changes and every existing session ends.
+
+**FR-AUTH-006 —** Given a signed-in user, when they change their password using the current one, then their other devices are signed out.
+
+**FR-AUTH-007 —** Given a signed-in user, when they change their email address, then the change requires their password and a code sent to the new address.
+
+**FR-AUTH-008 —** Given several signed-in devices, when the user signs out one or all others, then those sessions stop working.
+
+**FR-AUTH-009 —** Given two-step sign-in is on, when the password is right, then sign-in also requires an authenticator or recovery code, and each code works once.
+
+**FR-AUTH-010 —** Given two-step sign-in is on, when the password is reset with an emailed code, then no session opens unless that device was already signed in.
+
+**FR-AUTH-011 —** Given five second-step codes tried on one account within 15 minutes, when another is tried, then it is refused with 429.
+
+**FR-AUTH-012 —** Given a confirmed email address and a configured email service, when the password, email address or two-step setting changes, then the user is emailed without any study content.
+
+**FR-PREF-001 —** Given saved preferences, when a page opens, then it uses the chosen name, time zone, translation and Scripture text size.
 
 **FR-STUDY-001 —** Given valid initial inputs, when Create Study succeeds, then the study, initial nodes, branch, and creation event exist atomically.
 
@@ -412,6 +480,12 @@ The requirements below are atomic release checks. Their interaction, persistence
 **FR-GRAPH-012 —** Given a command whose revision is current, when Undo occurs, then a compensating mutation restores prior state and creates a new event.
 
 **FR-GRAPH-013 —** Given a keyboard-only user, when Connect is invoked, then endpoints and semantics can be selected without dragging.
+
+**FR-GRAPH-014 —** Given a study with recorded changes, when the user plays it, then its steps appear in recorded order and no step is inferred.
+
+**FR-GRAPH-015 —** Given a Tidy Up preview, when it is cancelled, then no position changes; when it is applied, then it can be undone.
+
+**FR-GRAPH-016 —** Given a node of one type, when the user changes its type, then a new node is created with a derived-from link and the original is kept or recoverable.
 
 **FR-QUESTION-001 —** Given an open question, when the user marks it answered, then its status changes and a question\_status\_changed event is stored.
 
@@ -495,7 +569,7 @@ The requirements below are atomic release checks. Their interaction, persistence
 
 # **22. Non-Functional Requirements**
 
-Targets are release benchmarks to be tested on a supported desktop with four CPU cores, 8GB RAM, and a 10Mbps connection with 100ms round-trip delay, against a warmed staging service. Report results rather than presenting these as existing measurements.
+Targets are release benchmarks to be tested on a supported desktop with four CPU cores, 8GB RAM, and a 10Mbps connection with 100ms round-trip delay, against a warmed staging service. Report results rather than presenting these as existing measurements. The first results come from a developer laptop on 15 November 2026, not from staging. At p95 they were 5ms for a passage read, 66ms for search with 100 concurrent requests, 31ms for a 500-node, 1,500-edge graph, and 8ms for a thread page in a study of 10,000 events. Details are in docs/perf/benchmarks.md in the repository.
 
 **NFR-PERF-001 —** Reader/reference and ordinary mutations have p95 server latency ≤500ms excluding third-party identity/AI latency at 100 concurrent active users.
 
@@ -539,35 +613,35 @@ Use UUID primary IDs, timestamptz timestamps, explicit enum/check validation, an
 
 ## **Core relational schema**
 
-User — id; normalized\_email unique; auth\_subject unique; display\_name nullable; timezone; default\_translation\_id; ai\_consent\_version and consent timestamp; ai\_enabled; analytics\_opt\_in; created\_at; deletion\_requested\_at. Provider identity contains credentials outside product tables. Index normalized\_email and auth\_subject. User → many Studies.
+User — id; normalized\_email unique; auth\_subject unique; display\_name nullable; timezone; default\_translation\_id; ai\_consent\_version and consent timestamp; ai\_enabled; analytics\_opt\_in; created\_at; deletion\_requested\_at. Password hashes live in a separate UserPassword table. AuthChallenge records emailed codes, and AuthSession records signed-in devices with a short device label. UserTwoStep holds the encrypted authenticator secret, UserRecoveryCode holds hashed recovery codes, and NotificationEmail queues account emails. Preferences are columns on User with their own revision. Index normalized\_email and auth\_subject. User → many Studies.
 
-Study — id; owner\_id; title; description; starting\_reference\_id nullable; starting\_translation\_id nullable; original\_question\_node\_id nullable; main\_question\_node\_id nullable; last\_activity\_at; lifecycle active/archived/trashed; archived\_at; deleted\_at; content\_revision; revision; current\_summary\_id nullable; created\_at; updated\_at. Require starting reference/translation to be both present or both absent. Composite owner/id key supports child FKs. Index owner/lifecycle/last\_activity/id and title search. Original question is retained; changing main question does not rewrite it.
+Study — id; owner\_id; title; description; starting\_reference\_id nullable; original\_question\_node\_id nullable; main\_question\_node\_id nullable; last\_activity\_at; lifecycle active/archived/trashed; archived\_at; deleted\_at; content\_revision; revision; created\_at; updated\_at. Composite owner/id key supports child FKs. Index owner/lifecycle/last\_activity/id and title search. Original question is retained; changing main question does not rewrite it. The current summary is the study's latest published StudySummary, so Study holds no pointer to it.
 
 StudySession — id; study\_id; owner\_id; tab\_instance\_id; started\_at; last\_meaningful\_activity\_at; ended\_at; active\_branch\_id; last\_visit\_event\_id. Index study/started\_at. Session belongs to one study and browser tab; inactivity closes it without forcing a new Study.
 
-ScriptureReference — id; canon\_id; versification\_id; book\_id; start\_verse\_id; end\_verse\_id; display\_label; normalized\_key unique per canon/versification. A range is contiguous within one book and validated against Verse coordinates. References have no private interpretation or Bible text and may be shared globally.
+ScriptureReference — id; edition\_id; book\_id; start\_verse\_id; end\_verse\_id; display\_label; normalized\_key unique per edition. A range is contiguous within one book and validated against Verse coordinates. References have no private interpretation or Bible text and may be shared globally.
 
 BibleTranslation — id; code; name; language; edition\_id; canon\_id; versification\_id; license\_status; rights\_record; attribution; source\_release; checksum; active. Edition rows are immutable releases; a new release gets a new identity. BibleBook defines code, aliases, sequence, and canon membership. BibleVerse — edition\_id, verse\_id, book/chapter/verse coordinates, text, checksum, search\_vector; unique edition/coordinate; B-tree edition/book/chapter/verse and GIN search\_vector. Corpus data is shared and read-only.
 
-StudyNode — id; study\_id; owner\_id; type; title; body\_json/body\_plain; origin user/ai/external/scripture; adopted\_by nullable; created\_event\_id; payload\_schema\_version; payload\_json; revision; deleted\_at; created\_at; updated\_at. Type immutable. Scripture-specific columns scripture\_reference\_id, translation\_id/edition\_id, is\_canonical, canonical\_node\_id nullable. Question-specific columns question\_status and parent\_question\_id nullable. Observation columns observation\_kind and established\_by/at nullable. Conclusion current\_version\_id; Source source\_id. CHECK constraints ensure type-required columns and prohibit mismatched fields. Index study/type/deleted, study/updated, reference/owner, and study/question\_status. Partial unique index on study/reference/edition for live canonical Scripture nodes; noncanonical copies reference their canonical identity.
+StudyNode — id; study\_id; owner\_id; type; title; body\_json/body\_plain; origin user/ai/external/scripture; adopted\_by nullable; created\_event\_id; payload\_schema\_version; payload\_json; revision; deleted\_at; created\_at; updated\_at. Type immutable. Scripture-specific columns scripture\_reference\_id, translation\_id/edition\_id, canonical\_node\_id, which is empty on the canonical node. Question-specific columns question\_status and parent\_question\_id nullable. Observation columns observation\_kind and established\_by/at nullable. Conclusion current\_version\_id. Source details are part of the node. CHECK constraints ensure type-required columns and prohibit mismatched fields. Index study/type/deleted, study/updated, reference/owner, and study/question\_status. Partial unique index on study/reference/edition for live canonical Scripture nodes; noncanonical copies reference their canonical identity.
 
-NodeVersion — id; node\_id; study\_id; owner\_id; version\_number; content\_json/plain; title; typed\_state; origin; created\_by; created\_at; change\_reason; previous\_version\_id. Unique node/version\_number. Commit a version for user content checkpoints; conclusions always version every semantic edit/status transition. Index node/version descending. Historical citations target version IDs, not mutable text.
+NodeVersion — id; node\_id; study\_id; owner\_id; version\_number; content\_json/plain; title; typed\_state; origin; created\_by; created\_at; change\_reason; previous\_version\_id. Unique node/version\_number. Only conclusions have versions; every semantic edit or status transition commits one. Index node/version descending. Historical citations target version IDs, not mutable text.
 
-StudyBranch — id; study\_id; owner\_id; root\_node\_id; parent\_branch\_id nullable; label; created\_at; deleted\_at. StudyBranchMember — branch\_id; node\_id; study\_id; owner\_id; added\_event\_id; unique branch/node. A node has many memberships; deleting a root marks the branch orphaned rather than deleting contents. Index branch/node and node/branch.
+StudyBranch — id; study\_id; owner\_id; root\_node\_id; created\_at. A root node has at most one branch, which takes its name from it. StudyBranchMember — branch\_id; node\_id; study\_id; owner\_id; added\_event\_id; unique branch/node. A node has many memberships; deleting a root marks the branch orphaned rather than deleting contents. Index branch/node and node/branch.
 
-StudyEdge — id; study\_id; owner\_id; source\_node\_id; target\_node\_id; type; symmetric; note; origin; suggestion\_id nullable; accepted\_by nullable; created\_at; updated\_at; revision; deleted\_at. Composite FKs enforce same study. CHECK no self-edge; symmetric types use sorted endpoint IDs. Partial unique live index on study/source/target/type. Index live source and live target adjacency. Edge revisions and events preserve prior semantics and notes.
+StudyEdge — id; study\_id; owner\_id; source\_node\_id; target\_node\_id; type; note; origin; suggestion\_id nullable; accepted\_by nullable; created\_at; updated\_at; revision; deleted\_at. Composite FKs enforce same study. CHECK no self-edge; symmetric types use sorted endpoint IDs. Partial unique live index on study/source/target/type. Index live source and live target adjacency. Events preserve prior relationship types, but not prior note text.
 
 StudyEvent — id; study\_id; owner\_id; sequence bigint; session\_id nullable; event\_type; visibility; actor\_kind; node\_id/version\_id nullable; from\_node\_id nullable; to\_node\_id nullable; branch\_id nullable; parent\_visit\_event\_id nullable; payload\_json; schema\_version; client\_mutation\_id; correlation\_id; occurred\_at; recorded\_at. Unique study/sequence and owner/client\_mutation\_id. Allocate sequence through a transactional per-study counter. Index study/sequence, study/branch/sequence, node/sequence. Event snapshots are bounded to readable labels and permitted historical excerpts; no full repeated Bible chapters. Physical purge is permitted for retention/account deletion.
 
 Note — id; study\_id; owner\_id; target\_node\_id nullable; target\_reference\_id nullable; phrase\_anchor\_json nullable; rich\_text\_json; plain\_text; revision; deleted\_at; created\_at; updated\_at. Target may be study-only or node-based, with phrase anchors only for Scripture references. GIN plain-text search and study/target index. NoteVersion stores checkpoint content, schema, version, and timestamps with unique note/version; retain last 100 checkpoints.
 
-Annotation — id; study\_id; owner\_id; node\_id; edition\_id; anchor\_json; color\_token; label nullable; revision; deleted\_at. Anchor stores quote, per-verse code-point offsets, checksums, and unresolved state. Index node and reference. An annotation is not a separate verse node.
+Annotation — id; study\_id; owner\_id; edition\_id; anchor\_json; color\_token; label nullable; revision; deleted\_at. Anchor stores quote, per-verse code-point offsets, checksums, and unresolved state. An annotation is not a separate verse node.
 
 Conclusion detail — use StudyNode plus NodeVersion, not a standalone identity table. ConclusionVersion metadata includes status, established\_by/at, rationale, previous\_version\_id, and evidence\_edge\_ids. Immutable evidence snapshots include edge type/endpoints and referenced node versions, so later edge edits do not rewrite earlier reasoning. No separate Question table: use typed Question node fields and versions.
 
-Source — id; study\_id; owner\_id; kind lexicon/commentary/church\_father/article/book/web/manual; title; author; work\_title; publication\_details; URL nullable; locator; excerpt nullable; excerpt\_kind quotation/paraphrase; rights\_note; accessed\_at nullable; verification\_status user\_entered/verified/unavailable; revision; deleted\_at. Enforce at least title plus URL or locator. Index study/kind. MVP stores user-entered citations only; no remote fetching. Source node references one Source. Later bibliographic deduplication can introduce shared catalog records without making private annotations public.
+Source — id; study\_id; owner\_id; kind lexicon/commentary/church\_father/article/book/web/manual; title; author; work\_title; publication\_details; URL nullable; locator; excerpt nullable; excerpt\_kind quotation/paraphrase; rights\_note; accessed\_at nullable; verification\_status user\_entered/verified/unavailable; revision; deleted\_at. Enforce at least title plus URL or locator. Index study/kind. MVP stores user-entered citations only; no remote fetching. These fields are stored on the Source node, not in a separate table. Later bibliographic deduplication can introduce shared catalog records without making private annotations public.
 
-StudySummary — id; study\_id; owner\_id; schema\_version; basis\_content\_revision; context\_manifest\_id; model\_id; prompt\_version; structured\_output\_json; validation\_status; generated\_at; invalidated\_at nullable. Unique study/basis\_revision/prompt\_version/request ID where needed, index study/generated\_at. Eligible current pointer updates only in a transaction that checks the basis revision.
+StudySummary — id; study\_id; owner\_id; schema\_version; basis\_content\_revision; context\_manifest\_id; model\_id; prompt\_version; structured\_output\_json; validation\_status; generated\_at; invalidated\_at nullable. Unique study/basis\_revision/prompt\_version/request ID where needed, index study/generated\_at. A summary becomes current only in a transaction that checks the basis revision.
 
 AISuggestion — id; study\_id; owner\_id; capability; status proposed/accepted/rejected/expired; proposal\_json; signature; basis\_content\_revision; dependency\_versions; context\_manifest\_id; model\_id; prompt\_version; created\_at; decided\_at; decided\_by; accepted\_artifact\_id nullable. Unique idempotent request/signature combination. Index study/status/created and rejected signature/dependency version. Expire when cited entity versions change; acceptance revalidates current prerequisites.
 
@@ -575,9 +649,9 @@ AIJob and AIResult — job id; owner/study; capability; request\_key; basis\_rev
 
 Tag and StudyTag — Tag id/owner/name/normalized\_name, unique owner/normalized\_name; StudyTag study/tag, unique pair with matching owner FKs. Index tag/study. Topic extraction is future work.
 
-StudyViewState — owner/study/tab-device scope, selected node, active branch, reader reference/edition, viewport, pane state, collapsed branch IDs, positions (or NodePosition rows keyed owner/study/node), updated\_at. Separate view\_revision from content revision. View changes must not conflict with note text updates.
+StudyViewState — one row per owner/study with selected node, active branch, active question, reader reference, viewport, pane state, updated\_at. Node positions are rows keyed study/node, and a Scripture node's chosen picture is kept in its own table. Separate view\_revision from content revision. View changes must not conflict with note text updates.
 
-MutationReceipt — owner\_id; idempotency\_key; route; request\_hash; response/status; created\_at; expires\_at. Unique owner/key. Reject reuse with a different request body. Retain for seven days, matching the supported local queue lifetime. AuthDeletionJob and export jobs use the same lease pattern when asynchronous work is needed.
+MutationReceipt — owner\_id; idempotency\_key; route; request\_hash; response/status; created\_at; expires\_at. Unique owner/key. Reject reuse with a different request body. Retain for seven days, matching the supported local queue lifetime. AuthDeletionJob and export jobs use the same lease pattern when asynchronous work is needed. ExportFile holds a finished export for 24 hours. AccountDeletion is the tombstone kept after a purge.
 
 ## **Integrity and deletion rules**
 
@@ -591,35 +665,37 @@ Study trash retains data for 30 days before physical purge. Historical reference
 
 Use REST JSON under /v1, generated OpenAPI, authenticated secure sessions, validated DTOs, and owner-scope authorization. IDs below are illustrative aliases; live requests use UUIDs. Date/time values use ISO timestamps. Mutation endpoints accept Idempotency-Key and entity expectedRevision; missing required revision returns 428. GET supports ETag where useful.
 
+Identity operations: POST /auth/password/sign-up, /sign-in and /reset; POST /auth/otp/start; POST /auth/logout; GET /me; GET /me/security; PUT /me/password; POST /me/email/start and /me/email/confirm; PUT /me/email; DELETE /me/devices and /me/devices/:deviceId; GET/PUT /me/preferences; POST /me/two-step/start; PUT/DELETE /me/two-step; POST /me/two-step/recovery-codes.
+
 Study operations: GET /studies?state=active\&tag=\&q=\&sort=recent\&cursor=\&limit=50; POST /studies; GET/PATCH /studies/:id; POST /studies/:id/archive and /unarchive; DELETE /studies/:id (trash); POST /studies/:id/restore; GET /studies/:id/resume; PATCH /studies/:id/view-state. Tag and pin changes are validated study mutations.
 
 Bible operations: GET /bible/translations; POST /bible/resolve with input and editionId; GET /bible/passages?referenceId=\&editionId=; GET /bible/search?q=\&mode=terms|phrase\&editionId=\&book=\&cursor=\&limit=25. Resolve response is normalized or returns ambiguous candidates; text comes only from licensed corpus/provider adapters.
 
-Graph operations: GET /studies/:id/graph returns compact live-node/edge metadata plus positions, contentRevision, viewRevision, and cursor if needed; GET /studies/:id/nodes/:nodeId loads full content and versions; POST /studies/:id/nodes; PATCH/DELETE node; POST node/restore; POST node/duplicate; POST /studies/:id/edges; PATCH/DELETE edge; PATCH /studies/:id/positions batch max 100; POST /studies/:id/branches and PATCH branch/members. Graph content DTOs are library-independent.
+Graph operations: GET /studies/:id/graph returns compact live-node/edge metadata plus positions, contentRevision, viewRevision, and cursor if needed; GET /studies/:id/nodes/:nodeId loads full content and versions; POST /studies/:id/nodes; PATCH/DELETE node; POST node/restore; POST node/duplicate; POST node/convert; POST /studies/:id/edges; PATCH/DELETE edge; PATCH /studies/:id/positions batch max 100; PUT /studies/:id/nodes/:nodeId/picture; POST /studies/:id/branches and PATCH branch/members. Graph content DTOs are library-independent.
 
 Navigation and thread: POST /studies/:id/activity accepts a bounded verified visit/selection/search payload, sessionId, clientMutationId, origin/branch and parentVisitEventId; GET /studies/:id/events?cursor=\&limit=50\&filter=\&order=desc; GET /studies/:id/events/:eventId; GET node/reasoning returns deterministic links and historical version references. Never accept user-supplied arbitrary owner IDs or server sequence values.
 
 Notes: POST /studies/:id/notes; GET/PATCH/DELETE /studies/:id/notes/:noteId; GET note/versions; POST note/restore; POST/PATCH/DELETE /studies/:id/annotations/:annotationId with corresponding collection create route. Conclusion content/status edits use node API and require changeReason on revision/abandonment.
 
-AI: POST /studies/:id/ai/summary; POST /ai/relationships; POST /ai/passages; POST /ai/tensions; POST /ai/open-questions; POST /ai/branch-summary; POST /ai/reasoning; POST /ai/continuation. Each returns 202 jobId, basisRevision, and statusUrl. GET /studies/:id/ai/jobs/:jobId; GET /studies/:id/summary; GET /studies/:id/ai/suggestions; POST suggestion/accept or /reject. Poll every two seconds while visible, backing off to ten seconds; stop polling on unmount. WebSockets are not required.
+AI: POST /studies/:id/ai/summary; POST /ai/relationships; POST /ai/passages; POST /ai/tensions; POST /ai/questions. Branch summary, reasoning and continuation have no routes yet. Each returns 202 jobId, basisRevision, and statusUrl. GET /studies/:id/ai/jobs/:jobId; GET /studies/:id/summary; GET /studies/:id/ai/suggestions; POST suggestion/accept or /reject. Poll every two seconds while visible, backing off to ten seconds; stop polling on unmount. WebSockets are not required.
 
-Privacy/export: GET/PATCH /me/preferences and /me/ai-consent; POST /studies/:id/exports with format markdown|json; GET export status/download; POST /me/exports for account export; DELETE /me with recent OTP confirmation. A private signed export URL expires after 15 minutes; object expires after 24 hours. Small studies may export synchronously behind the same response contract.
+Privacy/export: GET/PUT /me/ai-consent; POST /studies/:id/exports with format markdown|json; GET export status/download; POST /me/exports for account export; DELETE /me with a recent emailed code. A private signed export URL expires after 15 minutes; object expires after 24 hours. Small studies may export synchronously behind the same response contract.
 
 ## **Critical contract examples**
 
-Study creation request:
+Study creation request, sent after POST /bible/resolve turns the typed passage into a reference:
 
 {
 
   "title": "Conscience and the Holy Spirit",
 
-  "startingPassage": {"input": "Rom 9:1", "editionId": "webp-v1"},
+  "startingReferenceId": "ref-rom-9-1",
 
-  "mainQuestion": "What is conscience?"
+  "question": "What is conscience?"
 
 }
 
-Success 201 returns studyId, contentRevision: 1, revision: 1, rootNodeId, questionNodeId, branchId, sessionId, and lastEventSequence. Root creations in this transaction share content revision 1.
+Success 201 returns studyId, contentRevision: 1, revision: 1, rootNodeId, questionNodeId, branchId, and lastEventSequence. Root creations in this transaction share content revision 1.
 
 Add Scripture request:
 
@@ -629,31 +705,17 @@ Add Scripture request:
 
   "referenceId": "ref-rom-8-16",
 
-  "editionId": "webp-v1",
-
   "duplicatePolicy": "focus\_existing",
 
-  "navigation": {
-
-    "fromNodeId": "node-rom-9-1",
-
-    "branchId": "branch-conscience-spirit",
-
-    "parentVisitEventId": "event-previous"
-
-  },
-
-  "expectedStudyRevision": 12,
-
-  "clientMutationId": "uuid-client-operation"
+  "expectedRevision": 12
 
 }
 
-Response: node, outcome created|focused\_existing|explicit\_duplicate, optional edge, visitEventId, eventSequence, contentRevision, studyRevision. A deduplicated intentional visit can succeed without changing contentRevision. A concurrency conflict that did not commit returns 409 with current revision; retry uses the same operation key after explicit reconciliation only when the request body matches. A changed reconciled request receives a new key.
+The operation key is sent in the Idempotency-Key header, and visits are recorded through the activity endpoint. The response contains the node's identity and revision, outcome created|focused\_existing|explicit\_duplicate, canonicalNodeId, lastEventSequence, and studyRevision. A deduplicated intentional visit can succeed without changing contentRevision. A concurrency conflict that did not commit returns 409 with current revision; retry uses the same operation key after explicit reconciliation only when the request body matches. A changed reconciled request receives a new key.
 
-Edge creation request contains sourceNodeId, targetNodeId, type: supports, note, expectedStudyRevision, and optional acceptedSuggestionId. 201 returns edge and revision; a duplicate returns 200 with outcome existing. For inference-from, explain in UI that the source claim is inferred from the target evidence, so clients do not reverse it accidentally.
+Edge creation request contains sourceNodeId, targetNodeId, type: supports, note, and expectedRevision, which is the study's revision. Accepting a suggestion uses its own route. 201 returns edge and revision; a duplicate returns 200 with outcome existing. For inference-from, explain in UI that the source claim is inferred from the target evidence, so clients do not reverse it accidentally.
 
-Conclusion patch request contains expectedRevision, content, status, establishmentAction set|clear|unchanged, changeReason, evidenceEdgeIds. Response contains node, newVersionId, previousVersionId, and warnings. Server validates evidence requirements and updates the study content revision atomically.
+Conclusion patch request contains expectedRevision, text, status, establishment, and changeReason. The server records the evidence links itself. Response contains the node's identity and revision, versionId, previousVersionId, and warnings. Server validates evidence requirements and updates the study content revision atomically.
 
 Event response contains items \[{id, sequence, type, occurredAt, recordedAt, sessionId, displayText, targetRef, originRef, branchId, correlationId, delayedSync}\], nextCursor. Cursor encodes last sequence, filter, and order; new events do not cause repeated or skipped prior pages.
 
@@ -661,7 +723,7 @@ Summary response contains id, basisContentRevision, currentContentRevision, stal
 
 ## **Consistent errors**
 
-Error envelope: code, message, fieldErrors when relevant, retryable, correlationId, and currentRevision for conflicts. Use 400 malformed DTO, 401 unauthenticated, 404 absent or unauthorized private resource, 409 revision/uniqueness conflict, 413 payload too large, 422 invalid reference/state transition, 428 missing revision, 429 quota/rate limit with Retry-After, 503 dependency unavailable. Avoid exposing another user's entity existence through authorization error text.
+Error envelope: code, message, fieldErrors when relevant, retryable, correlationId, and currentRevision for conflicts. Use 400 malformed DTO, 401 unauthenticated, 403 untrusted origin, 404 absent or unauthorized private resource, 409 revision/uniqueness conflict, 413 payload too large, 415 body that is not JSON, 422 invalid reference/state transition, archived study or idempotency key reused with a different body, 428 missing revision, 429 quota/rate limit with Retry-After, 503 dependency unavailable. Avoid exposing another user's entity existence through authorization error text.
 
 # **25. AI Architecture**
 
@@ -689,17 +751,17 @@ A model quote must match the cited stored text; otherwise reject that item. Neve
 
 Use PostgreSQL-backed leased jobs with SELECT FOR UPDATE SKIP LOCKED, a unique request key, retry schedule, and a two-minute lease renewed during work. Retry transient provider errors at most twice with jitter within the 60-second total request budget; respect Retry-After. A crashed job reclaims after lease expiration. No Redis or message broker in MVP.
 
-Proposed validation limits: one running AI job per study, two per user; 20 user-triggered requests per hour; 50 total AI requests per user per day; maximum 30 automatic summaries per day. Account preferences show remaining request allowance. Monthly spend cap and per-request maximum token cost are configurable; at cap, pause AI and preserve core study functions. Automatic jobs coalesce rather than consuming one request per keystroke. Provider/model choice is configuration behind an adapter, with prompt, schema, timeout, and evaluation compatibility tracked per release.
+Proposed validation limits: one running AI job per study, two per user; 20 user-triggered requests per hour; 50 total AI requests per user per day; maximum 30 automatic summaries per day. Account preferences show remaining request allowance. Monthly spend cap and per-request maximum token cost are configurable; at cap, pause AI and preserve core study functions. Automatic jobs coalesce rather than consuming one request per keystroke. Provider/model choice is configuration behind an adapter, with prompt, schema, timeout, and evaluation compatibility tracked per release. The provider is the Anthropic Messages API with the model claude-sonnet-5-5 and a default monthly cap of 50 US dollars. AI is disabled by default and runs only when the deployment records that the provider's terms are approved.
 
 # **26. System Architecture**
 
 Frontend: Next.js, React, TypeScript, React Flow, Tiptap. Use React Flow for rendering/interactions and convert domain DTOs into view objects; library serialization is not the database schema. Use a query cache for server state and a lightweight client store for canvas selection, draft edits, and pending queue. Choose supported stable releases at implementation, pin exact versions in lockfiles, and test upgrades before release.
 
-Backend: NestJS modular monolith with modules Identity, Study, BibleContent, Graph, Thread, Notes, AI, Exports, and Observability. Modules own writes to their domain tables through explicit services. Graph/Note services call Thread within the same transaction. AI retrieves read models and creates derived artifacts/suggestions; it cannot directly update user conclusions. REST contracts and schema validators are shared TypeScript packages without exposing database models to the browser.
+Backend: NestJS modular monolith with modules Identity, Study, BibleContent, Graph, Thread, Notes, AI, Exports, and Observability. Modules own writes to their domain tables through explicit services. Graph/Note services call Thread within the same transaction. AI retrieves read models and creates derived artifacts/suggestions; it cannot directly update user conclusions. REST contracts and schema validators are shared TypeScript packages without exposing database models to the browser. Database access uses sequelize-typescript with hand-written SQL migrations; ADR 0001 in the repository records why.
 
 PostgreSQL holds all domain state, corpus/search indexes, jobs, and idempotency receipts. Deploy a single API service plus a worker process from the same codebase. The worker uses the same database and permission-scoped domain services. This is a modular monolith with a background worker, not an initial microservice system.
 
-S3-compatible storage is optional for expiring exports and later uploads. Markdown/JSON can stream directly for small studies. Vercel or a comparable host can serve the frontend; Railway or comparable managed hosting can serve API/worker/PostgreSQL. Deployment adapters and standard SQL/object storage keep these substitutable. Keep API and database near each other; require HTTPS and explicit allowed origins. Do not place long AI requests inside frontend serverless request handlers.
+Finished exports are stored in PostgreSQL. Object storage is not used and can be added for later uploads. Vercel or a comparable host can serve the frontend; Railway or comparable managed hosting can serve API/worker/PostgreSQL. Deployment adapters and standard SQL/object storage keep these substitutable. Keep API and database near each other; require HTTPS and explicit allowed origins. Do not place long AI requests inside frontend serverless request handlers.
 
 Cache public immutable corpus chunks by edition; mark private APIs no-store at intermediary caches. Cache graph metadata and latest valid summaries client-side by study/revision. Private content is never statically generated or put in shared CDN caches. Observe performance with memoized node components, stable callbacks, and branch visibility controls as recommended by the library. [React Flow performance guidance](https://reactflow.dev/learn/advanced-use/performance)
 
@@ -713,7 +775,7 @@ Save indicators: Saving, Saved, Waiting to Sync, Conflict Needs Review, and Save
 
 Retries use idempotency keys and exponential backoff at approximately 1, 2, 4, 8, and 30 seconds with jitter. Pause on authentication errors and resume after reauthentication. Validation failures do not loop. Offline detection uses request outcomes as well as browser network state; “online” alone is not proof of successful save.
 
-MVP is online first with bounded recovery: IndexedDB stores cached recently loaded studies and pending commands for up to seven days, 100 commands per study and 5MB per account. Default offline supports reading cached chapters/studies, existing note edits, question/thought capture, and cached-node position changes. AI, uncached Bible search, new-study server creation, export generation, and destructive operations require connection. New node IDs can be queued; edges to those nodes wait on acknowledged creation. No service-worker offline app installation guarantee exists until PWA work.
+MVP is online first with bounded recovery: IndexedDB stores cached recently loaded studies and pending commands for up to seven days, 100 commands per study and 5MB per account. Default offline supports reading cached chapters/studies, existing note edits, question/thought capture, and cached-node position changes. AI, uncached Bible search, new-study server creation, export generation, and destructive operations require connection. New node IDs can be queued; edges to those nodes wait on acknowledged creation. No service-worker offline app installation guarantee exists until PWA work. Version 1.1 queues note edits only; the rest of this offline support is still to be built.
 
 On reconnect, retrieve current entity revisions before replay. A mismatch returns 409; preserve local draft and show server/local text with Keep Server, Save My Version, or manually combine. Save My Version uses the current revision after explicit user choice, creates a fresh version, and logs the resolution. No automatic rich-text merge or CRDT. BroadcastChannel warns of another open editing tab and distributes acknowledged invalidations, but server revision checks remain authoritative across devices.
 
@@ -741,7 +803,7 @@ Stale summary: invalidate on significant content changes; show basis revision/fr
 
 External source disappears: preserve permitted user-entered excerpt and citation metadata, mark URL unavailable when explicitly checked, and distinguish source availability from historical attribution. MVP does not crawl or repair URLs automatically.
 
-Accidental deletion: offer Undo, trash recovery for 30 days, and warning for dependent evidence. Permanent account purge requires a recent OTP and clear description; ordinary deletion remains reversible during retention.
+Accidental deletion: offer Undo, trash recovery for 30 days, and warning for dependent evidence. Permanent account purge requires a recent emailed code and clear description; ordinary deletion remains reversible during retention.
 
 Network interruption/auth expiry: keep the local draft, show unsynced count, reauthenticate, and replay with idempotency and revisions. Never show a generic “saved” toast after only local persistence.
 
@@ -753,9 +815,9 @@ AI consent revoked during generation: mark jobs cancelled, abort provider calls 
 
 ## **Authentication and authorization**
 
-Use a managed email OTP provider with ten-minute codes, single use, maximum five verification attempts per code, and resend no sooner than 60 seconds. Avoid building credential storage. Add social login later if research shows meaningful demand. Session cookies are Secure, HttpOnly, SameSite=Lax; rotate on authentication, use seven-day inactivity and 30-day absolute expiry, and require recent OTP verification for deletion or sensitive email changes.
+Users sign in with an email address and password. Passwords are 8 to 128 characters with no composition rule and are stored as salted scrypt hashes in their own table. Allow ten sign-in attempts per account in 15 minutes. A managed email provider sends codes for password resets, email confirmation, email changes and account deletion; each lasts ten minutes, works once, allows at most five attempts, and can be resent after 60 seconds. A password reset ends every session, and a password change ends every other session. Sign-up does not prove that the user owns the address, and it says when an address already has an account; both are accepted while the app is private. Two-step sign-in is optional, needs a confirmed email address, and is offered in production only when TWO\_STEP\_KEY is set. Its secret is encrypted, and turning it on signs out every other device. A user who loses both the phone and the recovery codes is locked out. Account emails never contain study titles or content, and none are queued until an email service is configured. Add social login later if research shows meaningful demand. Session cookies are Secure, HttpOnly, SameSite=Lax; rotate on authentication, use seven-day inactivity and 30-day absolute expiry, and require an emailed code for deletion, and the password plus an emailed code for email changes.
 
-Owner checks apply to every study, node, note, event, export, suggestion, and job. IDs do not grant access. Query children through owner/study constraints. CSRF protection covers cookie-authenticated mutations; restrict CORS; parameterize SQL; validate all DTOs; require size limits. Rate-limit identity endpoints independently from normal APIs and AI quotas, using the managed provider plus PostgreSQL/in-process controls appropriate to the single API deployment.
+Owner checks apply to every study, node, note, event, export, suggestion, and job. IDs do not grant access. Query children through owner/study constraints. CSRF protection covers cookie-authenticated mutations; restrict CORS; parameterize SQL; validate all DTOs; require size limits. Rate-limit identity endpoints independently from normal APIs and AI quotas, using the managed provider plus PostgreSQL/in-process controls appropriate to the single API deployment. Before a public launch, add limits per client address and configure the email service, which tells the old address when an email address changes.
 
 Rich-text rendering uses an allowlist schema; external links accept HTTPS/HTTP only, open with safe rel attributes, and never execute fetched content. MVP performs no server-side arbitrary URL retrieval. Future uploads/web connectors require MIME checks, malware scanning, SSRF protections, sandboxed parsing, and untrusted-source handling before enablement. Prompt injection tests verify that quoted instructions cannot authorize tool actions or cross-user access.
 
@@ -785,7 +847,7 @@ Proposed metrics: activation is a first study with three Scripture nodes, a ques
 
 Validation targets: at least 70% of observed target users resume the prior question/passage within 60 seconds; at least 80% correctly distinguish user conclusions from AI suggestions; ≥30% 14-day study return among activated pilot users. These are proposed decision thresholds; report cohort size and uncertainty, avoid a launch claim based on tiny samples. Average nodes/edges is diagnostic complexity, not success alone.
 
-Operational metrics: core API error/latency by route, save failure/conflict rate, queue age, oldest AI job, token/cost spend, invalid-output rate, reference-validation failures, summary freshness, export failure, and database pool saturation. Trace with correlation IDs and content-redacted logs. Alert on sustained save error \>1% over 15 minutes, p95 latency over target for 15 minutes, oldest eligible job \>five minutes, authorization anomalies, and approaching spend cap. Retain operational metadata for 30 days and analytics aggregates for 90 days initially; policy changes must be disclosed.
+Operational metrics: core API error/latency by route, save failure/conflict rate, queue age, oldest AI job, token/cost spend, invalid-output rate, reference-validation failures, summary freshness, export failure, and database pool saturation. Trace with correlation IDs and content-redacted logs. Alert on sustained save error \>1% over 15 minutes, p95 latency over target for 15 minutes, oldest eligible job \>five minutes, authorization anomalies, and approaching spend cap. Alerts are structured log lines until an alerting service is chosen. Retain operational metadata for 30 days and analytics aggregates for 90 days initially; policy changes must be disclosed.
 
 # **31. Testing Strategy**
 
@@ -926,12 +988,14 @@ Exports: PDF research outline, accessible HTML, graph images with provenance leg
 
 Only matters requiring external validation remain open. These do not reopen the concrete MVP domain and UX decisions above.
 
-AI provider and model: product/engineering must select a provider after reviewing retention/training/region terms, costs, and the evaluation suite. Default: adapter-based integration, AI disabled until terms and consent are verified. Required before AI-enabled pilot.
+AI provider terms: Anthropic is the chosen provider, on the condition that its terms prohibit training on study content. Product/engineering must still verify retention and processing region and run the evaluation suite. Default: AI disabled until then. Required before AI-enabled pilot.
 
 Launch audience and interpretation review group: product must recruit target deep-study readers and reviewers from more than one theological perspective. Default: an invited English-speaking single-user pilot. Required before validating summary quality and agency comprehension.
 
-Launch territories and future corpus licenses: product/legal must confirm deployment scope and publisher rights records. Default: WEB Protestant edition only, no proprietary additions. Required before public release or adding a translation.
+Launch territories and future corpus licenses: product/legal must confirm deployment scope and publisher rights records. Default: the WEB Protestant edition and the ASV, no proprietary additions. Launch territories are still unconfirmed for both. Required before public release or adding another translation.
 
 Brand name and business model: product must validate naming/trademark availability and whether paid AI limits are needed. Default: descriptive working name and no billing in MVP. Naming must resolve before public branding; pricing follows pilot cost/retention evidence.
 
-Operational targets and staffing: engineering must confirm the proposed service/backup/spend targets against hosting capacity and actual team ownership. Default: the measurable NFR targets and dependency phases above; no promised launch date. Required before committing a delivery schedule and production service expectat3ions.
+Operational targets and staffing: engineering must confirm the proposed service/backup/spend targets against hosting capacity and actual team ownership. Default: the measurable NFR targets and dependency phases above; no promised launch date. Required before committing a delivery schedule and production service expectations.
+
+Hosting: engineering must choose where the web app, API, worker and database run. Default: none chosen. Limits per client address, alert delivery, the backup restore drill and the staging load test all wait on this choice. Required before any pilot.
