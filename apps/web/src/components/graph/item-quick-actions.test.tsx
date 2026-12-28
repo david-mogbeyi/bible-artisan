@@ -141,6 +141,7 @@ describe('Quick actions on an item', () => {
     expect(selected()).toBe(O);
     expect(actions()).toStrictEqual([
       GRAPH_COPY.menuOpenEdit,
+      GRAPH_COPY.addFrom,
       GRAPH_COPY.menuConnect,
       GRAPH_COPY.menuFocus,
       GRAPH_COPY.menuDelete,

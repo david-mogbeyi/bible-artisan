@@ -41,6 +41,7 @@ import { SceneDefs } from '@/components/scene/block';
 import { Maximize, Minus, Pause, Play, Plus, ScanSearch } from 'lucide-react';
 import { OpenPassageContext } from '@/components/bible/passage-link';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
+import { useAddFrom } from '@/components/nodes/use-add-from';
 import { useItemDeletion } from '@/components/nodes/use-item-deletion';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
@@ -76,6 +77,7 @@ import { BASE, BLOCK_H, BLOCK_STYLE, GRID_X, GRID_Y, pictureSrc } from '@/lib/sc
 import { stepBack, stepForward } from '@/lib/selection-history';
 import { pairKey, replayView, type StudyStep } from '@/lib/steps';
 import { useUndoEvents } from '@/lib/undo';
+import { AddBeside } from './add-beside';
 import { BranchesMenu } from './branches-menu';
 import {
   CONNECT_COPY,
@@ -117,6 +119,7 @@ export const GRAPH_COPY = {
   drawFailed: "The graph couldn't be drawn.",
   skipCanvas: 'Skip the canvas',
   afterCanvas: 'End of the canvas',
+  addFrom: 'Add from here…',
   menuOpen: 'Open',
   menuOpenEdit: 'Open and edit',
   menuRead: 'Read the chapter',
@@ -156,6 +159,10 @@ const STATS = [
   { type: 'question', one: 'question', many: 'questions' },
   { type: 'conclusion', one: 'conclusion', many: 'conclusions' },
 ] as const;
+const itemElement = (canvas: HTMLElement | null, nodeId: string) =>
+  Array.from(canvas?.querySelectorAll<HTMLElement>('.react-flow__node') ?? []).find(
+    (element) => element.dataset.id === nodeId,
+  );
 const NOTHING: ReadonlyMap<string, number> = new Map();
 /** How long "Play my study" stays on each step. */
 export const REPLAY_STEP_MS = 2200;
@@ -747,15 +754,18 @@ function GraphCanvas({
   /** A drop between two handles only opens the dialog, prefilled: it never adds an edge itself. */
   const onConnect = useCallback((connection: Connection) => {
     if (!isValidConnection(connection)) return;
-    const source = Array.from(
-      canvasRef.current?.querySelectorAll<HTMLElement>('.react-flow__node') ?? [],
-    ).find((element) => element.dataset.id === connection.source);
     setAnnouncement('');
     setConnect({
       prefill: { fromId: connection.source, toId: connection.target },
-      opener: source ?? canvasRef.current,
+      opener: itemElement(canvasRef.current, connection.source) ?? canvasRef.current,
     });
   }, []);
+
+  const addFrom = useAddFrom({
+    study,
+    focusAfter: () => (canvasRef.current ?? listHeading.current)?.focus(),
+  });
+  const { open: openAddFrom } = addFrom;
 
   function toggleSelected(nodeId: string) {
     const current = store.getState().selectedNodeIds;
@@ -776,6 +786,11 @@ function GraphCanvas({
         : null;
 
   const primary = selectedNodeIds.at(-1) ?? null;
+  /** The one selected item, which has the Add button beside it while the study can change. */
+  const addSource =
+    primary && selectedNodeIds.length === 1 && !preview && !replay
+      ? nodesById.get(primary)
+      : undefined;
   const selectedVisible = selectedNodeIds.filter((id) => view.visible.has(id));
 
   function openPreview(ids: string[], label: string | null, anchorId: string | null, tidy = false) {
@@ -874,7 +889,12 @@ function GraphCanvas({
     const target = event.target as Element;
     // Only on the scene itself: not in a field or on a button, and not on a relationship.
     if (!editable || preview || replay || !canvasRef.current?.contains(target)) return;
-    if (event.metaKey || event.ctrlKey || event.altKey || target.closest('.react-flow__edge')) {
+    if (
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      target.closest('.react-flow__edge, button')
+    ) {
       return;
     }
     const element = target.closest<HTMLElement>('.react-flow__node');
@@ -922,6 +942,9 @@ function GraphCanvas({
         run: () => openPassage(referenceId, { kind: 'study' }),
       });
     }
+    if (editable) {
+      actions.push({ label: GRAPH_COPY.addFrom, run: () => openAddFrom(node, element) });
+    }
     if (editable && graph.nodes.length >= 2) {
       actions.push({
         label: GRAPH_COPY.menuConnect,
@@ -966,6 +989,10 @@ function GraphCanvas({
     } else if (replay) {
       endReplay();
     } else if (selectedNodeIds.length > 0) {
+      // The Add button beside the item goes with the selection: its item takes the focus.
+      if (primary && (event.target as Element).closest('.react-flow__node-toolbar')) {
+        itemElement(canvasRef.current, primary)?.focus({ preventScroll: true });
+      }
       store.getState().select([], 'canvas');
     }
   }
@@ -1274,6 +1301,7 @@ function GraphCanvas({
         </div>
       ) : null}
 
+      {addFrom.message}
       {deletion.message}
       {tooManyToDelete === selectedNodeIds ? (
         <p role="status" className="text-sm">
@@ -1403,6 +1431,10 @@ function GraphCanvas({
                   attributionPosition={wide ? 'bottom-center' : 'bottom-left'}
                 >
                   <SceneGround />
+                  {/* On a phone the zoom buttons are in its way; the step panel below has the same. */}
+                  {wide && editable && addSource ? (
+                    <AddBeside node={addSource} onAdd={openAddFrom} />
+                  ) : null}
                   {wide && nodes.length > MINIMAP_FROM ? (
                     <MiniMap
                       ariaLabel="Graph overview"
@@ -1451,6 +1483,7 @@ function GraphCanvas({
           }}
         />
       ) : null}
+      {addFrom.dialog}
       {deletion.dialog}
       {connect && editable ? (
         <ConnectDialog
