@@ -7,6 +7,7 @@ import {
   passwordSignUpRequestSchema,
 } from '@bible-artisan/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { GoogleButton, googleProblem } from '@/components/google-button';
@@ -382,6 +383,14 @@ export function SignInForm() {
         )}
         {mode === 'sign-in' || mode === 'sign-up' ? (
           <GoogleButton next={safeNext(searchParams.get('next'))} />
+        ) : null}
+        {mode === 'sign-in' || mode === 'sign-up' ? (
+          <p className="text-sm text-muted">
+            Your studies stay private.{' '}
+            <Link href="/privacy" className="text-link underline">
+              About and privacy
+            </Link>
+          </p>
         ) : null}
       </div>
       <StudyIllustration />
