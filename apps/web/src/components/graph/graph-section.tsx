@@ -37,6 +37,7 @@ import {
 import { SceneDefs } from '@/components/scene/block';
 import { Maximize, Minus, Pause, Play, Plus, ScanSearch } from 'lucide-react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
+import { useItemDeletion } from '@/components/nodes/use-item-deletion';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { type GraphViewMode, useGraphView, useGraphViewStore } from '@/lib/graph-store';
@@ -90,7 +91,7 @@ export const GRAPH_COPY = {
   readOnly: "Read-only study: the layout can't be changed.",
   narrow: 'Moving items needs a wider screen. Everything is also in the Items tab.',
   instructions:
-    'Tab moves between items. Enter opens an item. Arrow keys move the selected item. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Items tab.',
+    'Tab moves between items. Enter opens an item. Arrow keys move the selected item. Delete asks before deleting the item. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Items tab.',
   /** Read-only (archived, trashed or narrow): nothing about moving; the reason is described too. */
   readOnlyInstructions:
     'Tab moves between items. Enter opens an item. Escape clears the selection. Shift+click adds to the selection. Items cannot be moved here. Everything here is also in the Items tab.',
@@ -111,15 +112,16 @@ export const GRAPH_COPY = {
   drawFailed: "The graph couldn't be drawn.",
   skipCanvas: 'Skip the canvas',
   afterCanvas: 'End of the canvas',
+  deleteOne: 'Items are deleted one at a time. Select only the one to delete.',
 } as const;
 
 /**
  * BIB-53: React Flow's own screen-reader text, matched to this canvas. Its defaults offer Delete
- * (off here) and announce each arrow-key move with the position from before the move.
+ * without asking (off here) and announce each arrow-key move with the position from before the move.
  */
 function canvasAriaLabels(movable: boolean): Partial<AriaLabelConfig> {
   const node = movable
-    ? 'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Escape clears the selection.'
+    ? 'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Delete asks before deleting it. Escape clears the selection.'
     : 'Enter or Space selects this item and opens it in the Items tab. Escape clears the selection.';
   return {
     'node.a11yDescription.default': node,
@@ -842,7 +844,31 @@ function GraphCanvas({
     canvasRef.current?.focus();
   }
 
+  const deletion = useItemDeletion({
+    study,
+    focusAfter: () => (canvasRef.current ?? listHeading.current)?.focus(),
+  });
+  /** The selection Delete was pressed on with several items in it: said until it changes. */
+  const [tooManyToDelete, setTooManyToDelete] = useState<string[] | null>(null);
+
+  /** Delete on the scene (the Mac's delete key is Backspace): asks about one item, never more. */
+  function onDeleteKey(event: KeyboardEvent<HTMLDivElement>) {
+    const target = event.target as Element;
+    // Only on the scene itself: not in a field or on a button, and not on a relationship.
+    if (!editable || preview || replay || !canvasRef.current?.contains(target)) return;
+    if (event.metaKey || event.ctrlKey || event.altKey || target.closest('.react-flow__edge')) {
+      return;
+    }
+    const element = target.closest<HTMLElement>('.react-flow__node');
+    const node = nodesById.get(element?.dataset.id ?? primary ?? '');
+    if (!node) return;
+    event.preventDefault();
+    if (selectedNodeIds.length > 1) setTooManyToDelete(selectedNodeIds);
+    else deletion.ask(node, element ?? canvasRef.current);
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === 'Delete' || event.key === 'Backspace') return onDeleteKey(event);
     if (event.key !== 'Escape') return;
     if (preview) {
       event.preventDefault();
@@ -1158,6 +1184,13 @@ function GraphCanvas({
         </div>
       ) : null}
 
+      {deletion.message}
+      {tooManyToDelete === selectedNodeIds ? (
+        <p role="status" className="text-sm">
+          {GRAPH_COPY.deleteOne}
+        </p>
+      ) : null}
+
       {viewMode === 'graph' ? (
         <>
           <p id={instructionsId} className="sr-only">
@@ -1315,6 +1348,7 @@ function GraphCanvas({
           />
         </div>
       )}
+      {deletion.dialog}
       {connect && editable ? (
         <ConnectDialog
           studyId={study.id}

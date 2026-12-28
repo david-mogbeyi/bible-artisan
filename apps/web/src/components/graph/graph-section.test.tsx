@@ -362,7 +362,7 @@ describe('GraphSection (BIB-28)', () => {
     expect(camera()).not.toContain('-9000px');
   });
 
-  it('describes nodes and edges as this canvas works (no Delete), announces a move without stale coordinates (BIB-53)', async () => {
+  it('describes nodes and edges as this canvas works (Delete asks first, and only about items), announces a move without stale coordinates (BIB-53)', async () => {
     patchReplies.push(jsonResponse(200, { viewRevision: 6, lastEventSequence: '9' }));
     await openGraph();
     const described = (element: Element) =>
@@ -372,13 +372,12 @@ describe('GraphSection (BIB-28)', () => {
         .join(' ');
     const node = canvasNode('Question: What is conscience?, Open');
     expect(described(node)).toBe(
-      'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Escape clears the selection.',
+      'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Delete asks before deleting it. Escape clears the selection.',
     );
     const edge = canvas().querySelector('.react-flow__edge');
     expect(edge && described(edge)).toBe(
       'A relationship. Change or remove it from either item in the Items tab.',
     );
-    expect(canvas().textContent).not.toMatch(/delete/i);
     node.focus();
     fireEvent.keyDown(node, { key: 'Enter' });
     await waitFor(() =>

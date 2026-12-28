@@ -143,7 +143,7 @@ type Reply = Response | Error | Promise<Response>;
  * Stubs `fetch` for a study page's graph. `graph` answers every snapshot read (replace it to
  * change what the next read returns); `edgeReplies` answer `POST /edges` in order, and
  * `branchReplies` answer `POST /branches` and `PATCH /branches/:id/members` (BIB-60) in order;
- * `positionReplies` answer `PATCH /positions` (a 200 with the next view revision when none is
+ * `deleteReplies` answer `DELETE /nodes/:id` in order; `positionReplies` answer `PATCH /positions` (a 200 with the next view revision when none is
  * queued). `requests` logs every call; `graphReads` counts snapshot reads.
  */
 export function stubGraphApi() {
@@ -151,6 +151,7 @@ export function stubGraphApi() {
     graph: GRAPH,
     edgeReplies: [] as Reply[],
     branchReplies: [] as Reply[],
+    deleteReplies: [] as Reply[],
     positionReplies: [] as Reply[],
     viewRevision: GRAPH.viewRevision,
     requests: [] as Sent[],
@@ -199,6 +200,11 @@ export function stubGraphApi() {
         if (!next) return Promise.reject(new Error('unexpected branch change'));
         return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
       }
+      if (method === 'DELETE' && detail) {
+        const next = api.deleteReplies.shift();
+        if (!next) return Promise.reject(new Error('unexpected delete'));
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+      }
       if (method === 'PATCH' && path === `${study}/positions`) {
         const next = api.positionReplies.shift();
         if (next) return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
@@ -211,6 +217,25 @@ export function stubGraphApi() {
     }),
   );
   return api;
+}
+
+/** The server's answer to deleting `node`, its relationships gone with it. */
+export function deletedNode(node: NodeSummary | undefined) {
+  const removed = GRAPH.edges.filter((e) =>
+    [e.sourceNodeId, e.targetNodeId].includes(node?.id ?? ''),
+  );
+  return jsonResponse(200, {
+    id: node?.id,
+    studyId: STUDY_ID,
+    type: node?.type,
+    revision: 2,
+    removedEdgeCount: removed.length,
+    removedEdges: removed.map((edge) => ({ edgeId: edge.id, revision: 2 })),
+    promotedCanonicalNodeId: null,
+    mainQuestionCleared: false,
+    establishmentClearedNodeIds: [],
+    lastEventSequence: '10',
+  });
 }
 
 /** The server's 201 for a new relationship. */
