@@ -65,6 +65,21 @@ const envSchema = z
     STYTCH_API_URL: z.url().default('https://test.stytch.com'),
     STYTCH_PROJECT_ID: z.string().min(1).optional(),
     STYTCH_SECRET: z.string().min(1).optional(),
+    /**
+     * Emails about the account (a changed password or email, a new sign-in, reminders):
+     * `disabled` (default: none are sent and Settings does not offer them) or `resend`.
+     */
+    EMAIL_PROVIDER: z.enum(['disabled', 'resend']).default('disabled'),
+    RESEND_API_KEY: z.string().min(1).optional(),
+    /** The sender, on a domain the email service has verified: `Name <address>` or an address. */
+    EMAIL_FROM: z.string().min(1).optional(),
+    /** Where users can write for help. Published to them, so never a private address. */
+    SUPPORT_EMAIL: z.email().optional(),
+    /** The web app's origin, for links in emails. */
+    WEB_APP_URL: z
+      .url()
+      .default(DEV_WEB_ORIGIN)
+      .transform((value) => value.replace(/\/+$/, '')),
     /** Secure flag on the session cookie. `false` is allowed only outside production. */
     SESSION_COOKIE_SECURE: booleanFlag.default(true),
     /**
@@ -122,6 +137,23 @@ const envSchema = z
         path: ['STYTCH_SECRET'],
         message: 'STYTCH_PROJECT_ID and STYTCH_SECRET are required when OTP_PROVIDER=stytch',
       });
+    }
+    if (env.EMAIL_PROVIDER === 'resend') {
+      for (const name of ['RESEND_API_KEY', 'EMAIL_FROM'] as const) {
+        if (env[name]) continue;
+        ctx.addIssue({
+          code: 'custom',
+          path: [name],
+          message: `${name} is required when EMAIL_PROVIDER=resend`,
+        });
+      }
+      if (env.NODE_ENV === 'production' && !env.WEB_APP_URL.startsWith('https://')) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['WEB_APP_URL'],
+          message: 'must be the https address of the web app when EMAIL_PROVIDER=resend',
+        });
+      }
     }
     if (env.NODE_ENV === 'production' && !env.SESSION_COOKIE_SECURE) {
       ctx.addIssue({

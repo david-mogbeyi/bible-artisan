@@ -143,6 +143,30 @@ describe('loadEnv: email OTP and session settings', () => {
     expect(env.CORS_ALLOWED_ORIGINS).toEqual(['https://app.example.com']);
   });
 
+  it('sends no emails by default, and needs a key, a sender and a safe link to send them', () => {
+    expect(loadEnv(base).EMAIL_PROVIDER).toBe('disabled');
+    expect(() => loadEnv({ ...base, EMAIL_PROVIDER: 'resend' })).toThrow(
+      /RESEND_API_KEY is required.*EMAIL_FROM is required/s,
+    );
+    const resend = {
+      ...base,
+      EMAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 'key-1',
+      EMAIL_FROM: 'app@example.test',
+    };
+    expect(loadEnv({ ...resend, WEB_APP_URL: 'https://app.example.test/' }).WEB_APP_URL).toBe(
+      'https://app.example.test',
+    );
+    const production = {
+      ...resend,
+      NODE_ENV: 'production',
+      OTP_PROVIDER: 'stytch',
+      STYTCH_PROJECT_ID: 'p',
+      STYTCH_SECRET: 's',
+    };
+    expect(() => loadEnv(production)).toThrow(/WEB_APP_URL: must be the https address/);
+  });
+
   it('allows non-Secure cookies only outside production', () => {
     expect(loadEnv({ ...base, SESSION_COOKIE_SECURE: 'false' }).SESSION_COOKIE_SECURE).toBe(false);
     expect(() =>
