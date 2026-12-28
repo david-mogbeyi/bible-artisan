@@ -60,7 +60,7 @@ function fakeAnswer(prompt: string, invented: boolean): unknown {
           sourceNodeId: pair[1],
           targetNodeId: pair[2],
           type: 'related_to',
-          rationale: 'These two items may address a shared theme.',
+          rationale: 'These two nodes may address a shared theme.',
           evidence: [{ id: invented ? INVENTED : pair[1] }, { id: pair[2] }],
         },
       ],
@@ -120,7 +120,7 @@ function fakeAnswer(prompt: string, invented: boolean): unknown {
       const established = nodes.filter((node) => node.attributes.established === 'true');
       const firstTwo = nodes.slice(0, 2).map((node) => node.id);
       return {
-        focus: `A study of ${nodes.length} items`,
+        focus: `A study of ${nodes.length} nodes`,
         keyPassages: scripture.map((node) => ({
           text: 'A passage this study returns to.',
           attribution: 'user_statement',
@@ -136,7 +136,7 @@ function fakeAnswer(prompt: string, invented: boolean): unknown {
           firstTwo.length > 0
             ? [
                 {
-                  text: 'These items may be connected.',
+                  text: 'These nodes may be connected.',
                   attribution: 'ai_synthesis',
                   evidence: cite(firstTwo),
                 },

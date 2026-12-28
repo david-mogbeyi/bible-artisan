@@ -341,9 +341,9 @@ export type ReasoningGapCode = (typeof REASONING_GAP_CODES)[number];
 export const REASONING_GAP_MESSAGES: Record<ReasoningGapCode, string> = {
   no_evidence_recorded: 'No supporting evidence was recorded with this version.',
   evidence_removed: 'A relationship this version relied on was removed or changed later.',
-  evidence_changed: 'An item this version relied on was edited or deleted later.',
+  evidence_changed: 'A node this version relied on was edited or deleted later.',
   no_event_recorded: 'The study history has no entry for this version.',
-  no_history: 'Nothing else was recorded about how this item developed.',
+  no_history: 'Nothing else was recorded about how this node developed.',
 };
 
 export const reasoningStepSchema = z.discriminatedUnion('kind', [

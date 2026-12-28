@@ -77,6 +77,8 @@ export const CONCLUSION_NOT_SUPPORTED = 'CONCLUSION_NOT_SUPPORTED';
 export const NODE_NOT_DUPLICABLE = 'NODE_NOT_DUPLICABLE';
 /** 422: restoring a node that is not deleted (BIB-31). */
 export const NODE_NOT_DELETED = 'NODE_NOT_DELETED';
+/** 422: changing a node to the type it already has. */
+export const NODE_TYPE_UNCHANGED = 'NODE_TYPE_UNCHANGED';
 
 export const NODE_ERROR_CODES = [
   NODE_LIMIT_EXCEEDED,
@@ -86,6 +88,7 @@ export const NODE_ERROR_CODES = [
   CONCLUSION_NOT_SUPPORTED,
   NODE_NOT_DUPLICABLE,
   NODE_NOT_DELETED,
+  NODE_TYPE_UNCHANGED,
 ] as const;
 export type NodeErrorCode = (typeof NODE_ERROR_CODES)[number];
 
@@ -99,6 +102,7 @@ export const NODE_ERROR_MESSAGES: Record<NodeErrorCode, string> = {
   [CONCLUSION_NOT_SUPPORTED]: 'Only a supported conclusion can be marked established',
   [NODE_NOT_DUPLICABLE]: 'Use Add a separate copy to duplicate a passage.',
   [NODE_NOT_DELETED]: "This node isn't deleted.",
+  [NODE_TYPE_UNCHANGED]: 'This node already has that type',
 };
 
 /** The most characters of a conclusion's reason for a change (an assumption: the PRD sets none). */
@@ -481,10 +485,31 @@ export const duplicateNodeResponseSchema = nodeMutationResponseSchema.extend({
 
 export type DuplicateNodeResponse = z.infer<typeof duplicateNodeResponseSchema>;
 
-/** `DELETE /nodes/:nodeId` and `POST /nodes/:nodeId/restore` (BIB-31): the node's revision. */
+/** `DELETE /nodes/:nodeId` (BIB-31): the node's revision. */
 export const nodeStateRequestSchema = z.strictObject({ expectedRevision: expectedRevisionSchema });
 
 export type NodeStateRequest = z.input<typeof nodeStateRequestSchema>;
+
+/**
+ * `POST /nodes/:nodeId/restore` (BIB-31): the deleted node's revision. `inPlaceOf` names a live
+ * node this one takes the place of: that node is deleted and its notes move here, in the same
+ * transaction. It is how a type change is undone and redone.
+ */
+export const restoreNodeRequestSchema = z.strictObject({
+  expectedRevision: expectedRevisionSchema,
+  inPlaceOf: z
+    .strictObject({ nodeId: z.uuid(), expectedRevision: expectedRevisionSchema })
+    .optional(),
+});
+
+export type RestoreNodeRequest = z.input<typeof restoreNodeRequestSchema>;
+
+/** A relationship seen from one of its nodes. */
+const nodeEdgeSchema = z.object({
+  edgeId: z.uuid(),
+  type: z.enum(EDGE_TYPES),
+  otherNodeId: z.uuid(),
+});
 
 /** A relationship a node delete or restore changed, with its new revision (for undo, BIB-63). */
 export const edgeRevisionSchema = z.object({
@@ -538,9 +563,76 @@ export const nodeRestoreResponseSchema = nodeMutationResponseSchema.extend({
     }),
   ),
   establishmentClearedNodeIds: z.array(z.uuid()),
+  /** Only for a restore `inPlaceOf` a node: that node, now deleted, and its relationships. */
+  replaced: z
+    .object({
+      id: z.uuid(),
+      revision: z.number().int().positive(),
+      removedEdges: z.array(edgeRevisionSchema),
+      /** Relationships only it had that the restored node can't have (a question's, or the cap). */
+      unmovedEdges: z.array(nodeEdgeSchema),
+    })
+    .optional(),
 });
 
 export type NodeRestoreResponse = z.infer<typeof nodeRestoreResponseSchema>;
+
+/**
+ * What a node is changed into: the new type and its content, one strict branch per type. The
+ * client sends the content (carried over and perhaps trimmed, or newly written), never an origin,
+ * a status or an owner.
+ */
+export const convertTargetSchema = z.discriminatedUnion('type', [
+  z.strictObject({ type: z.literal('scripture'), referenceId: z.uuid() }),
+  z.strictObject({ type: z.literal('question'), text: statementSchema }),
+  z.strictObject({
+    type: z.literal('observation'),
+    text: nodeTextSchema,
+    observationKind: z.enum(OBSERVATION_KINDS),
+  }),
+  z.strictObject({ type: z.literal('thought'), text: nodeTextSchema }),
+  z.strictObject({ type: z.literal('conclusion'), text: statementSchema }),
+  z.strictObject({ type: z.literal('source'), source: sourceSchema }),
+]);
+
+export type ConvertTarget = z.input<typeof convertTargetSchema>;
+
+/**
+ * `POST /v1/studies/:studyId/nodes/:nodeId/convert` ("Change to…"; PRD section 12: a type never
+ * changes in place, "conversion creates a new node with a derived-from link").
+ * `expectedRevision` is the node's. With `keepOriginal` the original stays as it is, with its
+ * relationships and notes; without, the new node takes its place and the original is deleted.
+ */
+export const convertNodeRequestSchema = z.strictObject({
+  expectedRevision: expectedRevisionSchema,
+  keepOriginal: z.boolean(),
+  to: convertTargetSchema,
+});
+
+export type ConvertNodeRequest = z.input<typeof convertNodeRequestSchema>;
+
+/** 201 from a type change: the new node, and what became of the original. Ids and counts only. */
+export const convertNodeResponseSchema = nodeMutationResponseSchema.extend({
+  studyRevision: z.number().int().positive(),
+  /** The passage's existing node, when the new Scripture node is a separate copy of it. */
+  canonicalNodeId: z.uuid().nullable(),
+  original: z.object({
+    id: z.uuid(),
+    type: z.enum(STUDY_NODE_TYPES),
+    revision: z.number().int().positive(),
+    deleted: z.boolean(),
+  }),
+  /** The original's relationships removed with it, each with its new revision. */
+  removedEdges: z.array(edgeRevisionSchema),
+  movedEdgeCount: z.number().int().nonnegative(),
+  /** Removed relationships the new node can't have: they must point to a question. */
+  droppedEdges: z.array(nodeEdgeSchema),
+  movedNoteCount: z.number().int().nonnegative(),
+  mainQuestionCleared: z.boolean(),
+  establishmentClearedNodeIds: z.array(z.uuid()),
+});
+
+export type ConvertNodeResponse = z.infer<typeof convertNodeResponseSchema>;
 
 export const NODE_LIST_STATES = ['live', 'deleted'] as const;
 export type NodeListState = (typeof NODE_LIST_STATES)[number];

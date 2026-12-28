@@ -31,7 +31,10 @@ export class Note extends Model {
   @Column({ field: 'owner_id', type: DataType.UUID, allowNull: false })
   declare ownerId: string;
 
-  /** The node of the same study the note is attached to; null for a study note. Never changes. */
+  /**
+   * The node of the same study the note is attached to; null for a study note. The user never
+   * changes it; it follows the node when that node's type changes (`NotesService.moveNodeNotes`).
+   */
   @Column({ field: 'target_node_id', type: DataType.UUID, allowNull: true })
   declare targetNodeId: string | null;
 

@@ -6,11 +6,11 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { listNodes, nodesQueryKey } from '@/lib/nodes';
 
 export const MENTION_COPY = {
-  button: 'Mention item…',
-  loading: 'Loading the study’s items…',
-  failed: "Couldn't load the study's items. Try again.",
-  empty: 'This study has no items to mention yet.',
-  choose: 'Choose an item to mention.',
+  button: 'Mention node…',
+  loading: 'Loading the study’s nodes…',
+  failed: "Couldn't load the study's nodes. Try again.",
+  empty: 'This study has no nodes to mention yet.',
+  choose: 'Choose a node to mention.',
   inserted: 'Mention added.',
 } as const;
 
@@ -55,7 +55,7 @@ export function MentionNodeForm({
 
   return (
     <form
-      aria-label="Mention an item"
+      aria-label="Mention a node"
       noValidate
       onSubmit={submit}
       onKeyDown={(event) => {
@@ -74,7 +74,7 @@ export function MentionNodeForm({
         <p>{MENTION_COPY.empty}</p>
       ) : (
         <label htmlFor={id} className="flex flex-col text-sm">
-          Item
+          Node
           <select
             id={id}
             ref={select}
@@ -87,7 +87,7 @@ export function MentionNodeForm({
             aria-describedby={problem ? `${id}-problem` : undefined}
             className="max-w-full"
           >
-            <option value="">Choose an item</option>
+            <option value="">Choose a node</option>
             {items.map((item) => (
               <option key={item.id} value={item.id}>
                 {`${NODE_TYPE_NAMES[item.type]}: ${item.label}`}

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  type ConvertNodeResponse,
   createEdgeRequestSchema,
   type CreateEdgeResponse,
   EDGE_ENDPOINT_DELETED,
@@ -173,6 +174,138 @@ export async function connectNodes(
     },
   });
   return { outcome: 'created', edge, event };
+}
+
+/**
+ * Whether a live edge stands where this removed one would come back: the same endpoints and type,
+ * or the same accepted AI suggestion (moved to another node when this edge's node changed type).
+ */
+export async function hasLiveTwin(
+  m: StudyMutation,
+  edge: Pick<StudyEdge, 'sourceNodeId' | 'targetNodeId' | 'type' | 'suggestionId'>,
+): Promise<boolean> {
+  const twin = await StudyEdge.findOne({
+    where: {
+      studyId: m.studyId,
+      ownerId: m.ownerId,
+      deletedAt: null,
+      [Op.or]: [
+        {
+          sourceNodeId: edge.sourceNodeId,
+          targetNodeId: edge.targetNodeId,
+          type: edge.type,
+        },
+        ...(edge.suggestionId === null ? [] : [{ suggestionId: edge.suggestionId }]),
+      ],
+    },
+    attributes: ['id'],
+  });
+  return twin !== null;
+}
+
+/** A type change's node that takes another's place, as its relationships need it. */
+type Successor = Pick<StudyNode, 'id' | 'type'>;
+
+/** An edge's columns with `to` in place of `from`; null when `to` can't have it (not a question). */
+function repointed(m: StudyMutation, edge: StudyEdge, from: string, to: Successor) {
+  const source = edge.sourceNodeId === from ? to.id : edge.sourceNodeId;
+  const target = edge.targetNodeId === from ? to.id : edge.targetNodeId;
+  if (target === to.id && requiresQuestionTarget(edge.type) && to.type !== 'question') return null;
+  const swap = isSymmetricEdgeType(edge.type) && source > target;
+  return {
+    studyId: m.studyId,
+    ownerId: m.ownerId,
+    sourceNodeId: swap ? target : source,
+    targetNodeId: swap ? source : target,
+    type: edge.type,
+    note: edge.note,
+    origin: edge.origin,
+    suggestionId: edge.suggestionId,
+    acceptedBy: edge.acceptedBy,
+  };
+}
+
+/**
+ * When a node takes another's place in a type change: the other's just-removed edges, made again on
+ * it with the same direction, type, note and AI provenance. An edge that must point to a question
+ * is dropped when the node is not one. No event of its own: the type change's event counts them.
+ *
+ * `returning` (the change is undone or redone, and the node's own edges are back): only edges it
+ * doesn't have yet are made, which are the ones added since; one above the cap is dropped. A first
+ * change never passes the cap, since each edge replaces a removed one.
+ */
+export async function moveEdges(
+  m: StudyMutation,
+  removed: readonly StudyEdge[],
+  from: string,
+  to: Successor,
+  { returning = false } = {},
+): Promise<{ movedCount: number; dropped: ConvertNodeResponse['droppedEdges'] }> {
+  const dropped: ConvertNodeResponse['droppedEdges'] = [];
+  const moved: NonNullable<ReturnType<typeof repointed>>[] = [];
+  let room = returning
+    ? MAX_EDGES_PER_STUDY -
+      (await StudyEdge.count({
+        where: { studyId: m.studyId, ownerId: m.ownerId, deletedAt: null },
+      }))
+    : removed.length;
+  for (const edge of removed) {
+    const otherNodeId = edge.sourceNodeId === from ? edge.targetNodeId : edge.sourceNodeId;
+    if (otherNodeId === to.id) continue; // the link between the two
+    const values = repointed(m, edge, from, to);
+    if (values && returning && (await hasLiveTwin(m, values))) continue;
+    if (!values || room <= 0) {
+      dropped.push({ edgeId: edge.id, type: edge.type, otherNodeId });
+      continue;
+    }
+    moved.push(values);
+    room -= 1;
+  }
+  if (moved.length > 0) await StudyEdge.bulkCreate(moved, { transaction: m.transaction });
+  return { movedCount: moved.length, dropped };
+}
+
+/**
+ * The other half of `moveEdges`: edges of the replaced node that went with a node deleted earlier.
+ * Each gets a copy on the node in its place, deleted with that same node, so restoring that node
+ * connects it to the one that is live. One the node already has a copy of is left alone.
+ */
+export async function moveEdgesOfDeleted(
+  m: StudyMutation,
+  from: string,
+  to: Successor,
+): Promise<void> {
+  const scope = { studyId: m.studyId, ownerId: m.ownerId };
+  const touching = (nodeId: string) => ({
+    ...scope,
+    deletedWithNodeId: { [Op.notIn]: [from, to.id] },
+    [Op.or]: [{ sourceNodeId: nodeId }, { targetNodeId: nodeId }],
+  });
+  const edges = await StudyEdge.findAll({
+    where: touching(from),
+    order: [
+      ['createdAt', 'ASC'],
+      ['id', 'ASC'],
+    ],
+  });
+  if (edges.length === 0) return;
+  const key = (
+    e: Pick<StudyEdge, 'sourceNodeId' | 'targetNodeId' | 'type' | 'deletedWithNodeId'>,
+  ) => [e.sourceNodeId, e.targetNodeId, e.type, e.deletedWithNodeId].join();
+  const present = new Set((await StudyEdge.findAll({ where: touching(to.id) })).map(key));
+  const copies = edges.flatMap((edge) => {
+    const values = repointed(m, edge, from, to);
+    if (!values) return [];
+    const copy = {
+      ...values,
+      deletedAt: edge.deletedAt,
+      deletedWithNodeId: edge.deletedWithNodeId,
+    };
+    if (present.has(key(copy))) return [];
+    present.add(key(copy));
+    return [copy];
+  });
+  if (copies.length > 0) await StudyEdge.bulkCreate(copies, { transaction: m.transaction });
 }
 
 function edgeFields(
@@ -499,17 +632,7 @@ export class EdgesService {
           },
         });
         if (liveEnds < 2) throw new EdgeRuleError(EDGE_ENDPOINT_DELETED);
-        const twin = await StudyEdge.findOne({
-          where: {
-            ...scope,
-            sourceNodeId: current.sourceNodeId,
-            targetNodeId: current.targetNodeId,
-            type: current.type,
-            deletedAt: null,
-          },
-          attributes: ['id'],
-        });
-        if (twin) throw new EdgeRuleError(EDGE_EXISTS);
+        if (await hasLiveTwin(m, current)) throw new EdgeRuleError(EDGE_EXISTS);
         const live = await StudyEdge.count({ where: { ...scope, deletedAt: null } });
         if (live >= MAX_EDGES_PER_STUDY) throw new EdgeRuleError(EDGE_LIMIT_EXCEEDED);
         const restored = await m.updateWithExpectedRevision(StudyEdge, {
