@@ -23,6 +23,7 @@ import { Setting, SettingForm, useFirstField } from './setting-form';
 interface Props {
   status: TwoStepStatus;
   hasPassword: boolean;
+  emailConfirmed: boolean;
   open: boolean;
   onOpen: () => void;
   onCancel: () => void;
@@ -31,17 +32,30 @@ interface Props {
 }
 
 /** Two-step sign-in: setting up an authenticator app, new recovery codes, and turning it off. */
-export function TwoStepSetting({ status, hasPassword, open, onOpen, onCancel, onDone }: Props) {
+export function TwoStepSetting({
+  status,
+  hasPassword,
+  emailConfirmed,
+  open,
+  onOpen,
+  onCancel,
+  onDone,
+}: Props) {
   const left = status.recoveryCodesLeft;
   const value = status.enabled
     ? `On. ${left} recovery ${left === 1 ? 'code' : 'codes'} left.`
-    : 'Off. When on, signing in also takes a code from an app on your phone.';
+    : !emailConfirmed
+      ? 'Off. Confirm your email first to use it.'
+      : !hasPassword
+        ? 'Off. Choose a password first to use it.'
+        : 'Off. When on, signing in also takes a code from an app on your phone.';
+  const canChange = status.enabled || (emailConfirmed && hasPassword);
   return (
     <Setting
       title="Two-step sign-in"
-      value={hasPassword ? value : 'Off. Choose a password first to use it.'}
+      value={value}
       action={
-        open || !hasPassword
+        open || !canChange
           ? null
           : {
               label: status.enabled ? 'Change two-step sign-in' : 'Set up two-step sign-in',

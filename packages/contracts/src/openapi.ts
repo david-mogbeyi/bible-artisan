@@ -436,7 +436,7 @@ function accountPaths(): Record<string, Record<string, unknown>> {
     },
     '/me/two-step/start': {
       post: operation(
-        `Makes a new secret for an authenticator app. Signing in does not change until PUT /me/two-step gets a code from it. 422 TWO_STEP_ALREADY_ON once it is on. ${PASSWORD_AGAIN}`,
+        `Makes a new secret for an authenticator app. Signing in does not change until PUT /me/two-step gets a code from it. 422 EMAIL_NOT_CONFIRMED until the account's email is confirmed, and TWO_STEP_ALREADY_ON once it is on. ${PASSWORD_AGAIN}`,
         { 200: jsonResponse('The secret, and the URI a QR code holds', 'StartTwoStepResponse') },
         { requestBody: jsonBody('StartTwoStepRequest') },
       ),

@@ -141,6 +141,7 @@ const TWO_STEP_MESSAGES = {
   TWO_STEP_INVALID: 'The code is not correct or was already used',
   TWO_STEP_ALREADY_ON: 'Two-step sign-in is already on',
   TWO_STEP_NOT_STARTED: 'Two-step sign-in is not set up',
+  EMAIL_NOT_CONFIRMED: 'Confirm your email first',
 };
 
 /** Two-step sign-in needs, or refused, a code. Fixed messages, 422 like `OtpError`. */

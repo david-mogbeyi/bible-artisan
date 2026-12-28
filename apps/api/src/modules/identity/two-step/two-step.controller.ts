@@ -6,7 +6,7 @@ import {
   enableTwoStepRequestSchema,
   twoStepProofRequestSchema,
 } from '@bible-artisan/contracts';
-import { UnauthenticatedError } from '../../../common/errors/domain-errors';
+import { TwoStepError, UnauthenticatedError } from '../../../common/errors/domain-errors';
 import { parseBody } from '../../../common/validation/parse-body';
 import { User } from '../../../database/models/user.model';
 import { CurrentUserId } from '../current-user.decorator';
@@ -21,7 +21,7 @@ export class TwoStepController {
     private readonly twoStep: TwoStepService,
   ) {}
 
-  /** Needs the password. Answers with the secret for an authenticator app. */
+  /** Needs the password and a confirmed email. Answers with the secret for an authenticator app. */
   @Post('start')
   @HttpCode(200)
   @Header('Cache-Control', 'no-store')
@@ -33,6 +33,9 @@ export class TwoStepController {
     await this.passwords.verifyOwn(userId, password);
     const user = await User.findByPk(userId);
     if (!user) throw new UnauthenticatedError();
+    // An account can be opened with someone else's email. Choosing a new password with an emailed
+    // code gives it back to them, and two-step sign-in must not stand in the way of that.
+    if (user.authSubject === null) throw new TwoStepError('EMAIL_NOT_CONFIRMED');
     return this.twoStep.start(userId, user.normalizedEmail);
   }
 

@@ -163,7 +163,7 @@ describe('buildOpenApiDocument', () => {
       },
       '/me/two-step/start': {
         post: account(
-          ['422 TWO_STEP_ALREADY_ON', ...PASSWORD_AGAIN],
+          ['422 EMAIL_NOT_CONFIRMED', 'TWO_STEP_ALREADY_ON', ...PASSWORD_AGAIN],
           {
             200: {
               description: 'The secret, and the URI a QR code holds',

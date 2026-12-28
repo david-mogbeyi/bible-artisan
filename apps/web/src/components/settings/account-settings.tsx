@@ -147,6 +147,7 @@ export function AccountSettings({ me }: { me: MeResponse }) {
         <TwoStepSetting
           status={security.data.twoStep}
           hasPassword={hasPassword}
+          emailConfirmed={!unconfirmed}
           open={open === 'two-step'}
           onOpen={() => show('two-step')}
           onCancel={cancel}

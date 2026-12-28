@@ -19,12 +19,14 @@ const CODES = Array.from({ length: 10 }, (_, n) => `abcd-efgh-ijk${'abcdefghij'[
 
 let twoStep: { available: boolean; enabled: boolean; recoveryCodesLeft: number };
 let hasPassword: boolean;
+let emailConfirmed: boolean;
 let answers: Response[];
 let sent: [string, unknown][];
 
 beforeEach(() => {
   twoStep = { available: true, enabled: false, recoveryCodesLeft: 0 };
   hasPassword = true;
+  emailConfirmed = true;
   answers = [];
   sent = [];
   vi.stubGlobal(
@@ -33,7 +35,7 @@ beforeEach(() => {
       const route = `${init?.method ?? 'GET'} ${input.slice(input.indexOf('/v1') + 3)}`;
       if (route === 'GET /me/security') {
         return Promise.resolve(
-          jsonResponse(200, { emailConfirmed: true, hasPassword, twoStep, devices: [] }),
+          jsonResponse(200, { emailConfirmed, hasPassword, twoStep, devices: [] }),
         );
       }
       sent.push([route, JSON.parse(init?.body as string) as unknown]);
@@ -136,12 +138,17 @@ describe('Two-step sign-in in Settings', () => {
     ]);
   });
 
-  it('is offered only with a password, and only where the server can keep the secret', async () => {
+  it('is offered only with a password and a confirmed email, and where the server can keep the secret', async () => {
+    const refusedWith = async (why: string) => {
+      const { unmount } = renderWithQuery(<AccountSettings me={ME} />);
+      expect(await screen.findByText(why)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Set up two-step sign-in' })).toBeNull();
+      unmount();
+    };
     hasPassword = false;
-    const { unmount } = renderWithQuery(<AccountSettings me={ME} />);
-    expect(await screen.findByText('Off. Choose a password first to use it.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Set up two-step sign-in' })).toBeNull();
-    unmount();
+    await refusedWith('Off. Choose a password first to use it.');
+    emailConfirmed = false;
+    await refusedWith('Off. Confirm your email first to use it.');
     twoStep = { ...twoStep, available: false };
     renderWithQuery(<AccountSettings me={ME} />);
     await screen.findByText('Signed-in devices');

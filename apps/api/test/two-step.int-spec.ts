@@ -62,14 +62,16 @@ describe('two-step sign-in', () => {
   const twoStep = async (cookie: string): Promise<unknown> =>
     ((await call('get', '/v1/me/security', cookie)).body as { twoStep: unknown }).twoStep;
 
-  async function account(): Promise<Account> {
+  async function account({ confirmed = true } = {}): Promise<Account> {
     const email = `${randomUUID()}@example.test`;
     emails.push(email);
     const res = await http()
       .post('/v1/auth/password/sign-up')
       .send({ email, password: PASSWORD })
       .expect(201);
-    return { id: (res.body as { id: string }).id, email, cookie: cookieOf(res) };
+    const { id } = res.body as { id: string };
+    if (confirmed) await User.update({ authSubject: `test-${id}` }, { where: { id } });
+    return { id, email, cookie: cookieOf(res) };
   }
   async function setUp(owner: Account): Promise<Buffer> {
     const res = await call('post', '/v1/me/two-step/start', owner.cookie, { password: PASSWORD });
@@ -197,6 +199,18 @@ describe('two-step sign-in', () => {
     const wrong = await call('delete', '/v1/me/two-step', alice.cookie, proof);
     expect([wrong.status, wrong.body]).toStrictEqual([422, INVALID]);
     expect(await twoStep(alice.cookie)).toMatchObject({ enabled: true, recoveryCodesLeft: 10 });
+  });
+
+  it('is only for a confirmed email, so an emailed code always gives an account back', async () => {
+    const stranger = await account({ confirmed: false });
+    const res = await call('post', '/v1/me/two-step/start', stranger.cookie, {
+      password: PASSWORD,
+    });
+    expect([res.status, res.body]).toStrictEqual([
+      422,
+      refusal('EMAIL_NOT_CONFIRMED', 'Confirm your email first'),
+    ]);
+    expect(await UserTwoStep.count({ where: { userId: stranger.id } })).toBe(0);
   });
 
   it('says that a code is needed only to someone with the right password', async () => {
