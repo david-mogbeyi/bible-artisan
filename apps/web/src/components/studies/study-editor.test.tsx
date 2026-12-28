@@ -139,8 +139,8 @@ const envelope = (code: string, extra: Record<string, unknown> = {}) => ({
 async function openStudy(study: Record<string, unknown> = STUDY) {
   studyReplies.push(jsonResponse(200, study));
   const view = renderWithQuery(<StudyPage />);
-  // Editing lives on the side panel's Study tab.
-  fireEvent.click(await screen.findByRole('tab', { name: 'Study' }));
+  // Editing lives on the side panel's Details tab.
+  fireEvent.click(await screen.findByRole('tab', { name: 'Details' }));
   await screen.findByRole('heading', { name: 'Edit study' });
   return view;
 }

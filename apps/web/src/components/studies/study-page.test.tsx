@@ -184,7 +184,7 @@ describe('StudyPage', () => {
       await screen.findByRole('heading', { level: 1, name: 'Conscience and the Holy Spirit' }),
     ).toBeTruthy();
     // BIB-24: the starting passage opens the reader in this study (ids only).
-    fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.getByRole('link', { name: 'Romans 9:1' }).getAttribute('href')).toBe(
       `/bible?ref=${ROMANS.id}&study=${STUDY.id}`,
     );
@@ -213,7 +213,7 @@ describe('StudyPage', () => {
     expect(visits()).toStrictEqual([]);
 
     // A passage link opens here, focused, instead of leaving the study.
-    fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     const link = screen.getByRole('link', { name: 'Psalms 3' });
     const followed = (init: MouseEventInit) =>
       link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ...init }));
@@ -237,7 +237,7 @@ describe('StudyPage', () => {
       ]),
     );
     // In a new tab it is an ordinary link.
-    fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     window.addEventListener('click', (event) => event.preventDefault(), { once: true });
     act(() => void followed({ metaKey: true }));
     expect(readTab.getAttribute('aria-selected')).toBe('false');
@@ -348,7 +348,7 @@ describe('StudyPage', () => {
     };
     studyReplies.push(jsonResponse(200, archived));
     const { queryClient } = renderWithQuery(<StudyPage />);
-    fireEvent.click(await screen.findByRole('tab', { name: 'Study' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Details' }));
     fireEvent.click(screen.getByRole('link', { name: 'Psalms 3' }));
     expect(await screen.findByRole('heading', { name: 'Psalms 3' })).toBeTruthy();
     act(
@@ -376,7 +376,7 @@ describe('StudyPage', () => {
     );
     renderWithQuery(<StudyPage />);
     expect(await screen.findByRole('heading', { name: 'Untitled study' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Details' }));
     expect(screen.getAllByText('None yet')).toHaveLength(3);
   });
 
