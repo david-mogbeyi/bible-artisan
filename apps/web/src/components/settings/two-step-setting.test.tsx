@@ -86,10 +86,13 @@ describe('Two-step sign-in in Settings', () => {
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toMatch(/isn't right, or was already used/),
     );
+    twoStep = { available: true, enabled: true, recoveryCodesLeft: 10 };
     type('Code', '222222');
     press('Turn on');
     const intro = await screen.findByText(/Save these recovery codes/);
     expect(document.activeElement).toBe(intro);
+    // Said to be on already, with the codes still there to save.
+    expect(await screen.findByText('On. 10 recovery codes left.')).toBeTruthy();
     expect(codesShown()).toStrictEqual(CODES);
 
     const writeText = vi.fn(() => Promise.resolve());
@@ -98,10 +101,8 @@ describe('Two-step sign-in in Settings', () => {
     expect(await screen.findByText('Copied.')).toBeTruthy();
     expect(writeText).toHaveBeenCalledWith(CODES.join('\n'));
 
-    twoStep = { available: true, enabled: true, recoveryCodesLeft: 10 };
     press("I've saved them");
     await said('Two-step sign-in is on.');
-    expect(await screen.findByText('On. 10 recovery codes left.')).toBeTruthy();
     expect(sent).toStrictEqual([
       ['POST /me/two-step/start', { password: 'right' }],
       ['PUT /me/two-step', { code: '111111' }],

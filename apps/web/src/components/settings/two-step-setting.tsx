@@ -7,10 +7,17 @@ import {
   twoStepProofRequestSchema,
   type TwoStepStatus,
 } from '@bible-artisan/contracts';
+import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { encode } from 'uqr';
 import { PasswordField } from '@/components/password-field';
-import { disableTwoStep, enableTwoStep, renewRecoveryCodes, startTwoStep } from '@/lib/auth';
+import {
+  disableTwoStep,
+  enableTwoStep,
+  renewRecoveryCodes,
+  SECURITY_QUERY_KEY,
+  startTwoStep,
+} from '@/lib/auth';
 import { Setting, SettingForm, useFirstField } from './setting-form';
 
 interface Props {
@@ -71,6 +78,7 @@ function Steps({
 function SetUp({ onCancel, onDone }: { onCancel: () => void; onDone: (m: string) => void }) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
+  const queryClient = useQueryClient();
   const [started, setStarted] = useState<StartTwoStepResponse | null>(null);
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const first = useFirstField();
@@ -91,7 +99,11 @@ function SetUp({ onCancel, onDone }: { onCancel: () => void; onDone: (m: string)
         label="Set up two-step sign-in"
         schema={enableTwoStepRequestSchema}
         values={{ code }}
-        send={async (body) => setRecoveryCodes((await enableTwoStep(body)).recoveryCodes)}
+        send={async (body) => {
+          setRecoveryCodes((await enableTwoStep(body)).recoveryCodes);
+          // It is on from here, whether or not the codes below get saved.
+          void queryClient.invalidateQueries({ queryKey: SECURITY_QUERY_KEY });
+        }}
         onCancel={onCancel}
         submit={{ idle: 'Turn on', busy: 'Turning on…' }}
       >
