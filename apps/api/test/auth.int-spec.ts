@@ -128,14 +128,14 @@ describe('emailed codes and sessions', () => {
       id: user.id,
       email,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
     });
     expect(verifyRes.headers['cache-control']).toBe('no-store');
     expect(user.authSubject).toMatch(/^dev\|[0-9a-f]{32}$/);
     const token = sessionTokenFrom(verifyRes);
 
     const meRes = await http().get('/v1/me').set('Cookie', cookie(token)).expect(200);
-    expect(meRes.body).toStrictEqual({ id: user.id, email, displayName: null, timezone: 'UTC' });
+    expect(meRes.body).toStrictEqual({ id: user.id, email, displayName: null, timezone: null });
     expect(meRes.headers['cache-control']).toBe('no-store');
 
     // Only the token's hash is stored.
@@ -167,7 +167,7 @@ describe('emailed codes and sessions', () => {
       id: existing.id,
       email,
       displayName: 'Reader',
-      timezone: 'UTC',
+      timezone: null,
     });
     expect(await User.count({ where: { normalizedEmail: email } })).toBe(1);
   });
@@ -497,13 +497,13 @@ describe('emailed codes and sessions', () => {
       id: userA.id,
       email: emailA,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
     });
     expect(b.body).toStrictEqual({
       id: userB.id,
       email: emailB,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
     });
   });
 
@@ -635,7 +635,7 @@ describe('email OTP provider outages', () => {
         id: expect.stringMatching(UUID),
         email,
         displayName: null,
-        timezone: 'UTC',
+        timezone: null,
       });
     } finally {
       provider.verifyResult = { status: 'invalid' };

@@ -1,3 +1,4 @@
+import type { ReadingSize } from '@bible-artisan/contracts';
 import { Column, DataType, Model, PrimaryKey, Table } from 'sequelize-typescript';
 
 /**
@@ -25,8 +26,30 @@ export class User extends Model {
   @Column({ field: 'display_name', type: DataType.TEXT, allowNull: true })
   declare displayName: string | null;
 
-  @Column({ type: DataType.TEXT, allowNull: false, defaultValue: 'UTC' })
-  declare timezone: string;
+  /** The IANA time zone the user chose; null follows the browser. */
+  @Column({ type: DataType.TEXT, allowNull: true })
+  declare timezone: string | null;
+
+  @Column({
+    field: 'reading_size',
+    type: DataType.TEXT,
+    allowNull: false,
+    defaultValue: 'standard',
+  })
+  declare readingSize: ReadingSize;
+
+  /** The translation the reader opens with; null is the first one available. */
+  @Column({ field: 'default_edition_id', type: DataType.UUID, allowNull: true })
+  declare defaultEditionId: string | null;
+
+  /** Checked by `PUT /me/preferences`. */
+  @Column({
+    field: 'preferences_revision',
+    type: DataType.INTEGER,
+    allowNull: false,
+    defaultValue: 1,
+  })
+  declare preferencesRevision: number;
 
   /** BIB-40: the account AI switch. True only with a recorded consent (DB CHECK). */
   @Column({ field: 'ai_enabled', type: DataType.BOOLEAN, allowNull: false, defaultValue: false })

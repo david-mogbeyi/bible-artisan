@@ -123,6 +123,16 @@ describe('buildOpenApiDocument', () => {
           },
         }),
       },
+      '/me/preferences': {
+        get: account(['time zone', 'revision'], {
+          200: { description: 'The preferences', content: json('PreferencesResponse') },
+        }),
+        put: account(
+          ['428', '409 with currentRevision', 'Idempotency-Key'],
+          { 200: { description: 'The preferences', content: json('PreferencesResponse') } },
+          { parameters: [idempotencyKey], ...body('UpdatePreferencesRequest') },
+        ),
+      },
       '/me/password': {
         put: account(
           ['signs out every other device', ...PASSWORD_AGAIN],
@@ -1222,6 +1232,8 @@ describe('buildOpenApiDocument', () => {
       'StartEmailChangeRequest',
       'ChangeEmailRequest',
       'ConfirmEmailRequest',
+      'PreferencesResponse',
+      'UpdatePreferencesRequest',
       'ResolveReferenceRequest',
       'ResolveReferenceResponse',
       'SearchBibleResponse',

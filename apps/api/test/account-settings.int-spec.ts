@@ -164,7 +164,7 @@ describe('account settings', () => {
     const answer = { challengeId, code: codeSent(email), password: PASSWORD };
     const moved = await call('put', '/v1/me/email', alice.cookie, answer);
     expect(moved.status).toBe(200);
-    expect(moved.body).toStrictEqual({ id: alice.id, email, displayName: null, timezone: 'UTC' });
+    expect(moved.body).toStrictEqual({ id: alice.id, email, displayName: null, timezone: null });
     expect((await signIn(email, PASSWORD)).status).toBe(200);
     expect((await signIn(alice.email, PASSWORD)).body).toStrictEqual(INVALID_CREDENTIALS);
     // Entering the code proved the new address.
@@ -176,7 +176,7 @@ describe('account settings', () => {
       id: bob.id,
       email: bob.email,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
     });
   });
 

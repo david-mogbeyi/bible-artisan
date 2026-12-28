@@ -105,6 +105,20 @@ const ROUTES: Record<string, Access> = {
       test: "lists and signs out only the signed-in user's own devices",
     },
   },
+  'GET /v1/me/preferences': {
+    access: 'private',
+    crossUserTest: {
+      file: 'preferences.int-spec.ts',
+      test: 'GET /v1/me/preferences and PUT /v1/me/preferences touch only the signed-in user',
+    },
+  },
+  'PUT /v1/me/preferences': {
+    access: 'private',
+    crossUserTest: {
+      file: 'preferences.int-spec.ts',
+      test: 'GET /v1/me/preferences and PUT /v1/me/preferences touch only the signed-in user',
+    },
+  },
   // Account deletion (BIB-48) acts only on the session's own account: another user keeps theirs.
   'DELETE /v1/me': {
     access: 'private',

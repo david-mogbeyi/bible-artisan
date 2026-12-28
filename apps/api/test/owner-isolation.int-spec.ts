@@ -161,14 +161,14 @@ describe('owner isolation for private study-scoped resources', () => {
       id: alice.user.id,
       email: alice.user.normalizedEmail,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
     });
     const forBob = await get('/v1/me', bob).expect(200);
     expect(forBob.body).toStrictEqual({
       id: bob.user.id,
       email: bob.user.normalizedEmail,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
     });
   });
 
