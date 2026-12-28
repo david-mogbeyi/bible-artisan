@@ -335,7 +335,7 @@ describe('emailed codes and sessions', () => {
       ...envelope('VALIDATION', 'Invalid request'),
       fieldErrors: {
         challengeId: ['Invalid UUID'],
-        code: ['Enter the 6-digit code'],
+        code: ['Enter the code from the email'],
         password: ['Use a password of at least 8 characters'],
       },
     });

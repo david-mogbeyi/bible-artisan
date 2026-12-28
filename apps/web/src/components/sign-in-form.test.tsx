@@ -153,16 +153,16 @@ describe('SignInForm', () => {
     expect(document.activeElement).toBe(code);
     expect(code.getAttribute('autocomplete')).toBe('one-time-code');
     expect(code.getAttribute('inputmode')).toBe('numeric');
-    expect(screen.getByText(`Enter the 6-digit code sent to ${EMAIL}.`)).toBeTruthy();
+    expect(screen.getByText(`Enter the code sent to ${EMAIL}.`)).toBeTruthy();
     await expectNoA11yViolations(container);
 
-    type('Code', '123456');
+    type('Code', '0000');
     type('New password', PASSWORD);
     press('Save password and sign in');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/'));
     expect(sent()).toStrictEqual([
       ['/auth/otp/start', { email: EMAIL }],
-      ['/auth/password/reset', { challengeId: CHALLENGE, code: '123456', password: PASSWORD }],
+      ['/auth/password/reset', { challengeId: CHALLENGE, code: '0000', password: PASSWORD }],
     ]);
   });
 
@@ -223,13 +223,13 @@ describe('SignInForm', () => {
     fetchMock.mockResolvedValueOnce(started()).mockResolvedValueOnce(envelope(422, errorCode));
     renderWithQuery(<SignInForm />);
     await askForCode();
-    type('Code', '654321');
+    type('Code', '4321');
     type('New password', PASSWORD);
     press('Save password and sign in');
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(message);
     expect(document.activeElement).toBe(alert);
-    expect([valueOf('Code'), valueOf('New password')]).toStrictEqual(['654321', PASSWORD]);
+    expect([valueOf('Code'), valueOf('New password')]).toStrictEqual(['4321', PASSWORD]);
     expect(replace).not.toHaveBeenCalled();
   });
 

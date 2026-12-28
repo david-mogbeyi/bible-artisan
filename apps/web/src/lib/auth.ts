@@ -40,7 +40,7 @@ export function resetPassword(
   });
 }
 
-/** Emails a six-digit code, to choose a new password or to confirm deleting the account. */
+/** Emails a code, to choose a new password or to confirm deleting the account. */
 export function startOtp(email: string): Promise<OtpStartResponse> {
   return apiFetch('/auth/otp/start', otpStartResponseSchema, {
     method: 'POST',

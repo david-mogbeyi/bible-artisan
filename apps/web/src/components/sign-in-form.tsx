@@ -210,11 +210,11 @@ export function SignInForm() {
         {/* One form per mode, so a password manager never fills one from another. */}
         <form key={mode} onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
           {mode === 'forgot' ? (
-            <p>We&apos;ll email you a 6-digit code to choose a new password with.</p>
+            <p>We&apos;ll email you a code to choose a new password with.</p>
           ) : null}
           {mode === 'reset' ? (
             <>
-              <p id={ids.sent}>Enter the 6-digit code sent to {email}.</p>
+              <p id={ids.sent}>Enter the code sent to {email}.</p>
               {/* Tells a password manager whose new password this is. */}
               <input
                 type="email"

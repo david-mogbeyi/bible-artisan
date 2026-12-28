@@ -48,20 +48,20 @@ describe('passwordResetRequestSchema', () => {
   const challengeId = '6f1c2b9e-8a4d-4e3f-9b21-7c5d0e8a1f42';
   const password = 'correct horse battery';
 
-  it('accepts a 6-digit code (trimmed) with a new password', () => {
+  it.each(['0123', '012345'])('accepts the code %s (trimmed) with a new password', (code) => {
     expect(
-      passwordResetRequestSchema.parse({ challengeId, code: ' 012345 ', password }),
-    ).toStrictEqual({ challengeId, code: '012345', password });
+      passwordResetRequestSchema.parse({ challengeId, code: ` ${code} `, password }),
+    ).toStrictEqual({ challengeId, code, password });
   });
 
-  it.each([['12345'], ['1234567'], ['12a456']])('rejects code %j', (code) => {
+  it.each([['123'], ['12345'], ['1234567'], ['12a4']])('rejects code %j', (code) => {
     expect(passwordResetRequestSchema.safeParse({ challengeId, code, password }).success).toBe(
       false,
     );
   });
 
   it('holds the new password to the rule for choosing one', () => {
-    const short = { challengeId, code: '012345', password: 'short' };
+    const short = { challengeId, code: '0123', password: 'short' };
     expect(passwordResetRequestSchema.safeParse(short).success).toBe(false);
   });
 });

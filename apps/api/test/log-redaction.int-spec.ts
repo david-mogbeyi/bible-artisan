@@ -361,7 +361,7 @@ describe('content-redacted operational logs', () => {
         body: envelope({
           code: 'VALIDATION',
           message: 'Invalid request',
-          fieldErrors: { challengeId: ['Invalid UUID'], code: ['Enter the 6-digit code'] },
+          fieldErrors: { challengeId: ['Invalid UUID'], code: ['Enter the code from the email'] },
         }),
       },
     );

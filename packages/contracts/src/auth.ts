@@ -56,13 +56,19 @@ export const otpStartResponseSchema = z.object({
 
 export type OtpStartResponse = z.infer<typeof otpStartResponseSchema>;
 
+/**
+ * An emailed code: 4 digits, or the 6 that Stytch always sends (its API has no length setting; ADR
+ * 0001). Which one is up to the provider, so nothing says a number of digits to the user.
+ */
+export const otpCodeSchema = z
+  .string()
+  .trim()
+  .regex(/^(?:\d{4}|\d{6})$/, { message: 'Enter the code from the email' });
+
 /** A new password, chosen with a code emailed by `POST /auth/otp/start`. */
 export const passwordResetRequestSchema = z.object({
   challengeId: z.uuid(),
-  code: z
-    .string()
-    .trim()
-    .regex(/^\d{6}$/, { message: 'Enter the 6-digit code' }),
+  code: otpCodeSchema,
   password: newPasswordSchema,
 });
 
