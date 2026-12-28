@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
+import { StudyFolder } from '@/components/scene/study-folder';
 import { showItem } from '@/lib/show-item';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { studyNodeHref } from '@/lib/nodes';
@@ -190,29 +191,6 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
 }
 
 const SIDEBAR_STUDIES: LibraryRequest = { sort: 'recent', limit: 12 };
-const FOLDERS = [
-  ['#a6cfa0', '#3b5f37'],
-  ['#8fbde0', '#2c547a'],
-  ['#ecc06a', '#7a5412'],
-  ['#d99283', '#7a3425'],
-] as const;
-
-/** A study keeps its folder's colour wherever it stands in the list. */
-function Folder({ studyId }: { studyId: string }) {
-  const sum = [...studyId].reduce((total, letter) => total + letter.charCodeAt(0), 0);
-  const [fill, stroke] = FOLDERS[sum % FOLDERS.length] ?? FOLDERS[0];
-  return (
-    <svg aria-hidden="true" viewBox="0 0 22 18" className="h-[18px] w-[22px] shrink-0">
-      <path
-        d="M1 3a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2z"
-        fill={fill}
-        stroke={stroke}
-        strokeWidth="1.4"
-      />
-    </svg>
-  );
-}
-
 const STUDY_PATH = /^\/studies\/([0-9a-f-]{36})$/i;
 
 /** "My studies": the latest ones (pinned first), with the open study's questions under it. */
@@ -252,7 +230,7 @@ function StudiesSidebar({ email, pathname }: { email: string; pathname: string }
                 aria-current={current ? 'page' : undefined}
                 className="flex items-start gap-2.5 rounded-control px-2 py-1.5 leading-snug text-ink no-underline hover:bg-subtle aria-[current=page]:font-bold"
               >
-                <Folder studyId={item.id} />
+                <StudyFolder studyId={item.id} />
                 <span className="line-clamp-2 min-w-0 break-words">{item.title}</span>
               </Link>
               {current ? <OpenQuestions studyId={item.id} /> : null}
