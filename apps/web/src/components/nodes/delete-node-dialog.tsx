@@ -22,6 +22,7 @@ import {
 
 /** Fixed copy for a deletion that didn't go through. */
 export const DELETE_COPY = {
+  unsaved: 'You have unsaved changes to it in the Items tab. They will be lost.',
   conflict: 'This item changed somewhere else. Review it, then delete again.',
   gone: 'This item was already deleted.',
   unknown: "Couldn't confirm the item was deleted. Retry won't delete it twice.",
@@ -50,11 +51,14 @@ export function DeleteNodeDialog({
   studyId,
   node,
   mainQuestionNodeId,
+  unsavedEdit = false,
   onClose,
 }: {
   studyId: string;
   node: Pick<NodeSummary, 'id' | 'type' | 'revision' | 'label'>;
   mainQuestionNodeId: string | null;
+  /** The Items tab holds an edit to this item that isn't saved. */
+  unsavedEdit?: boolean;
   /** The dialog is closed by now: the caller unmounts it and says where focus goes. */
   onClose: (outcome: DeleteOutcome) => void;
 }) {
@@ -141,6 +145,8 @@ export function DeleteNodeDialog({
       onKeyDown={(event) => {
         if (event.key !== 'Escape') return;
         event.preventDefault();
+        // Not also the scene's Escape, which clears the selection.
+        event.stopPropagation();
         cancel();
       }}
       onCancel={(event) => {
@@ -165,6 +171,7 @@ export function DeleteNodeDialog({
           </p>
         ) : null}
         {impact ? <ImpactText impact={impact} /> : null}
+        {unsavedEdit ? <p>{DELETE_COPY.unsaved}</p> : null}
         <p>
           Notes attached to it stay, under Orphaned notes. You can restore it from Deleted items.
         </p>

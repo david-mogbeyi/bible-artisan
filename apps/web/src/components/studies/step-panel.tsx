@@ -26,6 +26,7 @@ import {
   useChapterHighlights,
 } from '@/components/bible/study-highlights';
 import { ProblemLine } from '@/components/nodes/relationship-controls';
+import { useItemDeletion } from '@/components/nodes/use-item-deletion';
 import { addProblemText, useAddNode } from '@/lib/add-node';
 import { createEdge, edgeSentence, invalidateEdgeChange } from '@/lib/edges';
 import { fetchGraph, graphQueryKey, invalidateGraph } from '@/lib/graph';
@@ -100,6 +101,7 @@ export function StepPanel({
   });
   const editable = study.lifecycle === 'active';
   const panel = useRef<HTMLElement>(null);
+  const deletion = useItemDeletion({ study, focusAfter: () => panel.current?.focus() });
   const go = (to: number) => {
     const target = steps[to];
     if (target) store.getState().goToStep(target.id, target.nodeId);
@@ -118,6 +120,7 @@ export function StepPanel({
             ? `Step ${index + 1} of ${steps.length}: ${stepName(step)}, ${step.node.label}`
             : ''}
         </p>
+        {deletion.message}
         {step ? (
           <>
             <StepContent
@@ -132,6 +135,8 @@ export function StepPanel({
               onRead={onRead}
               onOpenItem={onOpenItem}
               onOpenNote={onOpenNote}
+              // Not while the study is being replayed: its steps are only being looked at.
+              onDelete={editable && !replaying ? (opener) => deletion.ask(step.node, opener) : null}
             />
             <div className="flex gap-2.5">
               <button
@@ -176,6 +181,7 @@ export function StepPanel({
           </div>
         ) : null}
       </section>
+      {deletion.dialog}
       <Questions
         nodes={graph.data?.nodes ?? []}
         currentId={step?.nodeId ?? null}
@@ -195,6 +201,7 @@ function StepContent({
   onRead,
   onOpenItem,
   onOpenNote,
+  onDelete,
 }: {
   study: StudyResponse;
   graph: GraphResponse | null;
@@ -206,6 +213,8 @@ function StepContent({
   onRead: (referenceId: string) => void;
   onOpenItem: (nodeId: string) => void;
   onOpenNote: (noteId: string) => void;
+  /** Asks before deleting the item; null when it can't be deleted here. */
+  onDelete: ((opener: HTMLElement) => void) | null;
 }) {
   const { node } = step;
   const detail = useQuery({
@@ -268,6 +277,17 @@ function StepContent({
           {editable ? 'Open and edit' : 'Open'}
           <span className="sr-only"> {node.label}</span>
         </button>
+        {onDelete ? (
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={(event) => onDelete(event.currentTarget)}
+            className="btn btn-sm"
+          >
+            Delete…
+            <span className="sr-only"> {node.label}</span>
+          </button>
+        ) : null}
       </div>
       {node.type === 'scripture' && editable && graph ? (
         <PictureChooser studyId={study.id} node={node} graph={graph} />

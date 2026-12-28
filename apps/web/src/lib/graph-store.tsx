@@ -51,6 +51,8 @@ export interface GraphViewState {
   selectionSource: SelectionSource;
   /** The selection asked for the open node's detail heading to take focus once it loads. */
   focusDetail: boolean;
+  /** The item whose edit in the Items tab isn't saved: deleting it would lose that edit. */
+  unsavedNodeId: string | null;
   /** Back / Forward (BIB-29): every change to exactly one node, from any source. */
   history: SelectionHistory;
   /** Canvas or List View (BIB-29). The scene at every width; List View is one press away. */
@@ -80,6 +82,7 @@ export interface GraphViewState {
   /** Chooses a step: selects its item (which brings it into view) and ends any replay. */
   goToStep: (stepId: string, nodeId: string) => void;
   setReplay: (replay: Replay | null) => void;
+  setUnsavedNode: (nodeId: string | null) => void;
   /** The detail heading took focus (or no longer should). */
   detailFocused: () => void;
   /**
@@ -125,6 +128,7 @@ export function createGraphViewStore(
     selectedNodeIds: [],
     selectionSource: 'canvas',
     focusDetail: false,
+    unsavedNodeId: null,
     history: EMPTY_HISTORY,
     viewMode: 'graph',
     hiddenTypes: new Set(),
@@ -153,6 +157,7 @@ export function createGraphViewStore(
       set({ stepId });
     },
     setReplay: (replay) => set({ replay }),
+    setUnsavedNode: (unsavedNodeId) => set({ unsavedNodeId }),
     detailFocused: () => set({ focusDetail: false }),
     stepHistory: (delta, live) => {
       const { history } = get();

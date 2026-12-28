@@ -2,6 +2,8 @@ import type { GraphResponse, NodeSummary } from '@bible-artisan/contracts';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DELETE_COPY } from '@/components/nodes/delete-node-dialog';
+import { ITEM_DELETION_COPY } from '@/components/nodes/use-item-deletion';
 import { graphQueryKey } from '@/lib/graph';
 import { useGraphViewStore } from '@/lib/graph-store';
 import { useStudySteps } from '@/lib/steps';
@@ -116,6 +118,7 @@ function Panel({ study = STUDY }: { study?: typeof STUDY }) {
         Start replay
       </button>
       <button onClick={() => store.getState().setReplay(null)}>End replay</button>
+      <button onClick={() => store.getState().setUnsavedNode(O)}>Edit the observation</button>
       <StudyPath steps={steps} />
       <StepPanel
         study={study}
@@ -314,11 +317,64 @@ describe('StepPanel and StudyPath', () => {
     expect(picture('Ship').getAttribute('aria-pressed')).toBe('true');
   });
 
+  it('deletes the item it shows, after asking, and says how to bring it back', async () => {
+    await open();
+    fireEvent.click(within(path()).getByRole('button', { name: /Paul appeals/ }));
+    const ask = () => within(panel()).getByRole('button', { name: /^Delete…\s*Paul appeals/ });
+    fireEvent.click(ask());
+    const dialog = () => screen.getByRole('dialog', { name: 'Delete this item?' });
+    expect(textOf(dialog())).toContain('Observation: Paul appeals to conscience');
+    expect(textOf(dialog())).not.toContain(DELETE_COPY.unsaved);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(ask());
+    expect(sent).toStrictEqual([]);
+
+    // It changed somewhere else: said, and nothing is lost.
+    replies.push(jsonResponse(409, envelope('REVISION_CONFLICT')));
+    fireEvent.click(ask());
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete' }));
+    expect(await within(panel()).findByText(DELETE_COPY.conflict)).toBeTruthy();
+    expect(document.activeElement).toBe(ask());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit the observation' }));
+    fireEvent.click(ask());
+    expect(textOf(dialog())).toContain(DELETE_COPY.unsaved);
+    graph = { ...graph, nodes: graph.nodes.filter((node) => node.id !== O), edges: [] };
+    replies.push(
+      jsonResponse(200, {
+        id: O,
+        studyId: STUDY_ID,
+        type: 'observation',
+        revision: 2,
+        removedEdgeCount: 1,
+        removedEdges: [{ edgeId: GRAPH.edges[0]?.id, revision: 2 }],
+        promotedCanonicalNodeId: null,
+        mainQuestionCleared: false,
+        establishmentClearedNodeIds: [],
+        lastEventSequence: '10',
+      }),
+    );
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Delete' }));
+    expect(
+      await within(panel()).findByText(
+        `Deleted Observation: Paul appeals to conscience. ${ITEM_DELETION_COPY.undo}`,
+      ),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(panel());
+    expect(sent).toStrictEqual([
+      { method: 'DELETE', path: `/nodes/${O}`, body: { expectedRevision: 1 } },
+      { method: 'DELETE', path: `/nodes/${O}`, body: { expectedRevision: 1 } },
+    ]);
+    expect(await within(panel()).findByText('Step 2 of 2')).toBeTruthy();
+  });
+
   it('lets an archived study be walked through but not changed', async () => {
     await open({ ...STUDY, lifecycle: 'archived' });
     expect(screen.queryByRole('button', { name: 'Ask a new question' })).toBeNull();
     fireEvent.click(within(panel()).getByRole('button', { name: 'Back to the previous step' }));
     expect(screen.queryByText('Change the picture')).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Delete/ })).toBeNull();
     fireEvent.click(within(panel()).getByRole('button', { name: /^Open/ }));
     expect(onOpenItem).toHaveBeenLastCalledWith(S);
   });

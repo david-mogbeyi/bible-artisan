@@ -275,6 +275,8 @@ export function NodesSection({
     openId !== null && openId !== selectedId && detailUnsaved && selectionSource !== 'list';
   if (openId !== selectedId && !held) setOpenId(selectedId);
   const shownId = held ? openId : selectedId;
+  const unsavedId = detailUnsaved ? shownId : null;
+  useEffect(() => graphView.getState().setUnsavedNode(unsavedId), [graphView, unsavedId]);
   const labelOf = (nodeId: string) => items.find((node) => node.id === nodeId)?.label ?? null;
 
   return (
