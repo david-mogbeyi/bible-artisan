@@ -566,7 +566,7 @@ export function StudyEditor({
 
   return (
     <section aria-labelledby={`${ids.title}-heading`} className="flex flex-col gap-5">
-      <h2 id={`${ids.title}-heading`} className="text-2xl">
+      <h2 id={`${ids.title}-heading`} className="text-xl">
         Edit study
       </h2>
 
@@ -727,7 +727,7 @@ export function StudyEditor({
               {tags.map((tag) => (
                 <li
                   key={tag.key}
-                  className="flex items-center gap-1 rounded border border-line px-2 py-1"
+                  className="flex items-center gap-1 rounded-card border border-line bg-surface px-2 py-1"
                 >
                   <span className="break-all">{tag.name}</span>
                   {tag.savedId === null ? <span className="sr-only">(not saved yet)</span> : null}

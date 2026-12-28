@@ -66,7 +66,7 @@ export function ThreadPanel({ study }: { study: StudyResponse }) {
 
   return (
     <section aria-labelledby={ids.heading} className="flex flex-col gap-4">
-      <h2 id={ids.heading} className="text-2xl">
+      <h2 id={ids.heading} className="text-xl">
         Study thread
       </h2>
       <div className="flex flex-wrap items-end gap-4">
@@ -145,7 +145,7 @@ export function ThreadPanel({ study }: { study: StudyResponse }) {
           type="button"
           onClick={() => void thread.fetchNextPage()}
           disabled={thread.isFetchingNextPage}
-          className="self-start rounded border border-line px-3 py-1"
+          className="btn btn-sm self-start"
         >
           {thread.isFetchingNextPage ? 'Loading more…' : 'Load more events'}
         </button>
@@ -180,7 +180,7 @@ function ThreadCardView({ card, study }: { card: ThreadCard; study: StudyRespons
     graphView?.getState().select([nodeId], 'list', { focusDetail: true });
   };
   return (
-    <article className="flex flex-col gap-2 rounded border border-line p-3">
+    <article className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
       <p className="break-words">{primary.displayText}</p>
       <p className="flex flex-wrap gap-x-3 text-sm text-muted">
         <time dateTime={primary.occurredAt}>{timeFormat.format(new Date(primary.occurredAt))}</time>

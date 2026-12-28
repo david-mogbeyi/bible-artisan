@@ -339,9 +339,9 @@ export function StudyLifecycleActions({
           event.preventDefault();
           closeTrashDialog();
         }}
-        className="m-auto max-w-md rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
+        className="m-auto max-w-md rounded-card border border-ink bg-surface p-6 shadow-popover text-ink backdrop:bg-black/40"
       >
-        <h2 id={dialogTitleId} className="text-2xl">
+        <h2 id={dialogTitleId} className="text-xl">
           Move this study to trash?
         </h2>
         <p id={dialogTextId} className="mt-2">
