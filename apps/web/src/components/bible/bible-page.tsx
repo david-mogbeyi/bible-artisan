@@ -81,7 +81,7 @@ function BibleWorkspace() {
         study.data ? (
           <p>
             Reading in the study{' '}
-            <Link href={`/studies/${study.data.id}`} className="text-link underline">
+            <Link href={`/studies/${study.data.id}`} className="link">
               {study.data.title}
             </Link>
             . Your highlights in it are shown on the text.

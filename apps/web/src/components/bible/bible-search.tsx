@@ -11,6 +11,7 @@ import { type FormEvent, useId, useRef, useState } from 'react';
 import { classifyError, REFERENCE_ERROR_COPY } from '@/lib/api-errors';
 import { type ChapterTarget, resolveReference, searchBible, type SearchRequest } from '@/lib/bible';
 import { Attribution } from './bible-reader';
+import { BookOptions } from './book-options';
 import { codePointRuns } from './code-point-runs';
 import { ProblemAlert } from './problem-alert';
 
@@ -191,14 +192,10 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
               id={bookId}
               value={book}
               onChange={(event) => setBook(event.target.value)}
-              className="min-w-0"
+              className="select-books w-44 min-w-0"
             >
               <option value="">All books</option>
-              {translation.books.map((b) => (
-                <option key={b.code} value={b.code}>
-                  {b.name}
-                </option>
-              ))}
+              <BookOptions books={translation.books} />
             </select>
           </span>
         </div>
@@ -237,11 +234,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
             <h2 id={`${inputId}-results`} className="text-xl">
               Search results
             </h2>
-            <button
-              type="button"
-              onClick={() => setSearch(null)}
-              className="text-sm text-link underline"
-            >
+            <button type="button" onClick={() => setSearch(null)} className="link text-sm">
               Clear search
             </button>
           </div>
@@ -276,7 +269,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
                           verse: result.reference.verse,
                         })
                       }
-                      className="font-sans text-sm font-semibold text-link underline"
+                      className="link font-sans text-sm"
                     >
                       {result.reference.label}
                     </button>

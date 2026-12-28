@@ -20,6 +20,7 @@ import { RequireAuth } from '@/components/require-auth';
 import { ApiError } from '@/lib/api-client';
 import { classifyError, REFERENCE_ERROR_COPY } from '@/lib/api-errors';
 import { fetchTranslations, resolveReference, TRANSLATIONS_QUERY_KEY } from '@/lib/bible';
+import { useUnsavedWork } from '@/lib/save-status';
 import { createStudy, invalidateLibrary, studyHref } from '@/lib/studies';
 
 export const START_RULE = 'Add a question or a starting passage, or start a blank study.';
@@ -188,6 +189,7 @@ export function NewStudyForm() {
     },
   });
   const pending = create.isPending || create.isSuccess;
+  useUnsavedWork(!create.isSuccess && [title, question, passageText].some((t) => t.trim() !== ''));
 
   useEffect(() => {
     if (alerts > 0) alertRef.current?.focus();
@@ -561,10 +563,10 @@ export function NewStudyForm() {
             >
               Start a blank study
             </button>
-            <Link href="/" className="text-link underline">
+            <Link href="/" className="link">
               Cancel
             </Link>
-            <Link href="/bible" className="text-link underline">
+            <Link href="/bible" className="link">
               Open the Bible first
             </Link>
           </div>
