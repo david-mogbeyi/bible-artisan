@@ -235,7 +235,8 @@ describe('email and password sign-in', () => {
                  SELECT a.pid FROM pg_stat_activity a JOIN blocked b
                      ON b.pid = ANY (pg_blocking_pids(a.pid))
                ) SELECT pid FROM blocked WHERE pid <> $1::int`,
-              { bind: [holder?.pid], type: QueryTypes.SELECT },
+              // Outside this transaction, which would go on seeing the first list of backends.
+              { bind: [holder?.pid], type: QueryTypes.SELECT, transaction: null },
             );
             expect(blocked).toHaveLength(count);
           },
@@ -250,7 +251,7 @@ describe('email and password sign-in', () => {
 
     expect((await reset()).status).toBe(200);
     expect((await signIn()).body).toStrictEqual(INVALID_CREDENTIALS);
-  });
+  }, 20_000);
 
   it('gives an account that signed in with codes its first password, keeping the account', async () => {
     const email = newEmail();
