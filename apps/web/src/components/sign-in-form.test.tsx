@@ -414,6 +414,14 @@ describe('SignInForm', () => {
     expect(document.activeElement).toBe(alert);
   });
 
+  it('says before a new password is saved that it disconnects Google', async () => {
+    google = true;
+    fetchMock.mockResolvedValueOnce(started());
+    renderWithQuery(<SignInForm />);
+    await askForCode();
+    expect(await screen.findByText(/This also disconnects Google/)).toBeTruthy();
+  });
+
   it('shows nothing for a problem it does not know', () => {
     search = new URLSearchParams({ problem: 'toString' });
     renderWithQuery(<SignInForm />);

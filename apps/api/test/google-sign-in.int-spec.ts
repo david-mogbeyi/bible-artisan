@@ -4,7 +4,11 @@ import type { INestApplication } from '@nestjs/common';
 import request, { type Response } from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module';
+import { DATABASE } from '../src/database/database.module';
+import type { Database } from '../src/database/database';
+import { AccountDeletion } from '../src/database/models/account-deletion.model';
 import { AuthChallenge } from '../src/database/models/auth-challenge.model';
+import { AuthSession } from '../src/database/models/auth-session.model';
 import { User } from '../src/database/models/user.model';
 import {
   GOOGLE_CLIENT,
@@ -12,6 +16,11 @@ import {
   type GoogleIdentity,
   GoogleSignInError,
 } from '../src/modules/identity/google/google-client';
+import {
+  GoogleAuthService,
+  GoogleRefusal,
+} from '../src/modules/identity/google/google-auth.service';
+import { SessionService } from '../src/modules/identity/session.service';
 import { DevOtpProvider } from '../src/modules/identity/otp/dev-otp.provider';
 import { OTP_PROVIDER } from '../src/modules/identity/otp/otp-provider';
 import { createTestApp } from './app';
@@ -130,6 +139,19 @@ describe('Google sign-in', () => {
   const idOf = async (session: string): Promise<unknown> =>
     ((await http().get('/v1/me').set('Cookie', session)).body as { id?: string }).id;
 
+  /** Chooses a new password with an emailed code, in the browser of `session`. */
+  async function reset(email: string, session: string): Promise<Response> {
+    await AuthChallenge.destroy({ where: { normalizedEmail: email } });
+    const started = await http().post('/v1/auth/otp/start').send({ email }).expect(202);
+    const { challengeId } = started.body as { challengeId: string };
+    const code = app.get<DevOtpProvider>(OTP_PROVIDER).latestCodeFor(email);
+    return http()
+      .post('/v1/auth/password/reset')
+      .set('Cookie', session)
+      .send({ challengeId, code, password: 'a brand new password' })
+      .expect(200);
+  }
+
   beforeAll(async () => {
     app = await createTestApp(AppModule, {
       override: (builder) => builder.overrideProvider(GOOGLE_CLIENT).useValue(google),
@@ -157,7 +179,9 @@ describe('Google sign-in', () => {
     const first = await comeBack(trip);
     expect(first.headers.location).toBe(`${WEB}/studies/42?tab=thread`);
     expect(first.headers['cache-control']).toBe('no-store');
-    expect(cookiesOf(first)[0]).toMatch(/^ba_google=; Path=\/v1\/auth\/google; Max-Age=0; Http/);
+    expect(cookiesOf(first)[0]).toBe(
+      'ba_google=; Path=/v1/auth/google; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
+    );
     const me = await http().get('/v1/me').set('Cookie', sessionOf(first)).expect(200);
     expect(me.body).toStrictEqual({
       id: expect.any(String),
@@ -175,6 +199,32 @@ describe('Google sign-in', () => {
     const again = await visit({ ...reader, email: newEmail(), emailVerified: false });
     expect(again.page).toBe(`${WEB}/`);
     expect(await idOf(again.session)).toBe((me.body as { id: string }).id);
+  });
+
+  it('ties a trip to the browser with a cookie only the server can read', async () => {
+    const res = await http().get('/v1/auth/google/start').expect(302);
+    expect(cookiesOf(res)).toStrictEqual([
+      expect.stringMatching(
+        /^ba_google=v1\.[\w.-]+; Path=\/v1\/auth\/google; Max-Age=600; HttpOnly; Secure; SameSite=Lax$/,
+      ),
+    ]);
+  });
+
+  it('ends the session that was there before', async () => {
+    const alice = await account();
+    google.now = someone();
+    const res = await comeBack(await start(), alice.session);
+    expect(await idOf(alice.session)).toBeUndefined();
+    expect(await idOf(sessionOf(res))).not.toBe(alice.id);
+  });
+
+  it('makes one account of two first visits at once', async () => {
+    google.now = someone();
+    const trips = [await start(), await start()];
+    const sessions = (await Promise.all(trips.map((trip) => comeBack(trip)))).map(sessionOf);
+    const [first, second] = await Promise.all(sessions.map(idOf));
+    expect(first).toEqual(expect.any(String));
+    expect(second).toBe(first);
   });
 
   it('never signs in to, or connects, an account that only has the same email', async () => {
@@ -257,7 +307,9 @@ describe('Google sign-in', () => {
     expect([refused.status, refused.body]).toStrictEqual([422, INVALID_CREDENTIALS]);
     expect((await disconnect(bob.session, PASSWORD)).status).toBe(204);
     expect(await connected(alice.session)).toStrictEqual({ available: true, connected: true });
+    const elsewhere = (await visit(mine)).session;
     expect((await disconnect(alice.session, PASSWORD)).status).toBe(204);
+    expect([await idOf(alice.session), await idOf(elsewhere)]).toStrictEqual([alice.id, undefined]);
     expect(await connected(alice.session)).toStrictEqual(none);
     // Not Alice's any more, so it is a stranger again.
     expect(await idOf((await visit(mine)).session)).not.toBe(alice.id);
@@ -294,35 +346,104 @@ describe('Google sign-in', () => {
     expect(await visit(mine)).toStrictEqual(refusedWith('two-step'));
   });
 
+  it('is not connected while two-step sign-in is on', async () => {
+    const alice = await account();
+    const started = await http()
+      .post('/v1/me/two-step/start')
+      .set('Cookie', alice.session)
+      .send({ password: PASSWORD });
+    const code = codeAt(fromBase32((started.body as { secret: string }).secret));
+    await http().put('/v1/me/two-step').set('Cookie', alice.session).send({ code }).expect(200);
+    expect(await connect(alice.session, someone())).toBe(`${WEB}/settings?google=two-step`);
+    expect(await connected(alice.session)).toStrictEqual({ available: true, connected: false });
+  });
+
+  it('goes back to Settings when a signed-in user took too long, leaving another trip alone', async () => {
+    const alice = await account();
+    const lost = await comeBack({ ...(await start()), cookie: '' }, alice.session);
+    expect(lost.headers.location).toBe(`${WEB}/settings?google=failed`);
+    expect(cookiesOf(lost)).toStrictEqual([]);
+  });
+
+  it('does not connect for a session that ended while the browser was on its way', async () => {
+    const alice = await account();
+    const { id: sessionId } = await AuthSession.findOne({
+      where: { userId: alice.id },
+      rejectOnEmpty: true,
+    });
+    let connecting: Promise<unknown> = Promise.resolve();
+    // As a password reset does: the account's row first, then its sessions.
+    await app.get<Database>(DATABASE).transaction(async (transaction) => {
+      await User.findByPk(alice.id, { transaction, lock: transaction.LOCK.UPDATE });
+      connecting = app
+        .get(GoogleAuthService)
+        .connect({ userId: alice.id, sessionId }, someone())
+        .catch((error: unknown) => error);
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      await app.get(SessionService).revokeAll(alice.id, transaction);
+    });
+    expect(await connecting).toEqual(new GoogleRefusal('failed'));
+    expect((await User.findByPk(alice.id))?.googleSubject).toBeNull();
+  });
+
   it('refuses an account that is being deleted', async () => {
     const alice = await account();
     const mine = someone();
     await connect(alice.session, mine);
     await User.update({ deletionRequestedAt: new Date() }, { where: { id: alice.id } });
     expect(await visit(mine)).toStrictEqual(refusedWith('deleted'));
+    expect(await visit(someone({ email: alice.email }))).toStrictEqual(refusedWith('deleted'));
+    // As when a backup brings a deleted account back: only the record of the deletion tells.
+    await User.update({ deletionRequestedAt: null }, { where: { id: alice.id } });
+    await AccountDeletion.create({ userId: alice.id, requestedAt: new Date() });
+    expect(await visit(mine)).toStrictEqual(refusedWith('deleted'));
+    await AccountDeletion.destroy({ where: { userId: alice.id } });
   });
 
-  it('disconnects Google when a new password is chosen from a device that was not signed in', async () => {
-    const otp = app.get<DevOtpProvider>(OTP_PROVIDER);
-    const reset = async (email: string, session: string): Promise<Response> => {
-      await AuthChallenge.destroy({ where: { normalizedEmail: email } });
-      const started = await http().post('/v1/auth/otp/start').send({ email }).expect(202);
-      const { challengeId } = started.body as { challengeId: string };
-      return http()
-        .post('/v1/auth/password/reset')
-        .set('Cookie', session)
-        .send({ challengeId, code: otp.latestCodeFor(email), password: 'a brand new password' })
-        .expect(200);
-    };
-    const alice = await account({ confirmed: false });
+  it('disconnects Google when a new password replaces an old one, wherever it is chosen', async () => {
+    const off = { available: true, connected: false };
+    // On the owner's own signed-in device too: the stranger knew the old password.
+    for (const signedIn of [true, false]) {
+      const alice = await account({ confirmed: false });
+      const stranger = someone();
+      await connect(alice.session, stranger);
+      const res = await reset(alice.email, signedIn ? alice.session : '');
+      expect(await connected(sessionOf(res))).toStrictEqual(off);
+      expect(await idOf((await visit(stranger)).session)).not.toBe(alice.id);
+    }
+  });
+
+  it('ends a session that Google was opening while a new password was chosen', async () => {
+    const alice = await account();
     const stranger = someone();
     await connect(alice.session, stranger);
-    // The owner's own device, already signed in, keeps it.
-    const kept = await reset(alice.email, alice.session);
-    expect(await connected(sessionOf(kept))).toStrictEqual({ available: true, connected: true });
-    const taken = await reset(alice.email, '');
-    expect(await connected(sessionOf(taken))).toStrictEqual({ available: true, connected: false });
-    expect(await idOf((await visit(stranger)).session)).not.toBe(alice.id);
+    const sessions = app.get(SessionService);
+    let resetting: ReturnType<typeof reset> | undefined;
+    // As `GoogleAuthService.signIn` does: the account's row first, then a session for it.
+    const { token } = await app.get<Database>(DATABASE).transaction(async (transaction) => {
+      await User.findOne({
+        where: { googleSubject: stranger.subject },
+        transaction,
+        lock: transaction.LOCK.KEY_SHARE,
+      });
+      resetting = reset(alice.email, '');
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      return sessions.create(alice.id, transaction, new Date(), 'a new device');
+    });
+    await resetting;
+    expect(await sessions.resolve(token)).toBeNull();
+  });
+
+  it('keeps Google when its own user chooses a first password, and only when signed in', async () => {
+    for (const signedIn of [true, false]) {
+      const reader = someone();
+      const { session } = await visit(reader);
+      const res = await reset(reader.email, signedIn ? session : '');
+      expect(await connected(sessionOf(res))).toStrictEqual({
+        available: true,
+        connected: signedIn,
+      });
+    }
   });
 
   it('is a 404, and not offered, when it is not set up', async () => {

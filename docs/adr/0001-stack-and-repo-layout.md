@@ -923,8 +923,8 @@ Optional, beside the email and password. **It is off until `GOOGLE_CLIENT_ID` an
 - **The trip to Google** is remembered in a sealed, HttpOnly, 10-minute cookie, not in a table. The callback needs that cookie and the matching `state`, so nobody can finish a sign-in in someone else's browser.
 - **Accounts are found by Google's id (`user.google_subject`), never by email.** An existing account with the same email is not signed in to or connected: whoever opened it may not own the address. The user signs in with a password, or sets one with an emailed code, and connects Google in Settings.
 - **Connecting and disconnecting need the password**, so an account always keeps a way in. A callback changes only the account that started it, and only while the browser is still signed in to it. Connecting is emailed.
-- **Choosing a new password with an emailed code disconnects Google**, unless that device was already signed in. Otherwise a stranger who opened the account first would keep a way in.
-- **Two-step sign-in turns it off for that account.** Google does not say whether it asked for a second step, so the user signs in with the password and a code.
+- **Choosing a new password with an emailed code disconnects Google**, and the user is told. Someone who knew the old password could have connected theirs. The one exception is a signed-in user choosing a first password: connecting takes a password, so that Google account is their own. Disconnecting signs out every other device, which may have got in with it.
+- **Two-step sign-in turns it off for that account.** Google does not say whether it asked for a second step, so the user signs in with the password and a code. It can't be connected meanwhile either.
 
 ## Notes
 

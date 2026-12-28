@@ -7,7 +7,8 @@ export type NotificationEmailKind =
   | 'study_reminder'
   | 'two_step_on'
   | 'two_step_off'
-  | 'google_connected';
+  | 'google_connected'
+  | 'google_disconnected';
 
 /** An email waiting to be sent. Deleted once sent or given up on. */
 @Table({ tableName: 'notification_email', timestamps: false })

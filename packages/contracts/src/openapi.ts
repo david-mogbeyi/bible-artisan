@@ -474,7 +474,7 @@ function accountPaths(): Record<string, Record<string, unknown>> {
     },
     '/me/google': {
       delete: operation(
-        `Disconnects the Google account. The password is needed, so there is always a way in. ${PASSWORD_AGAIN}`,
+        `Disconnects the Google account and signs out every other device. The password is needed, so there is always a way in. ${PASSWORD_AGAIN}`,
         { 204: { description: 'Disconnected' } },
         { requestBody: jsonBody('DisconnectGoogleRequest') },
       ),

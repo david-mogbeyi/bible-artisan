@@ -79,7 +79,9 @@ describe('Google in the account settings', () => {
     typePassword();
     security.google.connected = false;
     press('Disconnect');
-    expect(await screen.findByText('Google is disconnected.')).toBe(document.activeElement);
+    expect(
+      await screen.findByText('Google is disconnected. Your other devices are signed out.'),
+    ).toBe(document.activeElement);
     expect(await screen.findByText('Not connected.')).toBeTruthy();
     expect(sent).toStrictEqual([['DELETE /me/google', { password: 'right' }]]);
   });
@@ -112,6 +114,13 @@ describe('Google in the account settings', () => {
     renderWithQuery(<AccountSettings me={ME} />);
     await screen.findByText("Not connected. It can't be used while two-step sign-in is on.");
     expect(screen.queryByRole('button', { name: 'Connect Google' })).toBeNull();
+  });
+
+  it('does not promise Google when the server has it turned off', async () => {
+    security.google = { available: false, connected: true };
+    renderWithQuery(<AccountSettings me={ME} />);
+    await screen.findByText('Connected, but signing in with Google is turned off at the moment.');
+    expect(screen.getByRole('button', { name: 'Disconnect Google' })).toBeTruthy();
   });
 
   it('is not there when the server has no Google sign-in', async () => {

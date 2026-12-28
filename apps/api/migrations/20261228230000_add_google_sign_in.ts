@@ -14,13 +14,13 @@ export async function up({ context }: { context: MigrationContext }): Promise<vo
       DROP CONSTRAINT notification_email_kind_check,
       ADD CONSTRAINT notification_email_kind_check
         CHECK (kind IN ('email_changed', 'password_changed', 'new_sign_in', 'study_reminder',
-                        'two_step_on', 'two_step_off', 'google_connected'));
+                        'two_step_on', 'two_step_off', 'google_connected', 'google_disconnected'));
   `);
 }
 
 export async function down({ context }: { context: MigrationContext }): Promise<void> {
   await context.query(`
-    DELETE FROM notification_email WHERE kind = 'google_connected';
+    DELETE FROM notification_email WHERE kind IN ('google_connected', 'google_disconnected');
     ALTER TABLE notification_email
       DROP CONSTRAINT notification_email_kind_check,
       ADD CONSTRAINT notification_email_kind_check
