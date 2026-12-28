@@ -30,6 +30,7 @@ export const INTERNAL_EVENT_TYPES: readonly string[] = [
   SEARCH_PERFORMED,
   'note_autosaved',
   'node_position_saved',
+  'node_picture_saved',
   'view_state_saved',
   'summary_queued',
   'summary_failed',
@@ -127,8 +128,12 @@ export const recordActivityResponseSchema = z.object({
 });
 export type RecordActivityResponse = z.infer<typeof recordActivityResponseSchema>;
 
-/** Thread filters (PRD section 11: question / conclusions / navigation). */
-export const THREAD_FILTERS = ['all', 'questions', 'conclusions', 'navigation'] as const;
+/**
+ * Thread filters (PRD section 11: question / conclusions / navigation). `path` is the study
+ * scene's: only the events that change what the scene shows (an item added, a conclusion changed,
+ * a relationship made).
+ */
+export const THREAD_FILTERS = ['all', 'questions', 'conclusions', 'navigation', 'path'] as const;
 export type ThreadFilter = (typeof THREAD_FILTERS)[number];
 export const THREAD_ORDERS = ['desc', 'asc'] as const;
 export type ThreadOrder = (typeof THREAD_ORDERS)[number];
@@ -223,6 +228,7 @@ export const SESSION_IDLE_MS = 30 * 60 * 1000;
  */
 export const BACKGROUND_EVENT_TYPES: readonly string[] = [
   'node_position_saved',
+  'node_picture_saved',
   'view_state_saved',
   'session_started',
   'session_ended',

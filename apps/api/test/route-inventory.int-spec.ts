@@ -463,6 +463,15 @@ const ROUTES: Record<string, Access> = {
       test: 'PATCH /v1/studies/:studyId/positions gives another user the same neutral 404 as an absent or malformed study, writing nothing',
     },
   },
+  // The study scene's pictures: Bob's calls on Alice's study and node, absent and malformed ids, and
+  // Alice's node under his own study.
+  'PUT /v1/studies/:studyId/nodes/:nodeId/picture': {
+    access: 'private',
+    crossUserTest: {
+      file: 'graph.int-spec.ts',
+      test: 'PUT /v1/studies/:studyId/nodes/:nodeId/picture gives another user the same neutral 404 as an absent or malformed id, writing nothing',
+    },
+  },
   // Branches (BIB-60): Bob's calls on Alice's study, branch and nodes, absent and malformed ids,
   // and Alice's node or branch under his own study.
   'POST /v1/studies/:studyId/branches': {

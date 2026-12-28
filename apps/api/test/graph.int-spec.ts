@@ -20,6 +20,7 @@ import { BibleEdition } from '../src/database/models/bible-edition.model';
 import { MutationReceipt } from '../src/database/models/mutation-receipt.model';
 import { StudyEdge } from '../src/database/models/study-edge.model';
 import { StudyEvent } from '../src/database/models/study-event.model';
+import { StudyNodePicture } from '../src/database/models/study-node-picture.model';
 import { StudyNodePosition } from '../src/database/models/study-node-position.model';
 import { StudyNode } from '../src/database/models/study-node.model';
 import { StudyViewState } from '../src/database/models/study-view-state.model';
@@ -44,6 +45,8 @@ const edgesPath = (studyId: string): string => `${STUDIES}/${studyId}/edges`;
 // Literal `/v1/studies/…` templates: the route inventory finds a cross-user test's path through them.
 const graphPath = (studyId: string): string => `/v1/studies/${studyId}/graph`;
 const positionsPath = (studyId: string): string => `/v1/studies/${studyId}/positions`;
+const picturePath = (studyId: string, nodeId: string): string =>
+  `/v1/studies/${studyId}/nodes/${nodeId}/picture`;
 
 const REVISION_MISSING = envelope({
   code: 'REVISION_MISSING',
@@ -88,7 +91,7 @@ describe('graph snapshot and positions (BIB-28)', () => {
 
   function send(
     owner: Owner | null,
-    method: 'get' | 'post' | 'patch' | 'delete',
+    method: 'get' | 'post' | 'patch' | 'put' | 'delete',
     path: string,
     body?: unknown,
     key?: string,
@@ -355,6 +358,7 @@ describe('graph snapshot and positions (BIB-28)', () => {
           { nodeId: question, x: 120.5, y: -40 },
           { nodeId: observation, x: -300, y: 260.25 },
         ].sort(byId),
+        pictures: [],
       });
       expect(toGone.id).toMatch(UUID);
       expect(await StudyNodePosition.count({ where: { studyId, nodeId: gone } })).toBe(1);
@@ -714,6 +718,133 @@ describe('graph snapshot and positions (BIB-28)', () => {
       expect(answers).toStrictEqual(Array(4).fill({ status: 404, body: NOT_FOUND }));
       expect({ alice: await ownerRows(alice), bob: await ownerRows(bob) }).toStrictEqual(before);
       const anonymous = await send(null, 'patch', positionsPath(studyId), body);
+      expect({ status: anonymous.status, body: anonymous.body as unknown }).toStrictEqual({
+        status: 401,
+        body: UNAUTHENTICATED,
+      });
+    });
+  });
+
+  describe('PUT /nodes/:nodeId/picture', () => {
+    const passage = async (owner: Owner, studyId: string) =>
+      (await createNode(owner, studyId, { type: 'scripture', referenceId: romans.id })).id;
+
+    it('stores, replaces and clears a passage picture as presentation: only the view revision moves, with one internal event each', async () => {
+      const studyId = (await createStudy(alice)).studyId;
+      const node = await passage(alice, studyId);
+      const before = await ownerRows(alice);
+      const eventsBefore = await events(studyId);
+      const put = (expectedRevision: number, picture: string | null) =>
+        send(alice, 'put', picturePath(studyId, node), { expectedRevision, picture }, randomUUID());
+
+      const answers = [await put(1, 'ship'), await put(2, 'iron')];
+      expect(
+        answers.map((res) => ({ status: res.status, body: res.body as unknown })),
+      ).toStrictEqual([
+        {
+          status: 200,
+          body: { nodeId: node, picture: 'ship', viewRevision: 2, lastEventSequence: anySequence },
+        },
+        {
+          status: 200,
+          body: { nodeId: node, picture: 'iron', viewRevision: 3, lastEventSequence: anySequence },
+        },
+      ]);
+      expect((await graph(alice, studyId)).pictures).toStrictEqual([
+        { nodeId: node, picture: 'iron' },
+      ]);
+
+      expect((await put(3, null)).status).toBe(200);
+      const read = await graph(alice, studyId);
+      expect({ pictures: read.pictures, viewRevision: read.viewRevision }).toStrictEqual({
+        pictures: [],
+        viewRevision: 4,
+      });
+      const after = await ownerRows(alice);
+      expect(after.nodes).toStrictEqual(before.nodes);
+      const study = (rows: typeof before) => {
+        const row = rows.studies.find((candidate) => candidate.id === studyId);
+        return { revision: row?.revision, contentRevision: row?.contentRevision };
+      };
+      expect(study(after)).toStrictEqual(study(before));
+      expect(await events(studyId)).toStrictEqual([
+        ...eventsBefore,
+        { eventType: 'node_picture_saved', payload: { cleared: false, viewRevision: 2 } },
+        { eventType: 'node_picture_saved', payload: { cleared: false, viewRevision: 3 } },
+        { eventType: 'node_picture_saved', payload: { cleared: true, viewRevision: 4 } },
+      ]);
+    });
+
+    it('refuses a stale (409) or missing (428) view revision, an unknown picture (400), a node that is not a passage (404) and an archived study (422); a retry with one key replays', async () => {
+      const studyId = (await createStudy(alice)).studyId;
+      const node = await passage(alice, studyId);
+      const other = await thought(alice, studyId);
+      const path = picturePath(studyId, node);
+      const key = randomUUID();
+      const first = await send(alice, 'put', path, { expectedRevision: 1, picture: 'jar' }, key);
+      const again = await send(alice, 'put', path, { expectedRevision: 1, picture: 'jar' }, key);
+      expect(again.body).toStrictEqual(first.body);
+      expect((await graph(alice, studyId)).viewRevision).toBe(2);
+
+      const refusals = [
+        await send(alice, 'put', path, { expectedRevision: 1, picture: 'ship' }, randomUUID()),
+        await send(alice, 'put', path, { picture: 'ship' }, randomUUID()),
+        await send(
+          alice,
+          'put',
+          picturePath(studyId, other),
+          { expectedRevision: 2, picture: 'ship' },
+          randomUUID(),
+        ),
+      ].map((res) => ({ status: res.status, body: res.body as unknown }));
+      expect(refusals).toStrictEqual([
+        { status: 409, body: conflict(2) },
+        { status: 428, body: REVISION_MISSING },
+        { status: 404, body: NOT_FOUND },
+      ]);
+      const unknown = await send(
+        alice,
+        'put',
+        path,
+        { expectedRevision: 2, picture: 'x' },
+        randomUUID(),
+      );
+      expect(unknown.status).toBe(400);
+      await lifecycle(alice, studyId, 'archive');
+      const archived = await send(
+        alice,
+        'put',
+        path,
+        { expectedRevision: 2, picture: 'ship' },
+        randomUUID(),
+      );
+      expect({ status: archived.status, body: archived.body as unknown }).toStrictEqual({
+        status: 422,
+        body: STUDY_ARCHIVED,
+      });
+      expect(
+        await StudyNodePicture.findAll({ where: { studyId }, attributes: ['picture'], raw: true }),
+      ).toStrictEqual([{ picture: 'jar' }]);
+    });
+
+    it('PUT /v1/studies/:studyId/nodes/:nodeId/picture gives another user the same neutral 404 as an absent or malformed id, writing nothing', async () => {
+      const studyId = (await createStudy(alice)).studyId;
+      const node = await passage(alice, studyId);
+      const bobStudy = (await createStudy(bob)).studyId;
+      const before = { alice: await ownerRows(alice), bob: await ownerRows(bob) };
+      const body = { expectedRevision: 1, picture: 'ship' };
+      const answers = [
+        await send(bob, 'put', picturePath(studyId, node), body, randomUUID()),
+        await send(bob, 'put', picturePath(randomUUID(), node), body, randomUUID()),
+        await send(bob, 'put', picturePath('not-a-study', node), body, randomUUID()),
+        await send(bob, 'put', picturePath(bobStudy, node), body, randomUUID()),
+        await send(alice, 'put', picturePath(studyId, randomUUID()), body, randomUUID()),
+        await send(alice, 'put', picturePath(studyId, 'not-a-node'), body, randomUUID()),
+      ].map((res) => ({ status: res.status, body: res.body as unknown }));
+      expect(answers).toStrictEqual(Array(6).fill({ status: 404, body: NOT_FOUND }));
+      expect({ alice: await ownerRows(alice), bob: await ownerRows(bob) }).toStrictEqual(before);
+      expect(await StudyNodePicture.count({ where: { studyId } })).toBe(0);
+      const anonymous = await send(null, 'put', picturePath(studyId, node), body);
       expect({ status: anonymous.status, body: anonymous.body as unknown }).toStrictEqual({
         status: 401,
         body: UNAUTHENTICATED,

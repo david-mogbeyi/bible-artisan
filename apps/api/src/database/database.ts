@@ -21,6 +21,7 @@ import { NoteVersion } from './models/note-version.model';
 import { Note } from './models/note.model';
 import { ScriptureReference } from './models/scripture-reference.model';
 import { StudyEdge } from './models/study-edge.model';
+import { StudyNodePicture } from './models/study-node-picture.model';
 import { StudyNodePosition } from './models/study-node-position.model';
 import { StudyViewState } from './models/study-view-state.model';
 import { StudyBranch } from './models/study-branch.model';
@@ -103,6 +104,7 @@ export function createDatabase(
       StudyEdge,
       StudyViewState,
       StudyNodePosition,
+      StudyNodePicture,
       StudyBranchMember,
       NodeVersion,
       NodeVersionEvidence,

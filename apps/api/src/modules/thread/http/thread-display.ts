@@ -154,6 +154,7 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   highlight_updated: () => 'Changed a highlight',
   highlight_deleted: () => 'Removed a highlight',
   node_position_saved: () => 'Moved nodes on the canvas',
+  node_picture_saved: () => 'Changed a picture',
   phrase_selected: (i) => `Selected text in ${passage(i.payload.referenceLabel, null)}`,
   search_performed: () => 'Searched the Bible',
   session_started: () => 'Started a study session',

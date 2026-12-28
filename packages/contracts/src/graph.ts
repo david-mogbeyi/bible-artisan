@@ -76,6 +76,42 @@ export const savePositionsResponseSchema = z.object({
 
 export type SavePositionsResponse = z.infer<typeof savePositionsResponseSchema>;
 
+/**
+ * The pictures a Scripture node's block can carry in the study scene instead of the default open
+ * book. Names only; the web app holds the images. A database CHECK lists the same names.
+ */
+export const NODE_PICTURES = [
+  'tablet',
+  'lamp',
+  'tree',
+  'mountain',
+  'jar',
+  'crown',
+  'gate',
+  'ship',
+  'iron',
+] as const;
+export type NodePicture = (typeof NODE_PICTURES)[number];
+
+/**
+ * `PUT /v1/studies/:studyId/nodes/:nodeId/picture`: the picture of a live Scripture node, or null
+ * for the default. Presentation, like a position: `expectedRevision` is the **view** revision.
+ */
+export const saveNodePictureRequestSchema = z.strictObject({
+  expectedRevision: expectedRevisionSchema,
+  picture: z.enum(NODE_PICTURES).nullable(),
+});
+export type SaveNodePictureRequest = z.input<typeof saveNodePictureRequestSchema>;
+
+/** 200 from `PUT …/picture`: what is stored now, and the new view revision. */
+export const saveNodePictureResponseSchema = z.object({
+  nodeId: z.uuid(),
+  picture: z.enum(NODE_PICTURES).nullable(),
+  viewRevision: z.number().int().positive(),
+  lastEventSequence: eventSequenceSchema,
+});
+export type SaveNodePictureResponse = z.infer<typeof saveNodePictureResponseSchema>;
+
 /** A live edge in the snapshot: compact metadata, never its note. */
 export const graphEdgeSchema = z.object({
   id: z.uuid(),
@@ -95,6 +131,8 @@ export type GraphEdge = z.infer<typeof graphEdgeSchema>;
  * - `branches`: oldest first (ties by id), each with its revision and live member nodes (BIB-60,
  *   `branchSchema`);
  * - `positions`: stored positions of live nodes, by node id;
+ * - `pictures`: chosen pictures of live Scripture nodes, by node id (a node without one shows its
+ *   type's default);
  * - `viewRevision`: the view-state revision, 1 before the first position save.
  * Unpaginated, bounded by the 2,000-node and 6,000-edge caps.
  */
@@ -112,6 +150,7 @@ export const graphResponseSchema = z.object({
       y: z.number(),
     }),
   ),
+  pictures: z.array(z.object({ nodeId: z.uuid(), picture: z.enum(NODE_PICTURES) })),
 });
 
 export type GraphResponse = z.infer<typeof graphResponseSchema>;

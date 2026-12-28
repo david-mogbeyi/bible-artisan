@@ -34,6 +34,7 @@ import { ScriptureReference } from '../src/database/models/scripture-reference.m
 import { StudyBranchMember } from '../src/database/models/study-branch-member.model';
 import { StudyBranch } from '../src/database/models/study-branch.model';
 import { StudyEdge } from '../src/database/models/study-edge.model';
+import { StudyNodePicture } from '../src/database/models/study-node-picture.model';
 import { StudyNodePosition } from '../src/database/models/study-node-position.model';
 import { StudyViewState } from '../src/database/models/study-view-state.model';
 import { StudyEvent } from '../src/database/models/study-event.model';
@@ -1287,6 +1288,43 @@ describe('Sequelize models against the real schema', () => {
     await Study.destroy({ where: { id: study.id } });
     expect(await StudyNodePosition.count({ where: { studyId: study.id } })).toBe(0);
     expect(await StudyViewState.count({ where: { studyId: study.id } })).toBe(0);
+  });
+
+  it("creates a StudyNodePicture through the model and reads it back; a picture cannot name another study's node or be one we don't have", async () => {
+    const owner = await createUser();
+    const study = await createStudy(owner.id);
+    const other = await createStudy(owner.id);
+    const scope = { studyId: study.id, ownerId: owner.id };
+    const node = await StudyNode.create({ ...scope, ...THOUGHT });
+    const elsewhere = await StudyNode.create({ studyId: other.id, ownerId: owner.id, ...THOUGHT });
+
+    await StudyNodePicture.create({ ...scope, nodeId: node.id, picture: 'ship' });
+    expect(
+      (
+        await StudyNodePicture.findOne({
+          where: { studyId: study.id, nodeId: node.id },
+          rejectOnEmpty: true,
+        })
+      ).get({ plain: true }),
+    ).toStrictEqual({
+      ...scope,
+      nodeId: node.id,
+      picture: 'ship',
+      updatedAt: expect.any(Date),
+    });
+    await expect(
+      StudyNodePicture.create({ ...scope, nodeId: elsewhere.id, picture: 'ship' }),
+    ).rejects.toBeInstanceOf(ForeignKeyConstraintError);
+    await expect(
+      StudyNodePicture.create({
+        studyId: other.id,
+        ownerId: owner.id,
+        nodeId: elsewhere.id,
+        picture: 'spaceship',
+      }),
+    ).rejects.toBeInstanceOf(DatabaseError);
+    await Study.destroy({ where: { id: study.id } });
+    expect(await StudyNodePicture.count({ where: { studyId: study.id } })).toBe(0);
   });
 
   it("creates a StudyBranchMember through the model and reads it and the branch's revision back; a member cannot name another study's branch or node, or join a branch twice (BIB-60)", async () => {

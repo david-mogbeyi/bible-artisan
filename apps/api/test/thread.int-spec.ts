@@ -391,6 +391,36 @@ describe('study thread (BIB-55, BIB-32)', () => {
       });
     });
 
+    it('?filter=path returns only what changes the study scene: items added, conclusions and relationships', async () => {
+      const { studyId } = await createStudy(alice);
+      await visited(alice, studyId);
+      const write = async (resource: 'nodes' | 'edges', body: object) => {
+        const expectedRevision = (await counters(studyId)).revision;
+        const res = await send(alice, 'post', `/v1/studies/${studyId}/${resource}`, {
+          expectedRevision,
+          ...body,
+        });
+        expect(res.status).toBe(201);
+        return (res.body as { id: string }).id;
+      };
+      const verse = await write('nodes', { type: 'scripture', referenceId: romans.id });
+      const question = await write('nodes', {
+        type: 'question',
+        text: 'What is conscience?',
+      });
+      await write('edges', {
+        sourceNodeId: verse,
+        targetNodeId: question,
+        type: 'raises_question',
+      });
+      const path = await page(alice, studyId, '?filter=path');
+      expect(path.items.map((item) => item.type)).toStrictEqual([
+        'node_connected',
+        'question_created',
+        'scripture_added_to_graph',
+      ]);
+    });
+
     it('pages 10,000 events 50 at a time: no event repeats or disappears when a new event arrives mid-walk, and a cursor is bound to its filters', async () => {
       const { studyId } = await createStudy(alice);
       const total = 10_000;

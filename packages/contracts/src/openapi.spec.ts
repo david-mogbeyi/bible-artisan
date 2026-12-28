@@ -992,6 +992,16 @@ describe('buildOpenApiDocument', () => {
             'SavePositionsRequest',
           ),
         },
+        '/studies/{studyId}/nodes/{nodeId}/picture': {
+          put: noteOperation(
+            ['live Scripture node', 'view revision', 'node_picture_saved', ...MUTATION],
+            [idempotencyHeader, studyId, uuidParam('nodeId')],
+            200,
+            'The stored picture and the new view revision',
+            'SaveNodePictureResponse',
+            'SaveNodePictureRequest',
+          ),
+        },
         '/bible/translations': {
           get: {
             description:
@@ -1167,6 +1177,8 @@ describe('buildOpenApiDocument', () => {
       'GraphResponse',
       'SavePositionsRequest',
       'SavePositionsResponse',
+      'SaveNodePictureRequest',
+      'SaveNodePictureResponse',
       'StudyLimitsResponse',
       'CreateExportRequest',
       'ExportResponse',
