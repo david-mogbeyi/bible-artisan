@@ -14,17 +14,37 @@ export function fetchMe(): Promise<MeResponse> {
   return apiFetch('/me', meResponseSchema);
 }
 
+export function createAccount(email: string, password: string): Promise<MeResponse> {
+  return apiFetch('/auth/password/sign-up', meResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+export function signIn(email: string, password: string): Promise<MeResponse> {
+  return apiFetch('/auth/password/sign-in', meResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify({ email, password }),
+  });
+}
+
+/** Sets a new password with the code `startOtp` emailed, and signs in. */
+export function resetPassword(
+  challengeId: string,
+  code: string,
+  password: string,
+): Promise<MeResponse> {
+  return apiFetch('/auth/password/reset', meResponseSchema, {
+    method: 'POST',
+    body: JSON.stringify({ challengeId, code, password }),
+  });
+}
+
+/** Emails a six-digit code, to choose a new password or to confirm deleting the account. */
 export function startOtp(email: string): Promise<OtpStartResponse> {
   return apiFetch('/auth/otp/start', otpStartResponseSchema, {
     method: 'POST',
     body: JSON.stringify({ email }),
-  });
-}
-
-export function verifyOtp(challengeId: string, code: string): Promise<MeResponse> {
-  return apiFetch('/auth/otp/verify', meResponseSchema, {
-    method: 'POST',
-    body: JSON.stringify({ challengeId, code }),
   });
 }
 

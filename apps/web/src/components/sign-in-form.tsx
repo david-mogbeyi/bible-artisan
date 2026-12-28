@@ -1,14 +1,26 @@
 'use client';
 
+import {
+  PASSWORD_MIN_LENGTH,
+  passwordResetRequestSchema,
+  passwordSignInRequestSchema,
+  passwordSignUpRequestSchema,
+} from '@bible-artisan/contracts';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Eye, EyeOff } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { StillBlock } from '@/components/scene/block';
 import { ApiError } from '@/lib/api-client';
-import { ME_QUERY_KEY, startOtp, verifyOtp } from '@/lib/auth';
+import { createAccount, ME_QUERY_KEY, resetPassword, signIn, startOtp } from '@/lib/auth';
 import { safeNext } from '@/lib/safe-next';
 
 const ERROR_COPY: Record<string, string> = {
+  INVALID_CREDENTIALS:
+    "That email and password don't match. If you used to sign in with an emailed code, choose “Forgot password?” to set a password.",
+  EMAIL_TAKEN:
+    "There's already an account with that email. Go back to sign in, or choose “Forgot password?” there to set a new password.",
+  ACCOUNT_DELETED: 'This account was deleted and can no longer sign in.',
   OTP_INVALID: "That code isn't right. Check the email and try again.",
   OTP_EXPIRED: 'That code has expired or was already used. Request a new code.',
   OTP_ATTEMPTS_EXHAUSTED: 'Too many attempts for this code. Request a new code.',
@@ -21,26 +33,44 @@ function messageFor(error: unknown): string {
   return (error instanceof ApiError && error.code && ERROR_COPY[error.code]) || GENERIC_ERROR;
 }
 
+/** Too many wrong passwords: how long to wait, and the way round it. */
+function waitMessage(seconds: number): string {
+  const minutes = Math.ceil(seconds / 60);
+  return `Too many tries. Wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or choose “Forgot password?” to set a new password.`;
+}
+
 /** Seconds until `at` (ms epoch), rounded up; 0 once reached. */
 function secondsUntil(at: number | null, now: number): number {
   return at === null ? 0 : Math.max(0, Math.ceil((at - now) / 1000));
 }
 
+/** `forgot` asks for the email; `reset` takes the code sent to it and the new password. */
+type Mode = 'sign-in' | 'sign-up' | 'forgot' | 'reset';
+
+const TITLES: Record<Mode, string> = {
+  'sign-in': 'Sign in',
+  'sign-up': 'Create an account',
+  forgot: 'Forgot your password?',
+  reset: 'Choose a new password',
+};
+
 /**
- * Email OTP sign-in (FR-AUTH-001/002, PRD §11/§29). Two steps: email, then the 6-digit code.
- * Errors are announced in an alert that takes focus; typed input is never cleared by an error.
- * Paste and one-time-code autofill are allowed (WCAG 2.2 accessible authentication).
+ * Email and password sign-in (FR-AUTH-001/002; ADR 0001's "email and password sign-in" addendum):
+ * sign in, create an account, or choose a new password with an emailed code. Errors are announced
+ * in an alert that takes focus; typed input is never cleared by an error. Paste, password managers
+ * and one-time-code autofill all work (WCAG 2.2 accessible authentication).
  */
 export function SignInForm() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const ids = { email: useId(), code: useId(), hint: useId() };
+  const ids = { email: useId(), code: useId(), sent: useId() };
 
-  const [step, setStep] = useState<'email' | 'code'>('email');
+  const [mode, setMode] = useState<Mode>('sign-in');
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [challengeId, setChallengeId] = useState<string | null>(null);
+  const [challengeId, setChallengeId] = useState('');
   const [resendAt, setResendAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [error, setError] = useState<string | null>(null);
@@ -49,7 +79,8 @@ export function SignInForm() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const errorRef = useRef<HTMLDivElement>(null);
-  const codeRef = useRef<HTMLInputElement>(null);
+  const firstFieldRef = useRef<HTMLInputElement>(null);
+  const shownMode = useRef<Mode>('sign-in');
 
   const waitSeconds = secondsUntil(resendAt, now);
 
@@ -63,9 +94,44 @@ export function SignInForm() {
     if (error) errorRef.current?.focus();
   }, [error, errorCount]);
 
+  // The button that changed the form is gone: start at the new form's first field.
   useEffect(() => {
-    if (step === 'code') codeRef.current?.focus();
-  }, [step]);
+    if (shownMode.current === mode) return;
+    shownMode.current = mode;
+    firstFieldRef.current?.focus();
+  }, [mode]);
+
+  function show(next: Mode) {
+    setMode(next);
+    setPassword('');
+    setCode('');
+    setError(null);
+    setNotice(null);
+  }
+
+  function fail(message: string) {
+    setNotice(null);
+    setError(message);
+    setErrorCount((count) => count + 1);
+  }
+
+  const enter = useMutation({
+    mutationFn: () => {
+      if (mode === 'sign-up') return createAccount(email, password);
+      if (mode === 'reset') return resetPassword(challengeId, code, password);
+      return signIn(email, password);
+    },
+    onSuccess: (me) => {
+      queryClient.setQueryData(ME_QUERY_KEY, me);
+      router.replace(safeNext(searchParams.get('next')));
+    },
+    onError: (err) =>
+      fail(
+        err instanceof ApiError && err.code === 'RATE_LIMITED'
+          ? waitMessage(err.retryAfterSeconds ?? 60)
+          : messageFor(err),
+      ),
+  });
 
   const send = useMutation({
     mutationFn: () => startOtp(email),
@@ -73,58 +139,46 @@ export function SignInForm() {
       setChallengeId(result.challengeId);
       setResendAt(Date.parse(result.resendAvailableAt));
       setNow(Date.now());
-      setError(null);
-      if (step === 'code') {
+      if (mode === 'reset') {
         setCode('');
+        setError(null);
         setNotice('A new code was sent.');
-        codeRef.current?.focus();
+        firstFieldRef.current?.focus();
       } else {
-        setStep('code');
+        show('reset');
       }
     },
     onError: (err) => {
-      setNotice(null);
       if (err instanceof ApiError && err.retryAfterSeconds) {
         setResendAt(Date.now() + err.retryAfterSeconds * 1000);
         setNow(Date.now());
       }
-      setError(messageFor(err));
-      setErrorCount((count) => count + 1);
+      fail(messageFor(err));
     },
   });
 
-  const verify = useMutation({
-    mutationFn: () => verifyOtp(challengeId ?? '', code),
-    onSuccess: (me) => {
-      queryClient.setQueryData(ME_QUERY_KEY, me);
-      router.replace(safeNext(searchParams.get('next')));
-    },
-    onError: (err) => {
-      setNotice(null);
-      setError(messageFor(err));
-      setErrorCount((count) => count + 1);
-    },
-  });
-
-  function onSubmitEmail(event: FormEvent<HTMLFormElement>) {
+  function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (waitSeconds > 0) return;
-    send.mutate();
+    if (enter.isPending || send.isPending) return;
+    if (mode === 'forgot') {
+      if (waitSeconds === 0) send.mutate();
+      return;
+    }
+    // The API checks the same schemas; asking here first says exactly what to change.
+    const checked =
+      mode === 'sign-up'
+        ? passwordSignUpRequestSchema.safeParse({ email, password })
+        : mode === 'reset'
+          ? passwordResetRequestSchema.safeParse({ challengeId, code, password })
+          : passwordSignInRequestSchema.safeParse({ email, password });
+    if (checked.success) enter.mutate();
+    else fail(`${checked.error.issues[0]?.message ?? ERROR_COPY.VALIDATION}.`);
   }
 
-  function onSubmitCode(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    verify.mutate();
-  }
-
-  function changeEmail() {
-    setStep('email');
-    setCode('');
-    setChallengeId(null);
-    // The resend window is per email; a different address may be sent to right away.
+  function onEmailChange(next: string) {
+    setEmail(next);
+    // The wait before another code is per email: a different one can be sent to right away.
     setResendAt(null);
-    setError(null);
-    setNotice(null);
   }
 
   const countdown =
@@ -140,7 +194,7 @@ export function SignInForm() {
           <img src="/scene/cairn.webp" alt="" width={36} height={36} className="-my-1" />
           Bible Artisan
         </p>
-        <h1 className="text-[clamp(1.5rem,2.4vw,1.875rem)]">Sign in</h1>
+        <h1 className="text-[clamp(1.5rem,2.4vw,1.875rem)]">{TITLES[mode]}</h1>
 
         {error ? (
           <div ref={errorRef} role="alert" tabIndex={-1} className="panel px-3 py-2 text-ink">
@@ -153,53 +207,94 @@ export function SignInForm() {
           </p>
         ) : null}
 
-        {step === 'email' ? (
-          <form onSubmit={onSubmitEmail} className="flex flex-col gap-3" noValidate>
-            <label htmlFor={ids.email} className="font-medium">
-              Email address
-            </label>
-            <input
-              id={ids.email}
-              type="email"
-              name="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full"
+        {/* One form per mode, so a password manager never fills one from another. */}
+        <form key={mode} onSubmit={onSubmit} className="flex flex-col gap-4" noValidate>
+          {mode === 'forgot' ? (
+            <p>We&apos;ll email you a 6-digit code to choose a new password with.</p>
+          ) : null}
+          {mode === 'reset' ? (
+            <>
+              <p id={ids.sent}>Enter the 6-digit code sent to {email}.</p>
+              {/* Tells a password manager whose new password this is. */}
+              <input
+                type="email"
+                name="email"
+                autoComplete="username"
+                value={email}
+                readOnly
+                hidden
+              />
+              <div className="flex flex-col gap-1.5">
+                <label htmlFor={ids.code} className="font-medium">
+                  Code
+                </label>
+                <input
+                  ref={firstFieldRef}
+                  id={ids.code}
+                  name="code"
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  aria-describedby={ids.sent}
+                  required
+                  value={code}
+                  onChange={(event) => setCode(event.target.value)}
+                  className="tracking-widest"
+                />
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={ids.email} className="font-medium">
+                Email address
+              </label>
+              <input
+                ref={firstFieldRef}
+                id={ids.email}
+                type="email"
+                name="email"
+                autoComplete="username"
+                required
+                value={email}
+                onChange={(event) => onEmailChange(event.target.value)}
+                className="w-full"
+              />
+            </div>
+          )}
+          {mode === 'forgot' ? null : (
+            <PasswordField
+              isNew={mode !== 'sign-in'}
+              label={mode === 'reset' ? 'New password' : 'Password'}
+              value={password}
+              onChange={setPassword}
             />
+          )}
+
+          {mode === 'forgot' ? countdown : null}
+          <button
+            type="submit"
+            disabled={enter.isPending || send.isPending || (mode === 'forgot' && waitSeconds > 0)}
+            className="btn btn-primary"
+          >
+            {mode === 'forgot'
+              ? send.isPending
+                ? 'Sending…'
+                : 'Email me a code'
+              : enter.isPending
+                ? mode === 'sign-up'
+                  ? 'Creating your account…'
+                  : 'Signing in…'
+                : mode === 'sign-up'
+                  ? 'Create account'
+                  : mode === 'reset'
+                    ? 'Save password and sign in'
+                    : 'Sign in'}
+          </button>
+        </form>
+
+        {mode === 'reset' ? (
+          <div className="flex flex-col gap-3">
             {countdown}
-            <button
-              type="submit"
-              disabled={send.isPending || waitSeconds > 0}
-              className="btn btn-primary"
-            >
-              {send.isPending ? 'Sending…' : 'Send code'}
-            </button>
-          </form>
-        ) : (
-          <form onSubmit={onSubmitCode} className="flex flex-col gap-3" noValidate>
-            <p id={ids.hint}>Enter the 6-digit code sent to {email}.</p>
-            <label htmlFor={ids.code} className="font-medium">
-              Sign-in code
-            </label>
-            <input
-              ref={codeRef}
-              id={ids.code}
-              name="code"
-              inputMode="numeric"
-              autoComplete="one-time-code"
-              aria-describedby={ids.hint}
-              required
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-              className="tracking-widest"
-            />
-            <button type="submit" disabled={verify.isPending} className="btn btn-primary">
-              {verify.isPending ? 'Signing in…' : 'Sign in'}
-            </button>
-            {countdown}
-            <div className="flex flex-wrap gap-3">
+            <div className="flex flex-wrap gap-x-5 gap-y-3">
               <button
                 type="button"
                 onClick={() => send.mutate()}
@@ -208,19 +303,83 @@ export function SignInForm() {
               >
                 Send a new code
               </button>
-              <button
-                type="button"
-                onClick={changeEmail}
-                className="rounded px-4 py-2 text-link underline"
-              >
-                Use a different email
-              </button>
+              <FormLink onClick={() => show('forgot')}>Use a different email</FormLink>
             </div>
-          </form>
+          </div>
+        ) : null}
+        {mode === 'sign-in' ? (
+          <div className="flex flex-wrap justify-between gap-x-5 gap-y-2">
+            <FormLink onClick={() => show('sign-up')}>Create an account</FormLink>
+            <FormLink onClick={() => show('forgot')}>Forgot password?</FormLink>
+          </div>
+        ) : (
+          <div>
+            <FormLink onClick={() => show('sign-in')}>Back to sign in</FormLink>
+          </div>
         )}
       </div>
       <StudyIllustration />
     </main>
+  );
+}
+
+function FormLink({ onClick, children }: { onClick: () => void; children: string }) {
+  return (
+    <button type="button" onClick={onClick} className="min-h-8 rounded text-link underline">
+      {children}
+    </button>
+  );
+}
+
+/** A password that can be read back before it is sent, with the one rule for a new one. */
+function PasswordField({
+  isNew,
+  label,
+  value,
+  onChange,
+}: {
+  isNew: boolean;
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+}) {
+  const id = useId();
+  const [shown, setShown] = useState(false);
+  const Icon = shown ? EyeOff : Eye;
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={id} className="font-medium">
+        {label}
+      </label>
+      <div className="relative">
+        <input
+          id={id}
+          type={shown ? 'text' : 'password'}
+          name="password"
+          autoComplete={isNew ? 'new-password' : 'current-password'}
+          autoCapitalize="none"
+          spellCheck={false}
+          aria-describedby={isNew ? `${id}-rule` : undefined}
+          required
+          value={value}
+          onChange={(event) => onChange(event.target.value)}
+          className="w-full !pr-12"
+        />
+        <button
+          type="button"
+          aria-label={shown ? 'Hide password' : 'Show password'}
+          onClick={() => setShown((was) => !was)}
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded text-muted hover:text-ink"
+        >
+          <Icon aria-hidden="true" className="size-4.5" />
+        </button>
+      </div>
+      {isNew ? (
+        <p id={`${id}-rule`} className="text-sm text-muted">
+          At least {PASSWORD_MIN_LENGTH} characters.
+        </p>
+      ) : null}
+    </div>
   );
 }
 
