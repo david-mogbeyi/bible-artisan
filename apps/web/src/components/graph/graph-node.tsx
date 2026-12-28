@@ -1,83 +1,20 @@
 'use client';
 
-import { NODE_ORIGIN_NAMES, NODE_TYPE_NAMES, type StudyNodeType } from '@bible-artisan/contracts';
+import { NODE_ORIGIN_NAMES, NODE_TYPE_NAMES } from '@bible-artisan/contracts';
 import { Handle, type NodeProps, Position, useStore } from '@xyflow/react';
 import { Check } from 'lucide-react';
 import { memo, useState } from 'react';
+import { Block, PICTURE } from '@/components/scene/block';
 import type { GraphFlowNode } from '@/lib/graph-view';
 import { nodeStateText } from '@/lib/nodes';
-import {
-  BASE,
-  BLOCK_STYLE,
-  BLOCK_W,
-  blockPaths,
-  NODE_HEIGHT,
-  NODE_WIDTH,
-  pictureSrc,
-} from '@/lib/scene';
+import { BASE, BLOCK_STYLE, BLOCK_W, pictureSrc } from '@/lib/scene';
 
-/** The side of a picture standing on a block. */
-const PICTURE = 196;
 /** An item added this recently drops into place (nothing else on the canvas is animated in). */
 const JUST_ADDED_MS = 5000;
 
 /** True below 50% zoom: a boolean, so zooming re-renders a node only when it crosses the line. */
 const compactSelector = (state: { transform: [number, number, number] }) =>
   state.transform[2] < 0.5;
-
-/** One block's drawing, without its picture: the same for every item of a type. */
-export function Block({ type, selected }: { type: StudyNodeType; selected: boolean }) {
-  const { top, left, right, depth } = BLOCK_STYLE[type];
-  const paths = blockPaths(BASE, depth);
-  const clip = `scene-block-${type}`;
-  return (
-    <svg
-      aria-hidden="true"
-      width={NODE_WIDTH}
-      height={NODE_HEIGHT}
-      className="pointer-events-none absolute inset-0 overflow-visible"
-    >
-      <ellipse cx={BASE.x} cy={BASE.y + 24} rx={BLOCK_W * 1.35} ry="86" fill="url(#scene-shadow)" />
-      <clipPath id={clip}>
-        <path d={paths.outline} />
-      </clipPath>
-      <g clipPath={`url(#${clip})`}>
-        <path d={paths.outline} fill={left} />
-        <path d={paths.right} fill={right} />
-        <path d={paths.top} fill={top} stroke="#fff" strokeOpacity=".75" strokeWidth="3" />
-      </g>
-      <path
-        d={paths.outline}
-        fill="none"
-        stroke="var(--color-ink)"
-        strokeWidth={selected ? 5 : 3}
-        className="scene-outline"
-      />
-      <ellipse
-        cx={paths.topCentre.x + 4}
-        cy={paths.topCentre.y + 4}
-        rx="56"
-        ry="28"
-        fill={right}
-        opacity=".45"
-      />
-    </svg>
-  );
-}
-
-/** Gradients every block shares, drawn once per canvas. */
-export function SceneDefs() {
-  return (
-    <svg aria-hidden="true" width="0" height="0" className="absolute">
-      <defs>
-        <radialGradient id="scene-shadow">
-          <stop offset=".35" stopColor="#3c4a4a" stopOpacity=".34" />
-          <stop offset="1" stopColor="#3c4a4a" stopOpacity="0" />
-        </radialGradient>
-      </defs>
-    </svg>
-  );
-}
 
 /**
  * One study item in the scene, memoized: it re-renders only when its data object (built once per
