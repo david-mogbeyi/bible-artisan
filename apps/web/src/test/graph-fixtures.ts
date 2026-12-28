@@ -35,7 +35,7 @@ export const STUDY: StudyResponse = {
   createdAt: T,
 };
 
-const summary = (
+export const summary = (
   id: string,
   type: NodeSummary['type'],
   label: string,
@@ -141,7 +141,8 @@ type Reply = Response | Error | Promise<Response>;
 
 /**
  * Stubs `fetch` for a study page's graph. `graph` answers every snapshot read (replace it to
- * change what the next read returns); `edgeReplies` answer `POST /edges` in order, and
+ * change what the next read returns); `resolveReplies` answer
+ * `POST /bible/resolve`, `nodeReplies` answer `POST /nodes` in order, `edgeReplies` answer `POST /edges` in order, and
  * `branchReplies` answer `POST /branches` and `PATCH /branches/:id/members` (BIB-60) in order;
  * `deleteReplies` answer `DELETE /nodes/:id` in order; `positionReplies` answer `PATCH /positions` (a 200 with the next view revision when none is
  * queued). `requests` logs every call; `graphReads` counts snapshot reads.
@@ -149,6 +150,8 @@ type Reply = Response | Error | Promise<Response>;
 export function stubGraphApi() {
   const api = {
     graph: GRAPH,
+    resolveReplies: [] as Reply[],
+    nodeReplies: [] as Reply[],
     edgeReplies: [] as Reply[],
     branchReplies: [] as Reply[],
     deleteReplies: [] as Reply[],
@@ -186,6 +189,16 @@ export function stubGraphApi() {
       }
       if (method === 'GET' && url.pathname.endsWith('/edges')) {
         return Promise.resolve(jsonResponse(200, { items: [] }));
+      }
+      if (method === 'POST' && path === '/bible/resolve') {
+        const next = api.resolveReplies.shift();
+        if (!next) return Promise.reject(new Error('unexpected resolve'));
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
+      }
+      if (method === 'POST' && path === `${study}/nodes`) {
+        const next = api.nodeReplies.shift();
+        if (!next) return Promise.reject(new Error('unexpected node create'));
+        return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
       }
       if (method === 'POST' && path === `${study}/edges`) {
         const next = api.edgeReplies.shift();
@@ -235,6 +248,30 @@ export function deletedNode(node: NodeSummary | undefined) {
     mainQuestionCleared: false,
     establishmentClearedNodeIds: [],
     lastEventSequence: '10',
+  });
+}
+
+/** The server's answer to adding `node` (or, for `focused_existing`, to finding it there). */
+export function createdNode(
+  node: NodeSummary,
+  outcome: 'created' | 'focused_existing' = 'created',
+) {
+  return jsonResponse(outcome === 'created' ? 201 : 200, {
+    id: node.id,
+    studyId: STUDY_ID,
+    type: node.type,
+    origin: node.origin,
+    revision: node.revision,
+    referenceId: node.referenceId,
+    createdAt: T,
+    updatedAt: T,
+    lastEventSequence: '11',
+    versionId: null,
+    previousVersionId: null,
+    warnings: [],
+    studyRevision: 5,
+    outcome,
+    canonicalNodeId: null,
   });
 }
 

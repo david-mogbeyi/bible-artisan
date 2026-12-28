@@ -2,13 +2,25 @@ import type { GraphResponse, NodeSummary } from '@bible-artisan/contracts';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ADD_FROM_COPY } from '@/components/nodes/add-from-dialog';
 import { DELETE_COPY } from '@/components/nodes/delete-node-dialog';
 import { ITEM_DELETION_COPY } from '@/components/nodes/use-item-deletion';
 import { graphQueryKey } from '@/lib/graph';
 import { useGraphViewStore } from '@/lib/graph-store';
 import { useStudySteps } from '@/lib/steps';
 import { expectNoA11yViolations } from '@/test/axe';
-import { createdEdge, envelope, GRAPH, O, Q, S, STUDY, STUDY_ID } from '@/test/graph-fixtures';
+import {
+  createdEdge,
+  createdNode,
+  summary,
+  envelope,
+  GRAPH,
+  O,
+  Q,
+  S,
+  STUDY,
+  STUDY_ID,
+} from '@/test/graph-fixtures';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
 import { STEP_COPY, StepPanel } from './step-panel';
 import { StudyPath } from './study-path';
@@ -315,6 +327,36 @@ describe('StepPanel and StudyPath', () => {
     fireEvent.click(picture('Open book'));
     expect(await within(panel()).findByText(STEP_COPY.pictureFailed)).toBeTruthy();
     expect(picture('Ship').getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('adds an item linked to the one it shows, and moves to it', async () => {
+    await open();
+    fireEvent.click(within(path()).getByRole('button', { name: /Romans 9:1/ }));
+    fireEvent.click(within(panel()).getByRole('button', { name: /^Add from here…\s*Romans 9:1/ }));
+    const dialog = screen.getByRole('dialog', { name: ADD_FROM_COPY.title });
+    fireEvent.change(within(dialog).getByLabelText('Text'), { target: { value: 'He swears it' } });
+    const added = summary(NEW, 'thought', 'He swears it');
+    replies.push(createdNode(added), createdEdge(NEW, S, 'references'));
+    graph = { ...graph, nodes: [...graph.nodes, added] };
+    events = [event(5, 'thought_created', NEW, 'Wrote a thought'), ...events];
+    fireEvent.click(within(dialog).getByRole('button', { name: ADD_FROM_COPY.submit }));
+    expect(
+      await within(panel()).findByText('Thought added and linked to Scripture: Romans 9:1.'),
+    ).toBeTruthy();
+    await waitFor(() => expect(textOf(current())).toContain('He swears it'));
+    expect(document.activeElement).toBe(panel());
+    expect(sent).toStrictEqual([
+      {
+        method: 'POST',
+        path: '/nodes',
+        body: { type: 'thought', text: 'He swears it', expectedRevision: 4 },
+      },
+      {
+        method: 'POST',
+        path: '/edges',
+        body: { sourceNodeId: NEW, targetNodeId: S, type: 'references', expectedRevision: 5 },
+      },
+    ]);
   });
 
   it('deletes the item it shows, after asking, and says how to bring it back', async () => {
