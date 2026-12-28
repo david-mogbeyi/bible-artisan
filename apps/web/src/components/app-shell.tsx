@@ -220,11 +220,12 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
           </nav>
         ) : null}
       </div>
-      {/* An open menu stays over the top of the page, so it closes once the focus is in the page. */}
+      {/* An open menu stays over the top of the page, so it closes once the keyboard is in the page.
+          Not on a click, which would move the page from under the pointer. */}
       <div
         id="main"
         tabIndex={-1}
-        onFocus={() => setOpenOn(null)}
+        onKeyUp={() => setOpenOn(null)}
         className="min-w-0 flex-1 outline-none"
       >
         {children}

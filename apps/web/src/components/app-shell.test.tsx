@@ -132,7 +132,7 @@ describe('AppShell', () => {
     expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
   });
 
-  it('closes the menu on Escape, back to Menu, and once the focus is in the page', () => {
+  it('closes the menu on Escape, back to Menu, and once the keyboard is in the page', () => {
     stubWidth(false);
     shell();
     const menu = screen.getByRole('button', { name: 'Menu' });
@@ -143,7 +143,12 @@ describe('AppShell', () => {
     expect(nav()).toBeNull();
     expect(document.activeElement).toBe(menu);
     fireEvent.click(menu);
-    act(() => document.getElementById('main')!.focus());
+    const page = document.getElementById('main')!;
+    // A click leaves it, so that the page does not move from under the pointer.
+    act(() => page.focus());
+    fireEvent.click(page);
+    expect(nav()).toBeTruthy();
+    fireEvent.keyUp(page, { key: 'Tab' });
     expect(nav()).toBeNull();
   });
 
