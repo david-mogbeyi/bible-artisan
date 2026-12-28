@@ -125,6 +125,26 @@ describe('AppShell', () => {
     expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
   });
 
+  it('keeps every place in one list, and marks Studies as where an open study is', () => {
+    stubWidth(false);
+    shell();
+    const main = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(
+      main
+        .getAllByRole('link')
+        .map((link) => [
+          link.textContent,
+          link.getAttribute('href'),
+          link.getAttribute('aria-current'),
+        ]),
+    ).toStrictEqual([
+      ['Home', '/', null],
+      ['Studies', '/studies', 'true'],
+      ['Bible', '/bible', null],
+      ['Settings', '/settings', null],
+    ]);
+  });
+
   it('says Saved only after the server confirmed, and says when it did not', () => {
     stubWidth(false);
     shell();

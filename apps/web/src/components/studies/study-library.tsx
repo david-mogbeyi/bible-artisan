@@ -253,7 +253,7 @@ function StudyLibrary() {
     <main className="page">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h1>Your studies</h1>
-        <Link href="/studies/new" className="btn btn-primary no-underline min-[1240px]:hidden">
+        <Link href="/studies/new" className="btn btn-primary no-underline min-[900px]:hidden">
           <Plus aria-hidden="true" className="size-4" />
           New study
         </Link>
@@ -477,7 +477,7 @@ function StudyGroup({
                       type="button"
                       aria-label={`Filter by tag ${tag.name}`}
                       onClick={() => onTag(tag)}
-                      className="chip cursor-pointer hover:border-ink"
+                      className="chip cursor-pointer hover:border-accent"
                     >
                       {tag.name}
                     </button>
