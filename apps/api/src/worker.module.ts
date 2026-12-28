@@ -4,7 +4,9 @@ import { DatabaseModule } from './database/database.module';
 import { AiModule } from './modules/ai/ai.module';
 import { ExportPurgeModule } from './modules/exports/export-purge.module';
 import { AccountPurgeModule } from './modules/identity/account-purge.module';
+import { NotificationEmailModule } from './modules/identity/email/notification-email.module';
 import { OperationalAlertsModule } from './modules/observability/operational-alerts.module';
+import { StudyReminderModule } from './modules/study/reminders/study-reminder.module';
 import { StudyTrashModule } from './modules/study/trash/study-trash.module';
 
 /**
@@ -20,6 +22,8 @@ import { StudyTrashModule } from './modules/study/trash/study-trash.module';
     StudyTrashModule,
     AiModule,
     AccountPurgeModule,
+    NotificationEmailModule,
+    StudyReminderModule,
     ExportPurgeModule,
     OperationalAlertsModule,
   ],

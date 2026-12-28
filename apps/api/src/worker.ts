@@ -1,13 +1,22 @@
 import { Logger } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { repeat } from './common/repeat';
 import { loadEnv } from './config/env';
 import { AiJobRunnerService } from './modules/ai/ai-job-runner.service';
 import { ExportPurgeService } from './modules/exports/export-purge.service';
 import { AccountPurgeService } from './modules/identity/account-purge.service';
+import {
+  EMAIL_DISPATCH_INTERVAL_MS,
+  NotificationEmailDispatcher,
+} from './modules/identity/email/notification-email.dispatcher';
 import { schedulePrivacyPurge } from './modules/identity/privacy-purge-schedule';
 import { runEntrypoint } from './modules/observability/entrypoint';
 import { createAppLogger } from './modules/observability/logger';
 import { OperationalAlertsService } from './modules/observability/operational-alerts.service';
+import {
+  REMINDER_CHECK_INTERVAL_MS,
+  StudyReminderService,
+} from './modules/study/reminders/study-reminder.service';
 import { StudyTrashPurgeService } from './modules/study/trash/study-trash-purge.service';
 import { scheduleTrashPurge } from './modules/study/trash/trash-purge-schedule';
 import { WorkerModule } from './worker.module';
@@ -32,11 +41,17 @@ async function bootstrap(): Promise<void> {
   });
   // BIB-50: evaluates the section 30 alert rules every minute and logs `ops_metrics` / `ops_alert`.
   const stopAlerts = app.get(OperationalAlertsService).start();
+  const dispatcher = app.get(NotificationEmailDispatcher);
+  const stopEmails = repeat('emails', EMAIL_DISPATCH_INTERVAL_MS, () => dispatcher.dispatch());
+  const reminders = app.get(StudyReminderService);
+  const stopReminders = repeat('reminders', REMINDER_CHECK_INTERVAL_MS, () => reminders.remind());
   const stop = (): void => {
     stopPurge();
     stopAiJobs();
     stopPrivacyPurge();
     stopAlerts();
+    stopEmails();
+    stopReminders();
   };
   process.once('SIGTERM', stop);
   process.once('SIGINT', stop);
