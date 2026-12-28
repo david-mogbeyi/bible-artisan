@@ -108,7 +108,7 @@ export const AI_ERROR_MESSAGES: Record<
   AI_SPEND_CAP_REACHED: 'AI features are paused for now. Your study is unaffected',
   AI_SUGGESTION_NOT_PROPOSED: 'This suggestion is no longer open',
   AI_SUGGESTION_EXPIRED:
-    'An item this suggestion connects changed since it was suggested. Ask for a new suggestion',
+    'A node this suggestion connects changed since it was suggested. Ask for a new suggestion',
 };
 
 /** PRD section 25 limits. */

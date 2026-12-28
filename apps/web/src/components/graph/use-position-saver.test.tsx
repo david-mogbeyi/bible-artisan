@@ -22,7 +22,7 @@ function graphOf(studyId: string, count: number, viewRevision: number, placed: n
       id: id(i + 1),
       type: 'thought',
       origin: 'user',
-      label: `Item ${i + 1}`,
+      label: `Node ${i + 1}`,
       status: null,
       observationKind: null,
       referenceId: null,

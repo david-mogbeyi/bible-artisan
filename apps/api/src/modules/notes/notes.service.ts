@@ -655,6 +655,23 @@ export class NotesService {
   }
 
   /**
+   * Attaches every note of one node, trashed ones included, to the node that takes its place when
+   * its type changes (or that change is undone), inside the Graph mutation (study lock held).
+   * Returns how many moved. Their content, revision and times stay: only what they are on changed.
+   */
+  async moveNodeNotes(m: StudyMutation, fromNodeId: string, toNodeId: string): Promise<number> {
+    const [count] = await Note.update(
+      { targetNodeId: toNodeId },
+      {
+        where: { targetNodeId: fromNodeId, studyId: m.studyId, ownerId: m.ownerId },
+        silent: true,
+        transaction: m.transaction,
+      },
+    );
+    return count;
+  }
+
+  /**
    * BIB-57: whether each of these notes of one (already resolved) study is in the note trash, for a
    * node's "Derived from a note". Ids only, never text.
    */

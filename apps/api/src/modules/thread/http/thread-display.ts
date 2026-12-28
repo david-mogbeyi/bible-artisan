@@ -49,7 +49,7 @@ function visitText({ payload, origin, branch }: DisplayInput): string {
   const investigating = branch?.label ? ` while investigating “${branch.label}”` : '';
   if (kind === 'node' || (kind === 'reader' && typeof payload.originReferenceLabel === 'string')) {
     const from =
-      kind === 'node' ? name(origin, 'an item') : (payload.originReferenceLabel as string);
+      kind === 'node' ? name(origin, 'a node') : (payload.originReferenceLabel as string);
     return `From ${from}, followed ${opened}${investigating}`;
   }
   if (kind === 'event') return `Reopened ${opened} from an earlier thread event${investigating}`;
@@ -85,8 +85,8 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
       ? `Edited ${name(i.target, 'an observation')} (“Established by me” cleared)`
       : `Edited ${name(i.target, 'an observation')}`,
   observation_established: (i) => `Marked ${name(i.target, 'an observation')} “Established by me”`,
-  node_deleted: (i) => `Deleted ${name(i.target, 'an item')}`,
-  node_restored: (i) => `Restored ${name(i.target, 'an item')}`,
+  node_deleted: (i) => `Deleted ${name(i.target, 'a node')}`,
+  node_restored: (i) => `Restored ${name(i.target, 'a node')}`,
   thought_created: (i) => `Wrote ${name(i.target, 'a thought')}`,
   thought_updated: (i) => `Edited ${name(i.target, 'a thought')}`,
   source_created: (i) => `Added the source ${name(i.target, 'a source')}`,
@@ -117,39 +117,39 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
       typeof type === 'string'
         ? ` (${((EDGE_TYPE_NAMES as Record<string, string | undefined>)[type] ?? type).toLowerCase()})`
         : '';
-    return `Connected ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}${named}`;
+    return `Connected ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}${named}`;
   },
   edge_updated: () => 'Changed a relationship',
   ai_suggestion_accepted: (i) => {
     switch (i.payload.capability) {
       case 'tensions':
-        return `Accepted an AI-suggested tension from ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}`;
+        return `Accepted an AI-suggested tension from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
       case 'questions':
         return `Added the AI-suggested question ${name(i.target, 'a question')}`;
       case 'passages':
         return `Added the AI-suggested passage ${name(i.target, 'a passage')}`;
       default:
-        return `Accepted an AI-suggested relationship from ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}`;
+        return `Accepted an AI-suggested relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
     }
   },
   ai_suggestion_rejected: (i) => {
     switch (i.payload.capability) {
       case 'tensions':
-        return `Dismissed an AI-suggested tension between ${name(i.origin, 'an item')} and ${name(i.target, 'an item')}`;
+        return `Dismissed an AI-suggested tension between ${name(i.origin, 'a node')} and ${name(i.target, 'a node')}`;
       case 'questions':
         return 'Dismissed an AI-suggested question';
       case 'passages':
         return 'Dismissed an AI-suggested passage';
       default:
-        return `Dismissed an AI-suggested relationship between ${name(i.origin, 'an item')} and ${name(i.target, 'an item')}`;
+        return `Dismissed an AI-suggested relationship between ${name(i.origin, 'a node')} and ${name(i.target, 'a node')}`;
     }
   },
   edge_removed: (i) =>
-    `Removed the relationship from ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}`,
+    `Removed the relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`,
   edge_restored: (i) =>
-    `Restored the relationship from ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}`,
-  branch_created: (i) => `Started a branch at ${name(i.target, 'an item')}`,
-  branch_members_changed: () => 'Changed which items are in a branch',
+    `Restored the relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`,
+  branch_created: (i) => `Started a branch at ${name(i.target, 'a node')}`,
+  branch_members_changed: () => 'Changed which nodes are in a branch',
   note_created: () => 'Wrote a note',
   note_autosaved: () => 'Saved a note',
   note_trashed: () => 'Moved a note to the trash',
@@ -157,7 +157,7 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   highlight_created: () => 'Highlighted a passage',
   highlight_updated: () => 'Changed a highlight',
   highlight_deleted: () => 'Removed a highlight',
-  node_position_saved: () => 'Moved items in the scene',
+  node_position_saved: () => 'Moved nodes in the scene',
   node_picture_saved: () => 'Changed a picture',
   phrase_selected: (i) => `Selected text in ${passage(i.payload.referenceLabel, null)}`,
   search_performed: () => 'Searched the Bible',
@@ -169,7 +169,39 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   view_state_saved: () => 'Saved the workspace view',
 };
 
+/** What a new node is called after "into": the created events a type change can be recorded as. */
+const CONVERTED: Record<string, (input: DisplayInput) => string> = {
+  scripture_added_to_graph: (i) => passage(i.payload.referenceLabel, i.target),
+  question_created: (i) => `the question ${name(i.target, 'a question')}`,
+  observation_created: (i) => `the observation ${name(i.target, 'an observation')}`,
+  thought_created: (i) => `the thought ${name(i.target, 'a thought')}`,
+  conclusion_created: (i) => `the conclusion ${name(i.target, 'a conclusion')}`,
+  source_created: (i) => `the source ${name(i.target, 'a source')}`,
+};
+
+const TYPE_NOUNS: Record<string, string> = {
+  scripture: 'a passage',
+  question: 'a question',
+  observation: 'an observation',
+  thought: 'a thought',
+  conclusion: 'a conclusion',
+  source: 'a source',
+};
+
+/** "Changed a thought into the conclusion “…”", or null when the event records no type change. */
+function conversionText(input: DisplayInput): string | null {
+  const { convertedFromType: from, originalKept } = input.payload;
+  const into = CONVERTED[input.type];
+  if (!into || typeof from !== 'string') return null;
+  const noun = TYPE_NOUNS[from] ?? 'a node';
+  return originalKept === true
+    ? `Made ${into(input)} from ${noun}`
+    : `Changed ${noun} into ${into(input)}`;
+}
+
 export function displayText(input: DisplayInput): string {
+  const conversion = conversionText(input);
+  if (conversion !== null) return conversion;
   const describe = SIMPLE[input.type];
   if (describe) return describe(input);
   const words = input.type.replace(/_/g, ' ');

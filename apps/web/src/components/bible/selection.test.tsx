@@ -82,7 +82,7 @@ const verseText = (list: Element, verse: number): Element => {
 };
 const textNode = (list: Element, verse: number): Text => {
   const node = verseText(list, verse).firstChild;
-  if (!(node instanceof Text)) throw new Error(`verse ${verse} has no text item`);
+  if (!(node instanceof Text)) throw new Error(`verse ${verse} has no text node`);
   return node;
 };
 const numberOf = (list: Element, verse: number): Node => {

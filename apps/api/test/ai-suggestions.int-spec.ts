@@ -209,7 +209,7 @@ describe('AI relationship suggestions (BIB-41, BIB-42)', () => {
         sourceNodeId: low,
         targetNodeId: high,
         type: 'related_to',
-        rationale: 'These two items may address a shared theme.',
+        rationale: 'These two nodes may address a shared theme.',
         caveat: null,
         evidence: [
           { id: thought, quote: null },
@@ -396,7 +396,7 @@ describe('AI relationship suggestions (BIB-41, BIB-42)', () => {
       envelope({
         code: 'AI_SUGGESTION_EXPIRED',
         message:
-          'An item this suggestion connects changed since it was suggested. Ask for a new suggestion',
+          'A node this suggestion connects changed since it was suggested. Ask for a new suggestion',
       }),
     ]);
     expect(await StudyEdge.count({ where: { studyId } })).toBe(0);

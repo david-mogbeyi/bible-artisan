@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type ConvertNodeResponse,
   type CreateNodeResponse,
   NODE_TYPE_NAMES,
   type NodeRestoreResponse,
@@ -26,6 +27,7 @@ import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { useUnsavedWork } from '@/lib/save-status';
 import { useUndoEvents } from '@/lib/undo';
 import { AddNodeForm } from './add-node-form';
+import { convertedText, useNodeConverted } from './change-type';
 import {
   DeletedNodes,
   deletedText,
@@ -44,12 +46,12 @@ interface DeletedStatus {
 }
 
 export const NODES_COPY = {
-  loading: 'Loading items…',
-  empty: 'No items yet. Add a passage, question, observation, thought, conclusion or source.',
-  readOnly: 'This study is read-only, so its items are too.',
+  loading: 'Loading nodes…',
+  empty: 'No nodes yet. Add a passage, question, observation, thought, conclusion or source.',
+  readOnly: 'This study is read-only, so its nodes are too.',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
-  held: "Your edit to this item isn't saved, so it stays open. Save or cancel it to follow the graph selection.",
+  held: "Your edit to this node isn't saved, so it stays open. Save or cancel it to follow the graph selection.",
 } as const;
 
 /** "Duplicate", the text badge a deliberate duplicate Scripture node carries (never color alone). */
@@ -65,9 +67,9 @@ interface Revisit {
 }
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This study's items aren't available.",
-  refused: "Couldn't load the items.",
-  unavailable: "Couldn't load the items.",
+  notFound: "This study's nodes aren't available.",
+  refused: "Couldn't load the nodes.",
+  unavailable: "Couldn't load the nodes.",
 };
 
 /**
@@ -132,6 +134,8 @@ export function NodesSection({
   /** The open detail's edit holds unsaved changes (NodeDetail's `onUnsavedChange`). */
   const [detailUnsaved, setDetailUnsaved] = useState(false);
   const [deletedStatus, setDeletedStatus] = useState<DeletedStatus | null>(null);
+  /** What a type change did, shown while the node it made stays open. */
+  const [changed, setChanged] = useState<{ nodeId: string; text: string } | null>(null);
   const [skipped, setSkipped] = useState<NodeRestoreResponse['skippedEdges']>([]);
   const deletedStatusRef = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -257,6 +261,18 @@ export function NodesSection({
     setAnnouncement(text);
   }
 
+  const refreshConverted = useNodeConverted(study.id);
+  /** This node was changed into another type: open the new one and say what moved. */
+  function converted(result: ConvertNodeResponse, label: string) {
+    const text = convertedText(result, label, items);
+    setRevisit(null);
+    setDeletedStatus(null);
+    select(result.id, true);
+    setChanged({ nodeId: result.id, text });
+    setAnnouncement(text);
+    refreshConverted(result);
+  }
+
   useEffect(() => {
     if (deletedStatus) deletedStatusRef.current?.focus();
   }, [deletedStatus]);
@@ -268,6 +284,7 @@ export function NodesSection({
     useCallback(() => {
       setAnnouncement('');
       setDeletedStatus(null);
+      setChanged(null);
     }, []),
   );
 
@@ -291,12 +308,18 @@ export function NodesSection({
     openId !== null && openId !== selectedId && detailUnsaved && selectionSource !== 'list';
   if (openId !== selectedId && !held) setOpenId(selectedId);
   const shownId = held ? openId : selectedId;
+  // "Change to…" here and on the Step tab waits for this edit, which would be left without a node.
+  const unsavedNodeId = detailUnsaved ? shownId : null;
+  useEffect(() => {
+    graphView.getState().setUnsavedNode(unsavedNodeId);
+    return () => graphView.getState().setUnsavedNode(null);
+  }, [graphView, unsavedNodeId]);
   const labelOf = (nodeId: string) => items.find((node) => node.id === nodeId)?.label ?? null;
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
       <h2 id={headingId} className="text-xl">
-        {nodes.data ? `Items (${items.length.toLocaleString('en-US')})` : 'Items'}
+        {nodes.data ? `Nodes (${items.length.toLocaleString('en-US')})` : 'Nodes'}
       </h2>
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -330,7 +353,7 @@ export function NodesSection({
             className="btn btn-sm btn-primary"
           >
             <Plus aria-hidden="true" className="size-4" />
-            Add item
+            Add node
           </button>
         </div>
       ) : null}
@@ -428,6 +451,7 @@ export function NodesSection({
           {NODES_COPY.held}
         </p>
       ) : null}
+      {changed && changed.nodeId === shownId ? <p className="break-words">{changed.text}</p> : null}
       {shownId ? (
         <NodeDetail
           key={shownId}
@@ -447,7 +471,9 @@ export function NodesSection({
           nodes={items}
           studyRevision={study.revision}
           onUnsavedChange={setDetailUnsaved}
-          mainQuestionNodeId={study.mainQuestion?.nodeId ?? null}
+          mainQuestion={study.mainQuestion}
+          startingReference={study.startingReference}
+          onConverted={converted}
           onAnnounce={setAnnouncement}
           onCopied={copied}
           onReload={() => void onReload()}

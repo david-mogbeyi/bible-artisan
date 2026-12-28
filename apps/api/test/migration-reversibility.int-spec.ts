@@ -86,6 +86,9 @@ const PICTURES_REFUSED =
   'node picture drop refused: pictures are stored (set ALLOW_STUDY_DATA_DROP=1)';
 /** The password sign-in migration: a password can be chosen again, so its `down` needs no opt-in. */
 const PASSWORD_MIGRATION = '20261228160000_create_user_password.ts';
+const MOVED_AI_EDGES_MIGRATION = '20261228200000_allow_moved_ai_edges.ts';
+const MOVED_AI_EDGES_REFUSED =
+  'moved AI edges drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
 
 const DOMAIN_TABLES = [
   'account_deletion',
@@ -853,6 +856,81 @@ describe('migration reversibility', () => {
       await migrator.up();
       expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await derivedSchema()).toStrictEqual(schemaBefore);
+    } finally {
+      await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
+      await migrator.up();
+    }
+  });
+
+  it('reverts the live-only AI relationship key only with the study-data opt-in once a relationship has moved to another node; the live one and its suggestion stay', async () => {
+    const userId = await seedStudyData();
+    const migrator = createMigrator(db);
+    const suggestionKey = async () =>
+      (
+        await db.query<{ indexdef: string }>(
+          `SELECT indexdef FROM pg_indexes WHERE indexname = 'study_edge_suggestion_key'`,
+          { type: QueryTypes.SELECT },
+        )
+      ).map((row) => /WHERE (.*)$/.exec(row.indexdef)?.[1]);
+    const edges = () =>
+      db.query<{ type: string; live: boolean; accepted: boolean }>(
+        `SELECT e.type, e.deleted_at IS NULL AS live, s.accepted_edge_id = e.id AS accepted
+           FROM study_edge e JOIN ai_suggestion s ON s.id = e.suggestion_id
+          WHERE e.owner_id = $1 ORDER BY live`,
+        { bind: [userId], type: QueryTypes.SELECT },
+      );
+    try {
+      const live = await suggestionKey();
+      expect(live).toStrictEqual(['((suggestion_id IS NOT NULL) AND (deleted_at IS NULL))']);
+      // Nothing moved yet: no opt-in is needed.
+      await migrator.down({ to: MOVED_AI_EDGES_MIGRATION });
+      expect(await suggestionKey()).toStrictEqual(['(suggestion_id IS NOT NULL)']);
+      await migrator.up();
+      const before = await recordedMigrations(db);
+      expect(before.at(-1)).toBe(MOVED_AI_EDGES_MIGRATION);
+
+      // An accepted suggestion whose relationship was removed with its node and made again.
+      await db.query(
+        `WITH pair AS (
+           SELECT p.study_id, p.owner_id, p.id AS source, q.id AS target
+             FROM study_node p JOIN study_node q ON q.study_id = p.study_id AND q.type = 'question'
+            WHERE p.owner_id = $1 AND p.type = 'scripture'
+         ), job AS (
+           INSERT INTO ai_job (study_id, owner_id, capability, request_key, basis_revision, consent_version)
+           SELECT study_id, owner_id, 'relationships', gen_random_uuid()::text, 1, 'v1' FROM pair
+           RETURNING id
+         ), ids AS (SELECT gen_random_uuid() AS removed, gen_random_uuid() AS moved),
+         suggestion AS (
+           INSERT INTO ai_suggestion (study_id, owner_id, job_id, capability, status, source_node_id,
+             target_node_id, edge_type, proposal_json, signature, basis_content_revision,
+             dependency_versions, model_id, prompt_version, decided_at, decided_by, accepted_edge_id)
+           SELECT study_id, owner_id, job.id, 'relationships', 'accepted', source, target, 'explains',
+                  '{}', 'sig', 1, '{}', 'fake', 'p', now(), owner_id, ids.removed
+             FROM pair, job, ids
+           RETURNING id
+         )
+         INSERT INTO study_edge (id, study_id, owner_id, source_node_id, target_node_id, type, origin,
+           suggestion_id, accepted_by, deleted_at)
+         SELECT ids.removed, study_id, owner_id, source, target, 'explains', 'ai', suggestion.id,
+                owner_id, now() FROM pair, ids, suggestion
+         UNION ALL
+         SELECT ids.moved, study_id, owner_id, source, target, 'explains', 'ai', suggestion.id,
+                owner_id, NULL FROM pair, ids, suggestion`,
+        { bind: [userId] },
+      );
+      const refused = await migrator.down().catch((e: unknown) => e);
+      expect((refused as { cause?: unknown }).cause).toMatchObject({
+        message: MOVED_AI_EDGES_REFUSED,
+        parent: expect.objectContaining({ code: '23000' }),
+      });
+      expect(await recordedMigrations(db)).toStrictEqual(before);
+      expect(await edges()).toHaveLength(2);
+
+      await withStudyDataDropAllowed(() => migrator.down());
+      expect(await edges()).toStrictEqual([{ type: 'explains', live: true, accepted: true }]);
+      expect(await suggestionKey()).toStrictEqual(['(suggestion_id IS NOT NULL)']);
+      await migrator.up();
+      expect(await suggestionKey()).toStrictEqual(live);
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
       await migrator.up();

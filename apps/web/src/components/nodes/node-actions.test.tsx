@@ -273,8 +273,8 @@ describe('node detail actions', () => {
       'Observation · You · Textual observation Paul appeals',
       'Observation',
     );
-    fireEvent.click(within(detail).getByRole('button', { name: 'Delete item…' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete this item?' });
+    fireEvent.click(within(detail).getByRole('button', { name: 'Delete node…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Delete this node?' });
     expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(textOf(dialog)).toContain('Its 1 relationship is removed with it.'));
     expect(textOf(dialog)).toContain(
@@ -379,7 +379,7 @@ describe('node detail actions', () => {
       }),
     );
     renderWithQuery(<NodesSection study={STUDY} onReload={() => Promise.resolve()} />);
-    fireEvent.click(await screen.findByRole('button', { name: 'Deleted items' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Deleted nodes' }));
     fireEvent.click(
       await screen.findByRole('button', { name: 'Restore Observation: Paul appeals' }),
     );
@@ -423,7 +423,7 @@ describe('node detail actions', () => {
       NODE_ACTION_COPY.mark,
       NODE_ACTION_COPY.unmark,
       'Duplicate Observation',
-      'Delete item…',
+      'Delete node…',
     ]) {
       expect(within(detail).queryByRole('button', { name })).toBeNull();
     }

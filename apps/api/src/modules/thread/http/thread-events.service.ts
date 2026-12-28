@@ -245,7 +245,7 @@ export class ThreadEventsService {
   private displayRef(ref: ThreadRef | null, labels: Labels): DisplayRef | null {
     if (!ref) return null;
     const node = ref.kind === 'node' ? labels.nodes.get(ref.id) : undefined;
-    return node ? { ...ref, noun: NOUNS[node.type] ?? 'an item' } : ref;
+    return node ? { ...ref, noun: NOUNS[node.type] ?? 'a node' } : ref;
   }
 
   private toItem(row: StudyEvent, labels: Labels): StudyEventItem {

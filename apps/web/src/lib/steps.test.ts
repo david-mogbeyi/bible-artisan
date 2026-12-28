@@ -7,7 +7,7 @@ const node = (id: string, minute: number, type: NodeSummary['type'] = 'question'
   id,
   type,
   origin: 'user',
-  label: `Item ${id}`,
+  label: `Node ${id}`,
   status: null,
   observationKind: null,
   referenceId: null,

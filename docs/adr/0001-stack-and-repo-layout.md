@@ -847,6 +847,26 @@ The user asked for the usual account settings: changing the password and the ema
 
 **Preferences.** `GET` and `PUT /v1/me/preferences` hold the display name, time zone, Scripture text size and the translation the Bible opens in. They are columns on `user`, one per choice, saved together under `preferences_revision`. A null time zone means the browser's, so times stay right when the user travels; the `UTC` every account used to be given meant nothing was chosen, and became null. The web app asks for them alongside the session and waits for both, so no page opens in one translation or size and then changes. If they can't be loaded it opens with the defaults.
 
+## Addendum (2026-12-28): changing a node's type
+
+PRD section 12 keeps types fixed: "conversion creates a new node with a derived-from link". "Change to…" does that in one request, `POST /v1/studies/:studyId/nodes/:nodeId/convert` with the node's revision, the new type and its content, and `keepOriginal`.
+
+**Replacing (`keepOriginal: false`).** The original is deleted as `DELETE` does. Its relationships, node notes and canvas place move to the new node, which also joins its branches. Relationships that must point to a question do not move to another type; the response names them and the web app says so before and after. The derived-from link is stored deleted with the original, so restoring the original shows it. The removal comes first, so a study at its node or relationship cap can still change a type.
+
+**Keeping (`keepOriginal: true`).** The original is untouched and the new node is linked to it as derived from it. The web app suggests this whenever the new node does not carry the original's words, so nothing written is hidden by default.
+
+**What does not carry over.** The new node starts with its type's first status, without "Established by me" and without earlier versions. A main question that is changed leaves the study without one. Mentions in notes keep naming the original. Text that came from AI keeps its AI origin.
+
+**Events.** One created event, with `convertedFromNodeId`, `convertedFromType` and counts beside its own keys, so the thread says "Changed a thought into…".
+
+**Undo.** `POST …/restore` takes `inPlaceOf: { nodeId, expectedRevision }`: that node is deleted, and its notes and the relationships and branches it gained since the change move to the restored one, in the same transaction. A relationship the restored node can't have stays deleted with the other and is named in `replaced.unmovedEdges`. It does not set the main question again.
+
+**Relationships of deleted nodes.** One that was removed with a node deleted earlier gets a copy on the new node, deleted with that same node, so restoring that node connects it to whichever of the two is live.
+
+**Schema.** `study_edge_suggestion_key` counts live edges only, because an accepted AI relationship that moves is a new edge from the same suggestion. `down` is refused once such copies exist, unless `ALLOW_STUDY_DATA_DROP=1`, which removes them.
+
+**Words.** The app calls these "nodes", at the user's request; it said "items" before. The design system says so.
+
 ## Notes
 
 - **TypeScript is pinned to 6.0.x, not 7.x.** TypeScript 7 is the native (Go) compiler, and `typescript-eslint` 8.x supports `<6.1`. Revisit when type-aware lint supports 7.
