@@ -901,6 +901,20 @@ The app emails the user when their password or email changes, when someone signs
 - **New device** means a device label this account has no session for, so a second "Chrome on Mac" is not noticed.
 - **Reminders** stop after five weeks without any work.
 
+## Addendum (2026-12-28): two-step sign-in
+
+Optional. With it on, signing in takes the password and a code from an authenticator app (TOTP, RFC 6238: SHA-1, 6 digits, 30 seconds, one step of clock drift either way), or one of ten recovery codes. It uses `node:crypto`; the web app draws the QR code itself with `uqr` (MIT, no dependencies), so the secret goes to no other service.
+
+- **Routes.** `POST /v1/me/two-step/start` (password) gives a new secret; `PUT /v1/me/two-step` (first code) turns it on and answers with the recovery codes, the only time they are readable. `DELETE /v1/me/two-step` and `POST /v1/me/two-step/recovery-codes` need the password and a code. `POST /v1/auth/password/sign-in` takes the code as an optional field: the right password without one is 422 `TWO_STEP_REQUIRED`, and the web app sends both again with the code. No half-signed-in state is kept.
+- **Turning it on signs out every other device.** They got in with the password alone. A sign-in and turning it on both lock the user's row, so none slips in between.
+- **The secret** has to be read back, so it is encrypted, not hashed: AES-256-GCM under `TWO_STEP_KEY`, bound to the user's id. **Production without `TWO_STEP_KEY` does not offer two-step sign-in.** Losing or replacing the key leaves people who had it on with their recovery codes only.
+- **A code works once.** `last_used_step` only moves forward, in one conditional update. A recovery code has 60 random bits, is stored as a SHA-256 hash and is deleted when used.
+- **Guessing.** Five codes in 15 minutes for an account, then 429, on every route that takes a code. The count is separate from the password's, because the right password clears that one and the guesser has it.
+- **An emailed code does not get round it.** Choosing a new password with one saves the password and ends the sessions, but opens none (204) unless that device was already signed in to the account.
+- **Only with a confirmed email.** Signing up does not prove an email, and its owner must be able to take back an account someone else opened with it by choosing a new password. Two-step sign-in would stop them.
+- **Losing both** the phone and the recovery codes locks the owner out, on purpose. An operator who is sure who is asking can delete their `user_two_step` row.
+- Turning it on or off is emailed, like a changed password.
+
 ## Notes
 
 - **TypeScript is pinned to 6.0.x, not 7.x.** TypeScript 7 is the native (Go) compiler, and `typescript-eslint` 8.x supports `<6.1`. Revisit when type-aware lint supports 7.

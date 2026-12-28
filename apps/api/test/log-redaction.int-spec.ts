@@ -26,6 +26,7 @@ import { createAppLogger } from '../src/modules/observability/logger';
 import { OperationalAlertsService } from '../src/modules/observability/operational-alerts.service';
 import { RequestMetricsFlusher } from '../src/modules/observability/request-metrics-flusher.service';
 import { createTestApp } from './app';
+import { codeAt, fromBase32 } from './support/authenticator';
 import { envelope, NOT_FOUND, UNAUTHENTICATED } from './support/envelopes';
 import { MutationProbeModule } from './support/mutation-probe';
 import { OwnerIsolationProbeModule } from './support/owner-isolation-probe';
@@ -365,6 +366,17 @@ describe('content-redacted operational logs', () => {
         '/v1/me/email',
         { challengeId: track(randomUUID()), code: '482913', password: secret('password') },
       ],
+      ['post', '/v1/me/two-step/start', { password: secret('password') }],
+      [
+        'delete',
+        '/v1/me/two-step',
+        { password: secret('password'), code: track(`sentinel-${randomUUID().slice(0, 8)}`) },
+      ],
+      [
+        'post',
+        '/v1/me/two-step/recovery-codes',
+        { password: secret('password'), code: track(`sentinel-${randomUUID().slice(0, 8)}`) },
+      ],
     ] as const;
     for (const [method, route, body] of attempts) {
       const res = await withPrivateChannels(http()[method](`${route}${query()}`), cookie).send(
@@ -381,6 +393,49 @@ describe('content-redacted operational logs', () => {
       { method: 'DELETE', route: '/v1/me/devices/:deviceId', status: 404 },
       { errorType: 'NotFoundError', body: NOT_FOUND },
     );
+  });
+
+  it('logs two-step sign-in without the setup key, codes or recovery codes', async () => {
+    const email = track(`sentinel-${randomUUID()}@example.test`);
+    otpEmails.push(email);
+    const password = secret('password');
+    const signedUp = await http().post('/v1/auth/password/sign-up').send({ email, password });
+    const session = track(
+      /^ba_session=([^;]+)/.exec(String(signedUp.headers['set-cookie']))?.[1] ?? 'no-cookie',
+    );
+    await User.update({ authSubject: `test-${email}` }, { where: { normalizedEmail: email } });
+    const send = (method: 'post' | 'put', route: string, body: object): Test =>
+      withPrivateChannels(http()[method](route), session).send(body);
+
+    const started = await send('post', '/v1/me/two-step/start', { password });
+    const { secret: setupKey, uri } = started.body as { secret: string; uri: string };
+    track(setupKey);
+    track(uri);
+    await expectLogged(started, { method: 'POST', route: '/v1/me/two-step/start', status: 200 });
+
+    const refused = {
+      errorType: 'TwoStepError',
+      body: envelope({
+        code: 'TWO_STEP_INVALID',
+        message: 'The code is not correct or was already used',
+      }),
+    };
+    const typed = track(`sentinel-${randomUUID().slice(0, 8)}`);
+    const wrong = await send('put', '/v1/me/two-step', { code: typed });
+    await expectLogged(wrong, { method: 'PUT', route: '/v1/me/two-step', status: 422 }, refused);
+    const on = await send('put', '/v1/me/two-step', {
+      code: track(codeAt(fromBase32(setupKey))),
+    });
+    const { recoveryCodes } = on.body as { recoveryCodes: string[] };
+    recoveryCodes.forEach(track);
+    await expectLogged(on, { method: 'PUT', route: '/v1/me/two-step', status: 200 });
+
+    const route = '/v1/auth/password/sign-in';
+    const wrongSignIn = await send('post', route, { email, password, code: typed });
+    await expectLogged(wrongSignIn, { method: 'POST', route, status: 422 }, refused);
+    const signedIn = await send('post', route, { email, password, code: recoveryCodes[0] });
+    track(/^ba_session=([^;]+)/.exec(String(signedIn.headers['set-cookie']))?.[1] ?? 'no-cookie');
+    await expectLogged(signedIn, { method: 'POST', route, status: 200 });
   });
 
   it('logs OTP validation failures without the submitted values', async () => {

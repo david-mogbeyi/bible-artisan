@@ -136,6 +136,22 @@ export class OtpError extends Error {
   }
 }
 
+const TWO_STEP_MESSAGES = {
+  TWO_STEP_REQUIRED: 'Enter a code from your authenticator app',
+  TWO_STEP_INVALID: 'The code is not correct or was already used',
+  TWO_STEP_ALREADY_ON: 'Two-step sign-in is already on',
+  TWO_STEP_NOT_STARTED: 'Two-step sign-in is not set up',
+  EMAIL_NOT_CONFIRMED: 'Confirm your email first',
+};
+
+/** Two-step sign-in needs, or refused, a code. Fixed messages, 422 like `OtpError`. */
+export class TwoStepError extends Error {
+  constructor(readonly code: keyof typeof TWO_STEP_MESSAGES) {
+    super(TWO_STEP_MESSAGES[code]);
+    this.name = 'TwoStepError';
+  }
+}
+
 /**
  * The email and password do not sign anyone in. One message for a wrong password, an unknown email
  * and an account without a password, never naming which. 422 like `OtpError`: a 401 means "this

@@ -91,6 +91,34 @@ const ROUTES: Record<string, Access> = {
       test: "confirms only the signed-in user's own email",
     },
   },
+  'POST /v1/me/two-step/start': {
+    access: 'private',
+    crossUserTest: {
+      file: 'two-step.int-spec.ts',
+      test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
+  'PUT /v1/me/two-step': {
+    access: 'private',
+    crossUserTest: {
+      file: 'two-step.int-spec.ts',
+      test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
+  'DELETE /v1/me/two-step': {
+    access: 'private',
+    crossUserTest: {
+      file: 'two-step.int-spec.ts',
+      test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
+  'POST /v1/me/two-step/recovery-codes': {
+    access: 'private',
+    crossUserTest: {
+      file: 'two-step.int-spec.ts',
+      test: 'sets up, uses and turns off two-step sign-in for the signed-in user alone',
+    },
+  },
   'DELETE /v1/me/devices': {
     access: 'private',
     crossUserTest: {

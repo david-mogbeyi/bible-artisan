@@ -281,6 +281,7 @@ describe('account settings', () => {
     expect(listed.body).toStrictEqual({
       emailConfirmed: false,
       hasPassword: true,
+      twoStep: { available: true, enabled: false, recoveryCodesLeft: 0 },
       devices: [
         device('Firefox on Windows', false),
         device('Firefox on Windows', true),
@@ -319,6 +320,7 @@ describe('account settings', () => {
     const cookie = cookieOf(reset);
     expect((await call('get', '/v1/me/security', cookie)).body).toMatchObject({
       hasPassword: false,
+      twoStep: { available: true, enabled: false, recoveryCodesLeft: 0 },
     });
     const res = await call('put', '/v1/me/password', cookie, {
       currentPassword: PASSWORD,

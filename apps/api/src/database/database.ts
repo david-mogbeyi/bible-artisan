@@ -11,6 +11,8 @@ import { StudyAiSetting } from './models/study-ai-setting.model';
 import { AuthChallenge } from './models/auth-challenge.model';
 import { AuthSession } from './models/auth-session.model';
 import { UserPassword } from './models/user-password.model';
+import { UserRecoveryCode } from './models/user-recovery-code.model';
+import { UserTwoStep } from './models/user-two-step.model';
 import { BibleBook } from './models/bible-book.model';
 import { BibleEdition } from './models/bible-edition.model';
 import { BibleSuperscription } from './models/bible-superscription.model';
@@ -95,6 +97,8 @@ export function createDatabase(
       AuthChallenge,
       AuthSession,
       UserPassword,
+      UserTwoStep,
+      UserRecoveryCode,
       MutationReceipt,
       BibleEdition,
       BibleBook,

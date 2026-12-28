@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type MeResponse,
   passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
@@ -23,6 +24,8 @@ const ERROR_COPY: Record<string, string> = {
   OTP_INVALID: "That code isn't right. Check the email and try again.",
   OTP_EXPIRED: 'That code has expired or was already used. Request a new code.',
   OTP_ATTEMPTS_EXHAUSTED: 'Too many attempts for this code. Request a new code.',
+  TWO_STEP_INVALID:
+    "That code isn't right, or was already used. Wait for the app to show a new one, or use a recovery code.",
   RATE_LIMITED: 'Please wait before requesting another code.',
   VALIDATION: 'Check what you entered and try again.',
 };
@@ -45,14 +48,18 @@ function secondsUntil(at: number | null, now: number): number {
   return at === null ? 0 : Math.max(0, Math.ceil((at - now) / 1000));
 }
 
-/** `forgot` asks for the email; `reset` takes the code sent to it and the new password. */
-type Mode = 'sign-in' | 'sign-up' | 'forgot' | 'reset';
+/**
+ * `forgot` asks for the email; `reset` takes the code sent to it and the new password. `two-step`
+ * comes after the right password, for an account that also wants a code from an authenticator app.
+ */
+type Mode = 'sign-in' | 'sign-up' | 'forgot' | 'reset' | 'two-step';
 
 const TITLES: Record<Mode, string> = {
   'sign-in': 'Sign in',
   'sign-up': 'Create an account',
   forgot: 'Forgot your password?',
   reset: 'Choose a new password',
+  'two-step': 'Enter your code',
 };
 
 /**
@@ -110,6 +117,14 @@ export function SignInForm() {
     setNotice(null);
   }
 
+  /** Keeps the password: it is sent again with the code. */
+  function askForTwoStepCode(message: string | null) {
+    setMode('two-step');
+    setCode('');
+    setError(null);
+    setNotice(message);
+  }
+
   function fail(message: string) {
     setNotice(null);
     setError(message);
@@ -117,21 +132,28 @@ export function SignInForm() {
   }
 
   const enter = useMutation({
-    mutationFn: () => {
+    mutationFn: (): Promise<MeResponse | undefined> => {
       if (mode === 'sign-up') return createAccount(email, password);
       if (mode === 'reset') return resetPassword(challengeId, code, password);
-      return signIn(email, password);
+      return signIn(email, password, mode === 'two-step' ? code : undefined);
     },
     onSuccess: (me) => {
+      // The new password is saved, but two-step sign-in wants a code before signing in.
+      if (!me) return askForTwoStepCode('Your new password is saved.');
       queryClient.setQueryData(ME_QUERY_KEY, me);
       router.replace(safeNext(searchParams.get('next')));
     },
-    onError: (err) =>
+    onError: (err) => {
+      if (err instanceof ApiError && err.code === 'TWO_STEP_REQUIRED') {
+        askForTwoStepCode(null);
+        return;
+      }
       fail(
         err instanceof ApiError && err.code === 'RATE_LIMITED'
           ? waitMessage(err.retryAfterSeconds ?? 60, mode)
           : messageFor(err),
-      ),
+      );
+    },
   });
 
   const send = useMutation({
@@ -174,7 +196,11 @@ export function SignInForm() {
         ? passwordSignUpRequestSchema.safeParse({ email, password })
         : mode === 'reset'
           ? passwordResetRequestSchema.safeParse({ challengeId, code, password })
-          : passwordSignInRequestSchema.safeParse({ email, password });
+          : passwordSignInRequestSchema.safeParse({
+              email,
+              password,
+              code: mode === 'two-step' ? code : undefined,
+            });
     if (checked.success) enter.mutate();
     else fail(`${checked.error.issues[0]?.message ?? ERROR_COPY.VALIDATION}.`);
   }
@@ -216,7 +242,30 @@ export function SignInForm() {
           {mode === 'forgot' ? (
             <p>We&apos;ll email you a code to choose a new password with.</p>
           ) : null}
-          {mode === 'reset' ? (
+          {mode === 'two-step' ? (
+            <div className="flex flex-col gap-1.5">
+              <label htmlFor={ids.code} className="font-medium">
+                Code
+              </label>
+              <input
+                ref={firstFieldRef}
+                id={ids.code}
+                name="code"
+                autoComplete="one-time-code"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-describedby={ids.sent}
+                required
+                value={code}
+                onChange={(event) => setCode(event.target.value)}
+                className="tracking-widest"
+              />
+              <p id={ids.sent} className="text-sm text-muted">
+                Open your authenticator app for the 6 digits. If you don&apos;t have it, enter one
+                of your recovery codes.
+              </p>
+            </div>
+          ) : mode === 'reset' ? (
             <>
               <p id={ids.sent}>Enter the code sent to {email}.</p>
               {/* Tells a password manager whose new password this is. */}
@@ -265,7 +314,7 @@ export function SignInForm() {
               />
             </div>
           )}
-          {mode === 'forgot' ? null : (
+          {mode === 'forgot' || mode === 'two-step' ? null : (
             <PasswordField
               isNew={mode !== 'sign-in'}
               label={mode === 'reset' ? 'New password' : 'Password'}

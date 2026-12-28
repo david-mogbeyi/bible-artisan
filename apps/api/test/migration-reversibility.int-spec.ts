@@ -90,6 +90,7 @@ const PICTURES_REFUSED =
   'node picture drop refused: pictures are stored (set ALLOW_STUDY_DATA_DROP=1)';
 /** The password sign-in migration: a password can be chosen again, so its `down` needs no opt-in. */
 const PASSWORD_MIGRATION = '20261228160000_create_user_password.ts';
+const TWO_STEP_MIGRATION = '20261228220000_create_user_two_step.ts';
 const MOVED_AI_EDGES_MIGRATION = '20261228200000_allow_moved_ai_edges.ts';
 const MOVED_AI_EDGES_REFUSED =
   'moved AI edges drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
@@ -113,6 +114,7 @@ const DOMAIN_TABLES = [
   'node_version_evidence',
   'note',
   'note_version',
+  'notification_email',
   'scripture_reference',
   'study',
   'study_ai_setting',
@@ -130,6 +132,8 @@ const DOMAIN_TABLES = [
   'tag',
   'user',
   'user_password',
+  'user_recovery_code',
+  'user_two_step',
 ];
 
 async function publicTables(db: Database, names: string[]): Promise<string[]> {
@@ -420,6 +424,39 @@ describe('migration reversibility', () => {
       expect(await checks()).toStrictEqual(checksBefore);
     } finally {
       await migrator.up();
+    }
+  });
+
+  it('reverts two-step sign-in while its emails wait to be sent, dropping only those', async () => {
+    const migrator = createMigrator(db);
+    const [user] = await db.query<{ id: string }>(
+      `WITH u AS (
+         INSERT INTO "user" (normalized_email) VALUES ('two-step@example.test') RETURNING id
+       ), n AS (
+         INSERT INTO notification_email (user_id, kind, recipient)
+         SELECT u.id, k, 'two-step@example.test'
+           FROM u, unnest(ARRAY['two_step_on', 'two_step_off', 'password_changed']) k
+       )
+       SELECT id FROM u`,
+      { type: QueryTypes.SELECT },
+    );
+    try {
+      await migrator.down({ to: TWO_STEP_MIGRATION });
+      expect(await publicTables(db, ['user_two_step', 'user_recovery_code'])).toStrictEqual([]);
+      expect(
+        await db.query('SELECT kind FROM notification_email WHERE user_id = $1', {
+          bind: [user?.id],
+          type: QueryTypes.SELECT,
+        }),
+      ).toStrictEqual([{ kind: 'password_changed' }]);
+      await migrator.up();
+      expect(await publicTables(db, ['user_two_step', 'user_recovery_code'])).toStrictEqual([
+        'user_recovery_code',
+        'user_two_step',
+      ]);
+    } finally {
+      await migrator.up();
+      await db.query('DELETE FROM "user" WHERE id = $1', { bind: [user?.id] });
     }
   });
 

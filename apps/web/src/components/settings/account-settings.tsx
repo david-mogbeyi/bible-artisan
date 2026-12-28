@@ -11,10 +11,8 @@ import {
 } from '@bible-artisan/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, type Ref, useEffect, useId, useRef, useState } from 'react';
-import type { z } from 'zod';
-import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
+import { ProblemAlert } from '@/components/bible/problem-alert';
 import { PasswordField } from '@/components/password-field';
-import { ApiError } from '@/lib/api-client';
 import {
   changeEmail,
   changePassword,
@@ -28,32 +26,14 @@ import {
   startOtp,
 } from '@/lib/auth';
 import { dateFormat } from '@/lib/dates';
+import { same, Setting, SettingForm, useFirstField } from './setting-form';
+import { TwoStepSetting } from './two-step-setting';
 
-const same = (text: string): ProblemCopy => ({ notFound: text, refused: text, unavailable: text });
 const LOAD_COPY = same("Couldn't load how you sign in.");
 const DEVICE_COPY = same("Couldn't sign that device out.");
 const DEVICES_COPY = same("Couldn't sign your other devices out.");
-const FORM_COPY = same("Couldn't save that change.");
 
-/** Refusals said in fixed copy (the server's message is never shown). */
-const REFUSALS: Record<string, string> = {
-  INVALID_CREDENTIALS: "That isn't your current password.",
-  EMAIL_TAKEN: "There's already an account with that email.",
-  OTP_INVALID: "That code isn't right. Check the latest email and try again.",
-  OTP_EXPIRED: 'That code has expired or was already used. Send a new code.',
-  OTP_ATTEMPTS_EXHAUSTED: 'Too many attempts for this code. Send a new code.',
-};
-
-function refusal(error: unknown): string | undefined {
-  if (!(error instanceof ApiError)) return undefined;
-  if (error.code === 'RATE_LIMITED') {
-    const minutes = Math.ceil((error.retryAfterSeconds ?? 60) / 60);
-    return `Too many tries. Wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, then try again.`;
-  }
-  return REFUSALS[error.code ?? ''];
-}
-
-type Open = 'confirm' | 'email' | 'password' | 'forgot' | null;
+type Open = 'confirm' | 'email' | 'password' | 'forgot' | 'two-step' | null;
 
 /**
  * How the account signs in: its email, its password and the devices it is signed in on. One form is
@@ -64,6 +44,8 @@ export function AccountSettings({ me }: { me: MeResponse }) {
   const queryClient = useQueryClient();
   const security = useQuery({ queryKey: SECURITY_QUERY_KEY, queryFn: fetchSecurity });
   const [open, setOpen] = useState<Open>(null);
+  /** Recovery codes are on their way or on the page: nothing here may close them. */
+  const [held, setHeld] = useState(false);
   const [notice, setNotice] = useState('');
   const noticeRef = useRef<HTMLParagraphElement>(null);
 
@@ -74,6 +56,7 @@ export function AccountSettings({ me }: { me: MeResponse }) {
   /** The form is gone, and the focus was in it: it goes to the line that says what happened. */
   function done(message: string) {
     setOpen(null);
+    setHeld(false);
     setNotice(message);
     noticeRef.current?.focus();
     void queryClient.invalidateQueries({ queryKey: SECURITY_QUERY_KEY });
@@ -98,7 +81,11 @@ export function AccountSettings({ me }: { me: MeResponse }) {
       <Setting
         title="Email"
         value={me.email}
-        action={open === 'email' ? null : { label: 'Change email', onClick: () => show('email') }}
+        action={
+          open === 'email'
+            ? null
+            : { label: 'Change email', onClick: () => show('email'), disabled: held }
+        }
       >
         {unconfirmed && open !== 'confirm' && open !== 'email' ? (
           <div className="panel flex flex-wrap items-center justify-between gap-3 px-3 py-2">
@@ -144,6 +131,7 @@ export function AccountSettings({ me }: { me: MeResponse }) {
             : {
                 label: hasPassword ? 'Change password' : 'Choose a password',
                 onClick: () => show(hasPassword ? 'password' : 'forgot'),
+                disabled: held,
               }
         }
       >
@@ -163,6 +151,19 @@ export function AccountSettings({ me }: { me: MeResponse }) {
         ) : null}
       </Setting>
 
+      {security.data?.twoStep.available || security.data?.twoStep.enabled ? (
+        <TwoStepSetting
+          status={security.data.twoStep}
+          hasPassword={hasPassword}
+          emailConfirmed={!unconfirmed}
+          open={open === 'two-step'}
+          onOpen={() => show('two-step')}
+          onHold={setHeld}
+          onCancel={cancel}
+          onDone={done}
+        />
+      ) : null}
+
       {security.isError ? (
         <ProblemAlert
           error={security.error}
@@ -173,112 +174,6 @@ export function AccountSettings({ me }: { me: MeResponse }) {
       {security.data ? <Devices devices={security.data.devices} onDone={done} /> : null}
     </section>
   );
-}
-
-function Setting({
-  title,
-  value,
-  action,
-  children,
-}: {
-  title: string;
-  value: string;
-  action: { label: string; onClick: () => void } | null;
-  children?: ReactNode;
-}) {
-  return (
-    <div className="flex flex-col gap-3 border-t border-line pt-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="text-base font-semibold">{title}</h3>
-          <p className="break-words text-muted">{value}</p>
-        </div>
-        {action ? (
-          <button type="button" className="btn btn-sm" onClick={action.onClick}>
-            {action.label}
-          </button>
-        ) : null}
-      </div>
-      {children}
-    </div>
-  );
-}
-
-/** A form's fields, its error (an alert that takes the focus) and its buttons. */
-function SettingForm<T>({
-  label,
-  schema,
-  values,
-  send,
-  onDone,
-  onCancel,
-  submit,
-  children,
-}: {
-  label: string;
-  schema: z.ZodType<T>;
-  /** What is typed so far; checked with the schema the API uses before it is sent. */
-  values: unknown;
-  send: (body: T) => Promise<void>;
-  onDone?: () => void;
-  onCancel: () => void;
-  submit: { idle: string; busy: string };
-  children: ReactNode;
-}) {
-  const [invalid, setInvalid] = useState<string | null>(null);
-  const errorRef = useRef<HTMLParagraphElement>(null);
-  const sending = useMutation({ mutationFn: send, onSuccess: () => onDone?.() });
-  const message = invalid ?? (sending.isError ? refusal(sending.error) : undefined);
-
-  // Every refusal moves the focus, a second identical one too.
-  useEffect(() => {
-    if (message) errorRef.current?.focus();
-  }, [message, sending.failureCount, sending.submittedAt]);
-
-  return (
-    <form
-      aria-label={label}
-      noValidate
-      className="flex max-w-[26rem] flex-col gap-4"
-      onSubmit={(event) => {
-        event.preventDefault();
-        if (sending.isPending) return;
-        const checked = schema.safeParse(values);
-        if (checked.success) {
-          setInvalid(null);
-          sending.mutate(checked.data);
-        } else setInvalid(`${checked.error.issues[0]?.message ?? 'Check what you entered'}.`);
-      }}
-    >
-      {message ? (
-        <p ref={errorRef} role="alert" tabIndex={-1} className="panel px-3 py-2 text-ink">
-          {message}
-        </p>
-      ) : sending.isError ? (
-        <ProblemAlert error={sending.error} copy={FORM_COPY} />
-      ) : null}
-      {children}
-      <div className="flex flex-wrap gap-3">
-        <button
-          type="submit"
-          aria-disabled={sending.isPending ? true : undefined}
-          className="btn btn-primary btn-sm"
-        >
-          {sending.isPending ? submit.busy : submit.idle}
-        </button>
-        <button type="button" className="btn btn-sm" onClick={onCancel}>
-          Cancel
-        </button>
-      </div>
-    </form>
-  );
-}
-
-/** Puts the focus in a form's first field when the form appears. */
-function useFirstField(): Ref<HTMLInputElement> {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => ref.current?.focus(), []);
-  return ref;
 }
 
 function CodeField({
