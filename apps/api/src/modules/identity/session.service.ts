@@ -72,6 +72,12 @@ export class SessionService {
     return { sessionId: session.id, userId: session.userId };
   }
 
+  /** Whether a session that `resolve` found is still not revoked. */
+  async isLive(sessionId: string, transaction: Transaction): Promise<boolean> {
+    const where = { id: sessionId, revokedAt: null };
+    return (await AuthSession.count({ where, transaction })) > 0;
+  }
+
   /** Revokes every live session of the user (BIB-48: account deletion signs out everywhere). */
   async revokeAll(userId: string, transaction: Transaction, now: Date = new Date()): Promise<void> {
     await AuthSession.update(

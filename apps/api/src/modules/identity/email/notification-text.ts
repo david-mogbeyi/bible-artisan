@@ -49,7 +49,7 @@ export function notificationText(
       return {
         subject: 'Two-step sign-in is off',
         text: paragraphs(
-          'Signing in to your Bible Artisan account now takes only your password.',
+          'Signing in to your Bible Artisan account no longer takes a code from an authenticator app.',
           "If you turned it off, there's nothing to do.",
           `If you didn't, change your password now at ${webUrl}/settings.${help}`,
         ),
@@ -63,13 +63,22 @@ export function notificationText(
           `If you didn't, choose a new password now with "Forgot password?" at ${webUrl}/sign-in. That disconnects it too.${help}`,
         ),
       };
+    case 'google_disconnected':
+      return {
+        subject: 'Google sign-in was disconnected',
+        text: paragraphs(
+          'Your Google account can no longer sign in to your Bible Artisan account. Choosing a new password with an emailed code does this too.',
+          `Sign in with your email and password. To use Google again, connect it at ${webUrl}/settings first.`,
+          `If this wasn't you, choose a new password now with "Forgot password?" at ${webUrl}/sign-in.${help}`,
+        ),
+      };
     case 'new_sign_in':
       return {
         subject: 'New sign-in to Bible Artisan',
         text: paragraphs(
           `Your Bible Artisan account was signed in to on ${deviceLabel ?? 'a new device'}.`,
           "If that was you, there's nothing to do.",
-          `If it wasn't, change your password at ${webUrl}/settings. That signs out every other device.`,
+          `If it wasn't, choose a new password with "Forgot password?" at ${webUrl}/sign-in. That signs out every other device and disconnects Google.`,
           'You can turn these emails off in Settings.',
         ),
       };

@@ -25,7 +25,7 @@ import { parseBody } from '../../../common/validation/parse-body';
 import { ENV } from '../../../config/config.module';
 import type { Env } from '../../../config/env';
 import { correlationIdOf, errorTypeOf } from '../../observability/correlation';
-import { CurrentUserId } from '../current-user.decorator';
+import { CurrentSessionId, CurrentUserId } from '../current-user.decorator';
 import { deviceLabel } from '../device-label';
 import { PasswordAuthService } from '../password-auth.service';
 import { Public } from '../public.decorator';
@@ -110,7 +110,7 @@ export class GoogleController {
         // Still the same user: they may have signed out, or in as someone else, on the way.
         const session = presentedToken ? await this.sessions.resolve(presentedToken) : null;
         if (session?.userId !== flow.userId) throw new GoogleRefusal('failed');
-        await this.auth.connect(flow.userId, identity);
+        await this.auth.connect(session, identity);
         return this.page('/settings', { google: 'connected' });
       }
       const { token } = await this.auth.signIn(identity, {
@@ -148,13 +148,17 @@ export class GoogleController {
     return { url: this.begin('/settings', userId, res) };
   }
 
-  /** Needs the password, so an account always keeps a way in. */
+  /** Needs the password, so an account always keeps a way in. Signs every other device out. */
   @Delete('me/google')
   @HttpCode(204)
-  async disconnect(@CurrentUserId() userId: string, @Body() body: unknown): Promise<void> {
+  async disconnect(
+    @CurrentUserId() userId: string,
+    @CurrentSessionId() sessionId: string,
+    @Body() body: unknown,
+  ): Promise<void> {
     const { password } = parseBody(disconnectGoogleRequestSchema, body);
     await this.passwords.verifyOwn(userId, password);
-    await this.auth.disconnect(userId);
+    await this.auth.disconnect(userId, sessionId);
   }
 
   private begin(next: string, userId: string | null, res: HeaderResponse): string {

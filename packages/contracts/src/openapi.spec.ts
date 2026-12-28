@@ -213,7 +213,7 @@ describe('buildOpenApiDocument', () => {
       },
       '/me/google': {
         delete: account(
-          PASSWORD_AGAIN,
+          ['signs out every other device', ...PASSWORD_AGAIN],
           { 204: { description: 'Disconnected' } },
           body('DisconnectGoogleRequest'),
         ),
