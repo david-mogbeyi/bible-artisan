@@ -14,10 +14,8 @@ export function AppearanceSettings() {
   const id = useId();
   const chosen = useSyncExternalStore(subscribeTheme, storedTheme, (): Theme => 'light');
   return (
-    <section aria-labelledby={`${id}-heading`} className="card flex flex-col gap-3 p-5">
-      <h2 id={`${id}-heading`} className="text-xl">
-        Appearance
-      </h2>
+    <section aria-labelledby={`${id}-heading`} className="settings-section">
+      <h2 id={`${id}-heading`}>Appearance</h2>
       <fieldset aria-describedby={`${id}-help`} className="flex flex-col gap-2">
         <legend className="sr-only">Colors</legend>
         <div className="flex flex-wrap gap-x-5 gap-y-2">

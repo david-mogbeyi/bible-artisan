@@ -90,10 +90,10 @@ describe.each(['light', 'dark'] as const)('design token contrast, %s (BIB-53)', 
     ],
     ['ink on current (chosen things)', ink, token('current')],
     ['accent-hover on current (pressed toggles)', token('accent-hover'), token('current')],
-    ['on-gilt on gilt (New study)', token('on-gilt'), token('gilt')],
-    ...['on-binding', 'on-binding-muted'].flatMap((text): Pair[] =>
-      ['binding', 'binding-raise'].map((bg) => [`${text} on ${bg}`, token(text), token(bg)]),
-    ),
+    ['muted on current (a tag on a chosen thing)', muted, token('current')],
+    ['muted on track (the view not chosen)', muted, token('track')],
+    ['ink on thumb (the view chosen)', ink, token('thumb')],
+    ['muted on subtle (a place pointed at)', muted, token('subtle')],
     ['accent on its tint', accent, token('accent-soft')],
     ['danger on its tint', token('danger'), token('danger-soft')],
     ['ink on Scripture paper', ink, token('verse')],
@@ -107,7 +107,7 @@ describe.each(['light', 'dark'] as const)('design token contrast, %s (BIB-53)', 
 
   it.each<Pair>([
     ['muted borders and graph edges on canvas', muted, canvas],
-    ['the ribbon and focus ring on the binding', token('gilt'), token('binding-raise')],
+    ['focus ring on a chosen thing', token('focus'), token('current')],
     ...papers.flatMap((paper): Pair[] => [
       [`control edges on ${paper}`, token('line-strong'), token(paper)],
       [`focus ring on ${paper}`, token('focus'), token(paper)],
@@ -128,6 +128,7 @@ describe('globals.css', () => {
       ...types.flatMap((type) => [`node-${type}`, `node-${type}-soft`]),
       ...['ink', 'muted', 'line', 'line-strong', 'accent', 'accent-hover', 'on-accent', 'focus'],
       ...['link', 'danger', 'success', 'warning', 'verse', 'note', 'wire', 'ground'],
+      ...['edge', 'current-step', 'track', 'thumb', 'shade'],
     ];
     expect(names.filter((name) => !darkBlock.includes(`--color-${name}:`))).toStrictEqual([]);
   });

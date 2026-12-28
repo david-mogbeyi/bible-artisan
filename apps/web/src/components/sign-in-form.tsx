@@ -220,10 +220,10 @@ export function SignInForm() {
 
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-[72rem] content-center items-center gap-6 p-4 sm:p-8 lg:grid-cols-[minmax(0,25rem)_minmax(0,1fr)] lg:gap-10">
-      <div className="card flex flex-col gap-5 p-5 sm:p-7">
-        <p className="flex items-center gap-2 font-display text-[18px] font-bold tracking-tight">
+      <div className="flex flex-col gap-5 p-2 sm:p-6">
+        <p className="flex items-center gap-2 text-[15px] font-bold tracking-tight">
           {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
-          <img src="/scene/cairn.webp" alt="" width={36} height={36} className="-my-1" />
+          <img src="/scene/cairn.webp" alt="" width={28} height={28} />
           Bible Artisan
         </p>
         <h1 className="text-[clamp(1.5rem,2.4vw,1.875rem)]">{TITLES[mode]}</h1>
@@ -388,7 +388,7 @@ export function SignInForm() {
         {mode === 'sign-in' || mode === 'sign-up' ? (
           <p className="text-sm text-muted">
             Your studies stay private.{' '}
-            <Link href="/privacy" className="text-link underline">
+            <Link href="/privacy" className="link">
               About and privacy
             </Link>
           </p>

@@ -1,20 +1,15 @@
 import type { Metadata } from 'next';
-import { Bricolage_Grotesque, Hanken_Grotesk, Literata } from 'next/font/google';
+import { Inter, Literata } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { THEME_SCRIPT } from '@/lib/theme';
 import { Providers } from './providers';
 import './globals.css';
 
-// The interface is Hanken Grotesk with Bricolage Grotesque headings; Scripture, and only it, is Literata
-// (docs/design/design-system.md). Exposed as CSS variables that the theme's font stacks use.
-const hanken = Hanken_Grotesk({
+// The interface is Inter; Scripture, and only it, is Literata (docs/design/design-system.md). Exposed as
+// CSS variables that the theme's font stacks use.
+const inter = Inter({
   subsets: ['latin'],
-  variable: '--font-hanken',
-  display: 'swap',
-});
-const bricolage = Bricolage_Grotesque({
-  subsets: ['latin'],
-  variable: '--font-bricolage',
+  variable: '--font-inter',
   display: 'swap',
 });
 const literata = Literata({
@@ -32,11 +27,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     // The script below sets `data-theme` before React sees the page.
-    <html
-      lang="en"
-      className={`${hanken.variable} ${bricolage.variable} ${literata.variable}`}
-      suppressHydrationWarning
-    >
+    <html lang="en" className={`${inter.variable} ${literata.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
       </head>

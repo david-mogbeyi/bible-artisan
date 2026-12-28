@@ -28,12 +28,14 @@ export function ExportControls({
   create,
   copy,
   description,
+  className = 'flex flex-col gap-2',
 }: {
   /** The section's accessible name, e.g. "Export this study". */
   label: string;
   create: (format: ExportFormat, idempotencyKey: string) => Promise<ExportResponse>;
   copy: ProblemCopy;
   description?: string;
+  className?: string;
 }) {
   const exporting = useMutation({
     mutationFn: ({ format, idempotencyKey }: ExportRequest) => create(format, idempotencyKey),
@@ -43,8 +45,8 @@ export function ExportControls({
   const buttonClass = 'btn btn-sm';
 
   return (
-    <section aria-label={label} className="flex flex-col gap-2">
-      <h2 className="text-xl">{label}</h2>
+    <section aria-label={label} className={className}>
+      <h2 className="text-base">{label}</h2>
       {description ? <p className="text-sm text-muted">{description}</p> : null}
       <div className="flex flex-wrap gap-3">
         {(['markdown', 'json'] as const).map((format) => (

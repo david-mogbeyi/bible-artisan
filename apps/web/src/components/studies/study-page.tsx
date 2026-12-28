@@ -243,10 +243,10 @@ function StudyDetails({
             openPane={pickedTab ? (PANE_OF_TAB[pickedTab] ?? null) : null}
           />
           <FollowNodeDetail onOpen={openItems} />
-          <div className="study-sheet card">
+          <div className="study-sheet">
             <header className="flex flex-wrap items-start justify-between gap-x-5 gap-y-2 px-1">
               <div className="min-w-0 flex-1 basis-72">
-                <h1 className="text-[clamp(1.5rem,2.2vw,1.875rem)] break-words">{study.title}</h1>
+                <h1 className="text-2xl break-words">{study.title}</h1>
                 {question && question.trim() !== study.title.trim() ? (
                   <p className="mt-1 line-clamp-2 break-words text-muted">{question}</p>
                 ) : study.startingReference ? (

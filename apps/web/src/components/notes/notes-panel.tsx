@@ -318,7 +318,7 @@ export function NotesPanel({
             type="button"
             aria-disabled={creating}
             onClick={() => void create()}
-            className="btn btn-sm"
+            className="btn"
           >
             {creating ? 'Creating…' : 'New note'}
           </button>

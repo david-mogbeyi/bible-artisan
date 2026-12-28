@@ -10,10 +10,8 @@ export function AboutSettings() {
   // When it can't be loaded, the page linked here says so and offers to try again.
   const supportEmail = about.data?.supportEmail;
   return (
-    <section aria-labelledby="about-heading" className="card flex flex-col gap-3 p-5">
-      <h2 id="about-heading" className="text-xl">
-        About and privacy
-      </h2>
+    <section aria-labelledby="about-heading" className="settings-section">
+      <h2 id="about-heading">About and privacy</h2>
       <p>
         What the app keeps about you, where it goes, how to remove it, and whose Bible translations
         these are.

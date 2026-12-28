@@ -73,7 +73,10 @@ export interface GraphViewState {
   /** The step chosen on the path (its event's id) while its item stays selected; null otherwise. */
   stepId: string | null;
   replay: Replay | null;
-  /** The node whose open edit on the Nodes tab isn't saved: it can't change type meanwhile. */
+  /**
+   * The node whose open edit on the Nodes tab isn't saved: it can't change type meanwhile, and
+   * deleting it warns that the edit would be lost.
+   */
   unsavedNodeId: string | null;
   /** The latest arrangement's ids still queued: they are saved together, in one request. */
   pendingGroup: ReadonlySet<string>;

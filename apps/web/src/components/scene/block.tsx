@@ -60,8 +60,8 @@ export function SceneDefs() {
     <svg aria-hidden="true" width="0" height="0" className="absolute">
       <defs>
         <radialGradient id="scene-shadow">
-          <stop offset=".35" stopColor="#3c4a4a" stopOpacity=".34" />
-          <stop offset="1" stopColor="#3c4a4a" stopOpacity="0" />
+          <stop offset=".35" stopColor="var(--color-shade)" stopOpacity=".34" />
+          <stop offset="1" stopColor="var(--color-shade)" stopOpacity="0" />
         </radialGradient>
       </defs>
     </svg>
@@ -95,8 +95,8 @@ export function StillBlock({
     >
       <defs>
         <radialGradient id={`${id}-shadow`}>
-          <stop offset=".35" stopColor="#3c4a4a" stopOpacity=".3" />
-          <stop offset="1" stopColor="#3c4a4a" stopOpacity="0" />
+          <stop offset=".35" stopColor="var(--color-shade)" stopOpacity=".3" />
+          <stop offset="1" stopColor="var(--color-shade)" stopOpacity="0" />
         </radialGradient>
         <clipPath id={`${id}-clip`}>
           <path d={paths.outline} />

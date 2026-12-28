@@ -361,7 +361,7 @@ export function BibleReader({
           </div>
         </details>
       ) : (
-        <div className="card p-4 sm:px-5">{pickers}</div>
+        <div className="border-t border-line pt-5">{pickers}</div>
       )}
 
       {/* One live region, mounted from the first render; only its text changes. */}
@@ -393,7 +393,9 @@ export function BibleReader({
         <article
           aria-labelledby="passage-heading"
           className={
-            compact ? 'flex flex-col gap-3' : 'card flex flex-col gap-4 bg-raise p-4 sm:p-7'
+            compact
+              ? 'flex flex-col gap-3'
+              : 'flex max-w-3xl flex-col gap-4 border-t border-line pt-7'
           }
         >
           <header className="flex flex-col gap-1">
@@ -401,7 +403,7 @@ export function BibleReader({
               id="passage-heading"
               ref={headingRef}
               tabIndex={-1}
-              className={compact ? 'text-xl' : 'text-3xl'}
+              className={compact ? 'text-xl' : 'text-[1.75rem]'}
             >
               {chapterTitle(shown)}
             </h2>
@@ -654,7 +656,7 @@ function Verses({
                 aria-label={`Select verse ${verse}`}
                 checked={ticked.includes(verse)}
                 onChange={() => onToggle(verse)}
-                className="mr-2 size-5 select-none align-middle accent-accent"
+                className="mr-2 select-none align-middle"
               />
               <span
                 className={

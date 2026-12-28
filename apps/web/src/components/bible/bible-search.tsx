@@ -7,6 +7,7 @@ import type {
   SearchResult,
 } from '@bible-artisan/contracts';
 import { useInfiniteQuery, useMutation } from '@tanstack/react-query';
+import { Search } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { classifyError, REFERENCE_ERROR_COPY } from '@/lib/api-errors';
 import { type ChapterTarget, resolveReference, searchBible, type SearchRequest } from '@/lib/bible';
@@ -159,20 +160,25 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
   return (
     <section aria-label="Find a passage" className="flex flex-col gap-3">
       <form role="search" onSubmit={submit} className="flex flex-col gap-2" noValidate>
-        <label htmlFor={inputId}>Reference or words to search</label>
+        <label htmlFor={inputId} className="sr-only">
+          Reference or words to search
+        </label>
         <div className="flex flex-wrap gap-2">
-          <input
-            id={inputId}
-            type="search"
-            value={input}
-            onChange={(event) => setInput(event.target.value)}
-            aria-invalid={inputError ? true : undefined}
-            aria-describedby={inputError ? errorId : undefined}
-            autoComplete="off"
-            maxLength={200}
-            className="min-w-0 flex-1"
-          />
-          <button type="submit" className="btn">
+          <div className="search-field flex-1 basis-48">
+            <Search aria-hidden="true" className="size-4" />
+            <input
+              id={inputId}
+              type="search"
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              aria-invalid={inputError ? true : undefined}
+              aria-describedby={inputError ? errorId : undefined}
+              autoComplete="off"
+              maxLength={200}
+              placeholder="Romans 9:1, or words to search"
+            />
+          </div>
+          <button type="submit" className="btn min-h-11">
             Go
           </button>
         </div>
@@ -252,10 +258,10 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
           ) : null}
           {items.length > 0 ? (
             <>
-              <ol role="list" className="flex flex-col gap-3">
+              <ol role="list" className="divide-y divide-line border-y border-line">
                 {items.map((result) => (
                   <li
-                    className="verse-card"
+                    className="py-4 font-serif text-[17px] leading-relaxed"
                     key={`${result.reference.bookCode} ${result.reference.chapter}:${result.reference.verse}`}
                   >
                     <button
