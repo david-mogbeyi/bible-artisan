@@ -12,6 +12,7 @@ import { User } from '../../database/models/user.model';
 import { UserPassword } from '../../database/models/user-password.model';
 import type { SignedInUser } from './auth.service';
 import { hashPassword, verifyPassword } from './password-hash';
+import { NotificationEmailService } from './email/notification-email.service';
 import { SessionService } from './session.service';
 
 /** Sign-in tries an account takes within the window before it answers 429. */
@@ -36,6 +37,7 @@ export class PasswordAuthService {
   constructor(
     @Inject(DATABASE) private readonly db: Database,
     private readonly sessions: SessionService,
+    private readonly emails: NotificationEmailService,
   ) {}
 
   /**
@@ -86,6 +88,9 @@ export class PasswordAuthService {
     const { passwordHash, ...user } = account;
     return this.db.transaction(async (transaction) => {
       await this.holdPassword(user.id, passwordHash, 'KEY SHARE', transaction);
+      if (!(await this.sessions.knowsDevice(user.id, client.deviceLabel, transaction))) {
+        await this.emails.notify(user.id, 'new_sign_in', transaction, client.deviceLabel);
+      }
       return this.openSession(user, client, transaction);
     });
   }
@@ -109,6 +114,7 @@ export class PasswordAuthService {
         { where: { userId }, transaction },
       );
       await this.sessions.revokeOthers(userId, sessionId, transaction);
+      await this.emails.notify(userId, 'password_changed', transaction);
     });
   }
 

@@ -20,6 +20,7 @@ import {
 } from './otp/otp-provider';
 import { PasswordAuthService, type SignInClient } from './password-auth.service';
 import { hashPassword } from './password-hash';
+import { NotificationEmailService } from './email/notification-email.service';
 import { SessionService } from './session.service';
 
 /** PRD §29: resend no sooner than 60 s. */
@@ -47,6 +48,7 @@ export class AuthService {
     @Inject(OTP_PROVIDER) private readonly provider: OtpProvider,
     private readonly sessions: SessionService,
     private readonly passwords: PasswordAuthService,
+    private readonly emails: NotificationEmailService,
   ) {}
 
   /** `email` is already normalized by the contract schema (trimmed, lower-cased). */
@@ -145,6 +147,7 @@ export class AuthService {
         { transaction },
       );
       await this.sessions.revokeAll(user.id, transaction, now);
+      await this.emails.notify(user.id, 'password_changed', transaction);
       if (client.presentedToken) {
         await this.sessions.revoke(client.presentedToken, transaction, now);
       }
@@ -184,6 +187,8 @@ export class AuthService {
       return await this.db.transaction(async (transaction) => {
         await this.consume(challengeId, now, transaction);
         await this.passwords.holdPassword(userId, passwordHash, 'UPDATE', transaction);
+        // While the account still has the address it is leaving.
+        await this.emails.notify(userId, 'email_changed', transaction);
         const [user] = await this.db.query<SignedInUser>(
           `UPDATE "user" SET normalized_email = $2, auth_subject = $3 WHERE id = $1
            RETURNING id, normalized_email AS email, display_name AS "displayName", timezone`,

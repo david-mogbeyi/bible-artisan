@@ -4,6 +4,7 @@ import { ENV } from '../../config/config.module';
 import type { Env } from '../../config/env';
 import { MutationModule } from '../../common/mutation/mutation.module';
 import { AuthController } from './auth.controller';
+import { NotificationEmailModule } from './email/notification-email.module';
 import { AuthService } from './auth.service';
 import { MeController } from './me.controller';
 import { DevOtpProvider } from './otp/dev-otp.provider';
@@ -22,7 +23,7 @@ import { UserAiConsentService } from './user-ai-consent.service';
  * its owner (`@CurrentUserId()`).
  */
 @Module({
-  imports: [MutationModule],
+  imports: [MutationModule, NotificationEmailModule],
   controllers: [AuthController, MeController, PreferencesController],
   providers: [
     AuthService,
