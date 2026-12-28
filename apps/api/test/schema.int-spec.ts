@@ -370,7 +370,8 @@ describe('schema (composite-key owner isolation)', () => {
         WHERE contype = 'f'
           AND conrelid::regclass::text IN
               ('study', 'study_node', 'study_event', 'study_branch', 'mutation_receipt', 'auth_session',
-               'tag', 'study_tag', 'study_session', 'user_password')
+               'tag', 'study_tag', 'study_session', 'user_password', 'user_two_step',
+               'user_recovery_code', 'notification_email')
         ORDER BY conname`,
       { type: QueryTypes.SELECT },
     );
@@ -378,6 +379,7 @@ describe('schema (composite-key owner isolation)', () => {
     expect(actions).toStrictEqual([
       { name: 'auth_session_user_id_fkey', action: 'c' },
       { name: 'mutation_receipt_owner_id_fkey', action: 'c' },
+      { name: 'notification_email_user_id_fkey', action: 'c' },
       { name: 'study_branch_root_node_fk', action: 'a' },
       { name: 'study_branch_study_owner_fk', action: 'c' },
       { name: 'study_event_parent_visit_fk', action: 'a' },
@@ -396,6 +398,8 @@ describe('schema (composite-key owner isolation)', () => {
       { name: 'study_tag_tag_owner_fk', action: 'c' },
       { name: 'tag_owner_id_fkey', action: 'c' },
       { name: 'user_password_user_id_fkey', action: 'c' },
+      { name: 'user_recovery_code_user_id_fkey', action: 'c' },
+      { name: 'user_two_step_user_id_fkey', action: 'c' },
     ]);
   });
 

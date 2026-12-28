@@ -113,6 +113,7 @@ const DOMAIN_TABLES = [
   'node_version_evidence',
   'note',
   'note_version',
+  'notification_email',
   'scripture_reference',
   'study',
   'study_ai_setting',
@@ -130,6 +131,8 @@ const DOMAIN_TABLES = [
   'tag',
   'user',
   'user_password',
+  'user_recovery_code',
+  'user_two_step',
 ];
 
 async function publicTables(db: Database, names: string[]): Promise<string[]> {

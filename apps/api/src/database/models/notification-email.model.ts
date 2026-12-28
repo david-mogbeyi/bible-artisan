@@ -1,7 +1,12 @@
 import { Column, DataType, Model, PrimaryKey, Table } from 'sequelize-typescript';
 
 export type NotificationEmailKind =
-  'email_changed' | 'password_changed' | 'new_sign_in' | 'study_reminder';
+  | 'email_changed'
+  | 'password_changed'
+  | 'new_sign_in'
+  | 'study_reminder'
+  | 'two_step_on'
+  | 'two_step_off';
 
 /** An email waiting to be sent. Deleted once sent or given up on. */
 @Table({ tableName: 'notification_email', timestamps: false })
