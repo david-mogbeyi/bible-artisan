@@ -50,9 +50,16 @@ export function studySteps(
   const live = new Map(nodes.map((node) => [node.id, node]));
   const steps: StudyStep[] = [];
   const added = new Set<string>();
-  const ordered = [...events].sort((a, b) =>
-    BigInt(a.sequence) < BigInt(b.sequence) ? -1 : BigInt(a.sequence) > BigInt(b.sequence) ? 1 : 0,
-  );
+  // An accepted suggestion has its own event beside the item's or relationship's: not a step.
+  const ordered = events
+    .filter((event) => event.type !== 'ai_suggestion_accepted')
+    .sort((a, b) =>
+      BigInt(a.sequence) < BigInt(b.sequence)
+        ? -1
+        : BigInt(a.sequence) > BigInt(b.sequence)
+          ? 1
+          : 0,
+    );
   const withEvent = new Set(
     ordered
       .filter((event) => event.type !== 'node_connected' && !CONCLUSION_CHANGES.has(event.type))

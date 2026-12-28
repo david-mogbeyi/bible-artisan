@@ -1,6 +1,7 @@
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSaveStatus, trackWrite } from '@/lib/save-status';
+import { useShowItem } from '@/lib/show-item';
 import { expectNoA11yViolations } from '@/test/axe';
 import { GRAPH, Q, STUDY, STUDY_ID } from '@/test/graph-fixtures';
 import { jsonResponse, renderWithQuery } from '@/test/render';
@@ -75,6 +76,28 @@ describe('AppShell', () => {
       `/studies/${STUDY_ID}?node=${Q}`,
     );
     await expectNoA11yViolations(document.body);
+  });
+
+  it('shows a question on the open study each time it is asked for, without following the link', async () => {
+    stubWidth(true);
+    const show = vi.fn();
+    const Page = () => {
+      useShowItem(STUDY_ID, show);
+      return null;
+    };
+    renderWithQuery(
+      <AppShell me={ME}>
+        <Page />
+      </AppShell>,
+    );
+    const questions = await screen.findByRole('list', { name: 'Questions' });
+    const link = within(questions).getByRole('link');
+    expect([fireEvent.click(link), fireEvent.click(link)]).toStrictEqual([false, false]);
+    expect(show.mock.calls).toStrictEqual([[Q], [Q]]);
+    // A new tab is still the browser's to open.
+    link.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    fireEvent.click(link, { metaKey: true });
+    expect(show).toHaveBeenCalledTimes(2);
   });
 
   it('asks for no list where there is no room for it, and keeps the places behind Menu', () => {

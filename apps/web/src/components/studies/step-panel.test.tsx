@@ -2,6 +2,7 @@ import type { GraphResponse, NodeSummary } from '@bible-artisan/contracts';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { graphQueryKey } from '@/lib/graph';
+import { useGraphViewStore } from '@/lib/graph-store';
 import { useStudySteps } from '@/lib/steps';
 import { expectNoA11yViolations } from '@/test/axe';
 import { createdEdge, envelope, GRAPH, O, Q, S, STUDY, STUDY_ID } from '@/test/graph-fixtures';
@@ -107,8 +108,13 @@ afterEach(() => {
 const onOpenItem = vi.fn();
 function Panel({ study = STUDY }: { study?: typeof STUDY }) {
   const { steps } = useStudySteps(study.id);
+  const store = useGraphViewStore();
   return (
     <>
+      <button onClick={() => store.getState().setReplay({ index: 0, playing: false })}>
+        Start replay
+      </button>
+      <button onClick={() => store.getState().setReplay(null)}>End replay</button>
       <StudyPath steps={steps} />
       <StepPanel
         study={study}
@@ -164,6 +170,20 @@ describe('StepPanel and StudyPath', () => {
     expect(back().disabled).toBe(true);
     fireEvent.click(next());
     expect(within(panel()).getByText('Step 2 of 3')).toBeTruthy();
+  });
+
+  it('keeps a half-written question through a replay', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Ask a new question' }));
+    fireEvent.change(screen.getByRole('textbox', { name: STEP_COPY.askLabel }), {
+      target: { value: 'Can conscience' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Start replay' }));
+    expect(screen.queryByRole('textbox', { name: STEP_COPY.askLabel })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'End replay' }));
+    expect(
+      screen.getByRole<HTMLTextAreaElement>('textbox', { name: STEP_COPY.askLabel }).value,
+    ).toBe('Can conscience');
   });
 
   it('asks the next question, links it to the step, and moves to it', async () => {

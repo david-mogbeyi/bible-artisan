@@ -390,12 +390,23 @@ body {
   outline: none;
 }
 
-/* Keyboard focus on an edge (an SVG path, which takes no outline): thicker and accent-coloured, so
-   the change is in width as well as color (1.4.1). */
-.react-flow .react-flow__edge.selectable:focus-visible .react-flow__edge-path,
-.react-flow .react-flow__edge.selected .react-flow__edge-path {
-  stroke: var(--color-accent);
+.react-flow .scene-wire {
+  stroke: var(--color-ink);
   stroke-width: 3;
+  stroke-linecap: round;
+}
+.react-flow .scene-wire-opposes {
+  stroke: var(--color-danger);
+  stroke-dasharray: 9 8;
+}
+.react-flow .scene-wire-current {
+  stroke-width: 4.5;
+}
+/* Keyboard focus on a wire (an SVG path, which takes no outline): much thicker and in the focus
+   colour, so the change is in width as well as color (1.4.1). */
+.react-flow .react-flow__edge.selectable:focus-visible .scene-wire {
+  stroke: var(--color-focus);
+  stroke-width: 9;
 }
 
 /* React Flow's attribution link is #999 at 10px (2.8:1 on its panel). It stays, in muted ink on a

@@ -82,7 +82,7 @@ and a hard ink shadow that collapses when pressed. The full token list is `docs/
   vertical positions at twice the distance and halves them again when saving. An old layout opens as the
   owner left it, only roomier. If it sits off the angled grid, the scene offers **Tidy up**, which shows the
   result first, saves only on Apply, and can be undone.
-- The first time anything is moved, every item the scene placed itself is saved where it is seen, so the
+- After the first move, the places the scene chose itself are kept too (never over one saved elsewhere), so the
   next visit doesn't place the others anew.
 - A study with more than 40 items opens on its main question and what is within two links of it, with
   "Show all" beside it, unless fewer than five items are that close.

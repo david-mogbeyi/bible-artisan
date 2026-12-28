@@ -1,6 +1,12 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { resetSaveStatus, trackWrite, useSaveStatus, useUnsavedWork } from './save-status';
+import {
+  resetSaveStatus,
+  trackWrite,
+  useReportedSave,
+  useSaveStatus,
+  useUnsavedWork,
+} from './save-status';
 
 afterEach(() => act(() => resetSaveStatus()));
 
@@ -11,7 +17,7 @@ describe('save status', () => {
     let first!: (ok: boolean) => void;
     let second!: (ok: boolean) => void;
     act(() => {
-      first = trackWrite('PATCH', '/studies/s/positions');
+      first = trackWrite('PATCH', '/studies/s');
       second = trackWrite('POST', '/studies/s/nodes');
     });
     expect(result.current).toBe('saving');
@@ -32,6 +38,7 @@ describe('save status', () => {
   it.each([
     ['GET', '/studies/s/graph'],
     [undefined, '/studies/s'],
+    ['PATCH', '/studies/s/positions'],
     ['PATCH', '/studies/s/view-state'],
     ['POST', '/studies/s/activity'],
     ['POST', '/studies/s/ai/summary'],
@@ -41,6 +48,19 @@ describe('save status', () => {
     const { result } = renderHook(() => useSaveStatus());
     act(() => void trackWrite(method, path));
     expect(result.current).toBe('idle');
+  });
+
+  it('keeps saying the layout is not saved when something else is', () => {
+    const { result } = renderHook(() => useSaveStatus());
+    const layout = renderHook(({ state }) => useReportedSave(state), {
+      initialProps: { state: 'saving' as 'saving' | 'saved' | 'failed' },
+    });
+    expect(result.current).toBe('saving');
+    layout.rerender({ state: 'failed' });
+    act(() => trackWrite('POST', '/studies/s/nodes')(true));
+    expect(result.current).toBe('failed');
+    layout.rerender({ state: 'saved' });
+    expect(result.current).toBe('saved');
   });
 
   it('says there are unsaved changes for as long as a form holds them', () => {

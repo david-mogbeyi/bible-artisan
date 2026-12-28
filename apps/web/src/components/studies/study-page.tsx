@@ -22,6 +22,7 @@ import { createStudyExport } from '@/lib/exports';
 import { GraphViewProvider, useGraphViewStore } from '@/lib/graph-store';
 import { fetchResume, resumeQueryKey } from '@/lib/resume';
 import { useUnsavedWork } from '@/lib/save-status';
+import { useShowItem } from '@/lib/show-item';
 import { useStudySteps } from '@/lib/steps';
 import { fetchStudy, studyQueryKey } from '@/lib/studies';
 import { useEndSessionOnLeave } from '@/lib/study-session';
@@ -144,6 +145,7 @@ function StudyDetails({
   // discards it (BIB-22, BIB-23).
   const [unsavedEdits, setUnsavedEdits] = useState(false);
   const [unsavedNote, setUnsavedNote] = useState(false);
+  const [unsavedQuestion, setUnsavedQuestion] = useState(false);
   // `?node=<id>` (BIB-26, e.g. the reader's "Show in study"): an opaque id, selected if listed.
   const searchParams = useSearchParams();
   const nodeParam = searchParams.get('node');
@@ -185,9 +187,11 @@ function StudyDetails({
   const unsavedTabs = new Set<WorkspaceTab>();
   if (unsavedEdits) unsavedTabs.add('study');
   if (unsavedNote) unsavedTabs.add('notes');
+  if (unsavedQuestion) unsavedTabs.add('step');
   useUnsavedWork(unsavedEdits || unsavedNote);
   const panel = { idBase, selected: tab };
   const openItems = useCallback(() => setOpenedTab('items'), []);
+  const openStep = useCallback(() => setOpenedTab('step'), []);
   const showStep = useCallback(
     () => setOpenedTab((open) => (READING_TABS.has(open ?? tab) ? 'step' : open)),
     [tab],
@@ -286,6 +290,8 @@ function StudyDetails({
                 steps={steps}
                 onRead={(referenceId) => router.push(bibleHref(referenceId, study.id))}
                 onOpenNote={openCitedNote}
+                onUnsavedChange={setUnsavedQuestion}
+                onShow={openStep}
               />
             </WorkspacePanel>
             <WorkspacePanel {...panel} tab="read">
@@ -411,7 +417,7 @@ function StudyDetails({
                 <StudyLifecycleActions
                   study={study}
                   onReload={onReload}
-                  unsavedEdits={unsavedEdits || unsavedNote}
+                  unsavedEdits={unsavedEdits || unsavedNote || unsavedQuestion}
                 />
               </section>
             </WorkspacePanel>
@@ -428,14 +434,31 @@ function StepTab({
   steps,
   onRead,
   onOpenNote,
-}: Pick<ComponentProps<typeof StepPanel>, 'study' | 'steps' | 'onRead' | 'onOpenNote'>) {
+  onUnsavedChange,
+  onShow,
+}: Pick<
+  ComponentProps<typeof StepPanel>,
+  'study' | 'steps' | 'onRead' | 'onOpenNote' | 'onUnsavedChange'
+> & {
+  /** An item was asked for from outside the page (the sidebar): this tab comes forward. */
+  onShow: () => void;
+}) {
   const store = useGraphViewStore();
+  const show = useCallback(
+    (nodeId: string) => {
+      store.getState().select([nodeId], 'graph');
+      onShow();
+    },
+    [onShow, store],
+  );
+  useShowItem(study.id, show);
   return (
     <StepPanel
       study={study}
       steps={steps}
       onRead={onRead}
       onOpenNote={onOpenNote}
+      onUnsavedChange={onUnsavedChange}
       onOpenItem={(nodeId) => store.getState().select([nodeId], 'graph', { focusDetail: true })}
     />
   );

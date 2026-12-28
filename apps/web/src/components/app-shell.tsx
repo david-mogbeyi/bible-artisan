@@ -16,6 +16,7 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
+import { showItem } from '@/lib/show-item';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { studyNodeHref } from '@/lib/nodes';
 import { type SaveStatus, useSaveStatus } from '@/lib/save-status';
@@ -281,6 +282,10 @@ function OpenQuestions({ studyId }: { studyId: string }) {
         <li key={question.id}>
           <Link
             href={studyNodeHref(studyId, question.id)}
+            onClick={(event) => {
+              if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+              if (showItem(studyId, question.id)) event.preventDefault();
+            }}
             className="flex items-start gap-2 rounded-control px-1.5 py-1 text-[13px] leading-snug text-ink no-underline hover:bg-subtle"
           >
             <HelpCircle aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />

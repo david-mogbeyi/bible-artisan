@@ -78,6 +78,7 @@ export function StepPanel({
   onOpenItem,
   onRead,
   onOpenNote,
+  onUnsavedChange,
 }: {
   study: StudyResponse;
   steps: readonly StudyStep[];
@@ -86,6 +87,8 @@ export function StepPanel({
   /** Reads a passage in its chapter. */
   onRead: (referenceId: string) => void;
   onOpenNote: (noteId: string) => void;
+  /** Whether a question is written but not added. */
+  onUnsavedChange?: ((unsaved: boolean) => void) | undefined;
 }) {
   const store = useGraphViewStore();
   const index = useCurrentStep(steps);
@@ -123,6 +126,7 @@ export function StepPanel({
               study={study}
               graph={graph.data ?? null}
               step={step}
+              latest={steps.findLastIndex((other) => other.nodeId === step.nodeId) === index}
               position={`Step ${index + 1} of ${steps.length}`}
               editable={editable}
               onRead={onRead}
@@ -160,12 +164,16 @@ export function StepPanel({
             <p>{STEP_COPY.emptyHint}</p>
           </>
         )}
-        {editable && !replaying ? (
-          <AskQuestion
-            study={study}
-            from={step?.node ?? null}
-            onAsked={() => panel.current?.focus()}
-          />
+        {editable ? (
+          // Out of the way during a replay, but still there: it may hold a half-written question.
+          <div hidden={replaying}>
+            <AskQuestion
+              study={study}
+              from={step?.node ?? null}
+              onAsked={() => panel.current?.focus()}
+              onUnsavedChange={onUnsavedChange}
+            />
+          </div>
         ) : null}
       </section>
       <Questions
@@ -181,6 +189,7 @@ function StepContent({
   study,
   graph,
   step,
+  latest,
   position,
   editable,
   onRead,
@@ -190,6 +199,8 @@ function StepContent({
   study: StudyResponse;
   graph: GraphResponse | null;
   step: StudyStep;
+  /** The item's latest step: an earlier one doesn't say why it changed later. */
+  latest: boolean;
   position: string;
   editable: boolean;
   onRead: (referenceId: string) => void;
@@ -242,6 +253,7 @@ function StepContent({
           nodeId={node.id}
           text={data.text}
           inFull={data.text.trim() !== node.label.trim()}
+          latest={latest}
         />
       ) : null}
       <StepNotes studyId={study.id} node={node} onOpenNote={onOpenNote} />
@@ -287,12 +299,14 @@ function ConclusionWords({
   nodeId,
   text,
   inFull,
+  latest,
 }: {
   studyId: string;
   nodeId: string;
   text: string;
   /** The heading above is only the start of it. */
   inFull: boolean;
+  latest: boolean;
 }) {
   const versions = useQuery({
     queryKey: nodeVersionsQueryKey(studyId, nodeId),
@@ -300,8 +314,10 @@ function ConclusionWords({
   });
   const items = versions.data?.items ?? [];
   // Newest first: the latest earlier version that says something else.
-  const earlier = items.find((version) => version.statement.trim() !== text.trim());
-  const reason = items[0]?.changeReason ?? null;
+  const earlier = latest
+    ? items.find((version) => version.statement.trim() !== text.trim())
+    : undefined;
+  const reason = latest ? (items[0]?.changeReason ?? null) : null;
   if (!inFull && !reason && !earlier) return null;
   return (
     <div className="note-card flex flex-col gap-2">
@@ -570,11 +586,13 @@ function AskQuestion({
   study,
   from,
   onAsked,
+  onUnsavedChange,
 }: {
   study: StudyResponse;
   from: NodeSummary | null;
   /** The question is added and this form is about to go: the panel takes focus. */
   onAsked: () => void;
+  onUnsavedChange?: ((unsaved: boolean) => void) | undefined;
 }) {
   const store = useGraphViewStore();
   const queryClient = useQueryClient();
@@ -589,7 +607,9 @@ function AskQuestion({
   const add = useAddNode(study.id);
   const busy = add.pending || linking;
   // A half-written question survives moving to another step; it is linked to the step it is sent from.
-  useUnsavedWork(open && text.trim() !== '');
+  const unsaved = open && text.trim() !== '';
+  useUnsavedWork(unsaved);
+  useEffect(() => onUnsavedChange?.(unsaved), [onUnsavedChange, unsaved]);
 
   useEffect(() => {
     if (open) input.current?.focus();

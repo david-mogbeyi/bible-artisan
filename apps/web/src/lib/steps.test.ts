@@ -61,6 +61,21 @@ describe('studySteps', () => {
     ]);
   });
 
+  it("doesn't take an accepted suggestion about an item for its creation", () => {
+    const steps = studySteps(
+      [node('main', 0), node('b', 1)],
+      [
+        event(1, 'question_created', 'b'),
+        event(2, 'ai_suggestion_accepted', 'main'),
+        connected(3, 'b', 'main'),
+      ],
+    );
+    expect(steps.map((s) => [s.nodeId, s.links.length])).toStrictEqual([
+      ['main', 0],
+      ['b', 1],
+    ]);
+  });
+
   it('gives a changed conclusion a step of its own, once per action', () => {
     const steps = studySteps(
       [node('c', 1, 'conclusion')],

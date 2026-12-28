@@ -97,6 +97,7 @@ export const GRAPH_COPY = {
   applied: 'Arrangement applied.',
   undone: 'Arrangement undone.',
   tidy: 'Tidy up',
+  revealed: 'Filters that were hiding this item are off.',
   tidyPreview: 'Previewing a tidier layout. Nothing is saved until you apply it.',
   play: 'Play my study',
   showEverything: 'Show everything',
@@ -375,8 +376,8 @@ function GraphCanvas({
   }
 
   /**
-   * Moving anything keeps everything where it is seen: items the scene placed itself are saved
-   * along with the first move, so the next visit doesn't place them anew around the moved one.
+   * Moving anything keeps everything where it is seen: the places the scene chose itself are saved
+   * after the user's own move, so the next visit doesn't place those items anew around it.
    */
   const save = useCallback(
     (moved: Record<string, XY>, options: { arrangement?: boolean } = {}) => {
@@ -384,12 +385,7 @@ function GraphCanvas({
       const others = Object.fromEntries(
         Object.entries(fallback).filter(([id]) => !stored[id] && !local[id] && !moved[id]),
       );
-      if (options.arrangement) {
-        if (Object.keys(others).length > 0) store.getState().move(others);
-        queue(moved, options);
-      } else {
-        queue({ ...others, ...moved });
-      }
+      queue(moved, { ...options, others });
     },
     [fallback, queue, store, stored],
   );
@@ -491,10 +487,14 @@ function GraphCanvas({
 
   // A node picked in the Nodes list is brought into view on the canvas: only when the selection
   // changes, so the latest positions are read through a ref rather than being a dependency.
-  const placement = useRef({ positions, visible: view.visible });
+  const types = useMemo(
+    () => new Map(graph.nodes.map((node) => [node.id, node.type])),
+    [graph.nodes],
+  );
+  const placement = useRef({ positions, types, visible: view.visible });
   useEffect(() => {
-    placement.current = { positions, visible: view.visible };
-  }, [positions, view.visible]);
+    placement.current = { positions, types, visible: view.visible };
+  }, [positions, types, view.visible]);
 
   /**
    * Fits the canvas to what it shows (BIB-52): every shown node, or, when they can't all fit at
@@ -601,6 +601,19 @@ function GraphCanvas({
     return () => clearTimeout(timer);
   }, [fitShown, replayIndex, replaying, steps.length, store]);
 
+  // The buttons that start and end a replay replace each other: focus goes to the one that is there
+  // now, unless the user has moved on to something else.
+  const pauseButton = useRef<HTMLButtonElement>(null);
+  const playButton = useRef<HTMLButtonElement>(null);
+  const wasReplaying = useRef(false);
+  const inReplay = replayIndex !== null;
+  useEffect(() => {
+    if (wasReplaying.current === inReplay) return;
+    wasReplaying.current = inReplay;
+    if (document.activeElement && document.activeElement !== document.body) return;
+    (inReplay ? pauseButton : playButton).current?.focus({ preventScroll: true });
+  }, [inReplay]);
+
   function endReplay() {
     store.getState().setReplay(null);
     setAnnouncement('Everything is shown again.');
@@ -635,8 +648,13 @@ function GraphCanvas({
     if (!id || !position) return;
     if (!placement.current.visible.has(id)) {
       // A step or list pick that focus is hiding: focus on it instead (which fits the canvas).
-      if (store.getState().focus) store.getState().setFocus({ nodeId: id, depth: FOCUS_DEPTH });
-      return;
+      const { focus: focused } = store.getState();
+      if (focused) store.getState().setFocus({ nodeId: id, depth: FOCUS_DEPTH });
+      // A step that a filter or a branch choice is hiding: show it, and say so.
+      if (selectionSource !== 'graph') return;
+      const type = placement.current.types.get(id);
+      if (type && store.getState().reveal(type)) setAnnouncement(GRAPH_COPY.revealed);
+      if (focused) return;
     }
     lookAt(id);
   }, [lookAt, selectedNodeIds, selectionSource, store]);
@@ -653,10 +671,18 @@ function GraphCanvas({
     listHeading.current?.focus();
   }, [viewMode]);
 
+  const [leftAt, setLeftAt] = useState<Viewport | null>(null);
+  const openingViewport = leftAt ?? savedViewport;
   function switchView(mode: GraphViewMode) {
     if (mode === store.getState().viewMode) return;
     // An arrangement preview is drawn on the canvas only.
-    if (mode === 'list') setPreview(null);
+    if (mode === 'list') {
+      setPreview(null);
+      // So is a replay; the list would only seem to have lost items.
+      if (replay) store.getState().setReplay(null);
+      // The canvas is drawn anew on the way back: from where it was.
+      setLeftAt(flow.getViewport());
+    }
     store.getState().setViewMode(mode);
     setAnnouncement(mode === 'list' ? 'List view' : 'Graph view');
   }
@@ -770,18 +796,22 @@ function GraphCanvas({
     openPreview(ids, branchLabel(branch, nodesById), branch.rootNodeId);
   }
 
+  const undoArrangeButton = useRef<HTMLButtonElement>(null);
   /** Set when a preview closes, so focus returns to Arrange once it is enabled again. */
   const returnToArrange = useRef(false);
   useEffect(() => {
     if (preview) applyButton.current?.focus();
     else if (returnToArrange.current) {
       returnToArrange.current = false;
-      const opener = arrangeOpener.current?.isConnected
-        ? arrangeOpener.current
-        : arrangeButton.current;
-      const menu = opener?.closest<HTMLDetailsElement>('details[data-popover]');
+      const opener = arrangeOpener.current;
+      if (!opener?.isConnected || opener.disabled) {
+        // Tidy up is gone once everything is tidy.
+        (undoArrangeButton.current ?? canvasRef.current)?.focus();
+        return;
+      }
+      const menu = opener.closest<HTMLDetailsElement>('details[data-popover]');
       if (menu) menu.open = true;
-      opener?.focus();
+      opener.focus();
     }
   }, [preview]);
 
@@ -804,6 +834,8 @@ function GraphCanvas({
     save(lastArrangement.previous, { arrangement: true });
     setLastArrangement(null);
     setArrangeMessage(GRAPH_COPY.undone);
+    // The button pressed goes away with its message's action.
+    canvasRef.current?.focus();
   }
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -1110,7 +1142,12 @@ function GraphCanvas({
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <p role="status">{arrangeMessage}</p>
           {lastArrangement && movable ? (
-            <button type="button" onClick={undoArrange} className="underline">
+            <button
+              type="button"
+              ref={undoArrangeButton}
+              onClick={undoArrange}
+              className="underline"
+            >
               Undo arrangement
             </button>
           ) : null}
@@ -1157,6 +1194,7 @@ function GraphCanvas({
                   </p>
                   <button
                     type="button"
+                    ref={pauseButton}
                     onClick={() =>
                       store.getState().setReplay({ index: replayIndex, playing: !replay.playing })
                     }
@@ -1176,6 +1214,7 @@ function GraphCanvas({
               ) : playable && !preview ? (
                 <button
                   type="button"
+                  ref={playButton}
                   onClick={() => {
                     setAnnouncement('');
                     store.getState().setReplay({ index: 0, playing: true });
@@ -1207,9 +1246,9 @@ function GraphCanvas({
                   onNodesChange={onNodesChange}
                   minZoom={MIN_ZOOM}
                   maxZoom={MAX_ZOOM}
-                  fitView={!savedViewport && wide}
+                  fitView={!openingViewport && wide}
                   fitViewOptions={FIT}
-                  {...(savedViewport ? { defaultViewport: savedViewport } : {})}
+                  {...(openingViewport ? { defaultViewport: openingViewport } : {})}
                   onMoveEnd={onMoveEnd}
                   nodesDraggable={movable && !preview && !replay}
                   nodesConnectable={connectable}

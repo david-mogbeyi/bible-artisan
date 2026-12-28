@@ -2,6 +2,7 @@ import type { GraphResponse, StudyResponse } from '@bible-artisan/contracts';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NODES_COPY, NodesSection } from '@/components/nodes/nodes-section';
+import { useGraphViewStore } from '@/lib/graph-store';
 import { expectNoA11yViolations } from '@/test/axe';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
 import { ViewStateSaver } from '@/components/studies/view-state-saver';
@@ -289,27 +290,55 @@ describe('GraphSection (BIB-28)', () => {
     ]);
   });
 
-  it('keeps everything where it is seen: the first move also saves the items the scene placed itself', async () => {
+  it("keeps the places the scene chose after the user's own move, and never over a place saved elsewhere", async () => {
+    const elsewhere = { nodeId: O, x: 1300, y: 750 };
     patchReplies.push(
       jsonResponse(200, { viewRevision: 6, lastEventSequence: '9' }),
-      jsonResponse(200, { viewRevision: 7, lastEventSequence: '10' }),
+      jsonResponse(200, { viewRevision: 9, lastEventSequence: '12' }),
+      jsonResponse(200, { viewRevision: 10, lastEventSequence: '13' }),
     );
+    // Opened before another tab placed O: only Q has a place here.
     await openGraph(STUDY, { ...GRAPH, positions: GRAPH.positions.slice(0, 1) });
+    graphReplies.push(() =>
+      jsonResponse(200, {
+        ...GRAPH,
+        viewRevision: 8,
+        positions: [{ nodeId: Q, x: 130, y: 0 }, elsewhere],
+      }),
+    );
     const question = 'Question: What is conscience?, Open';
     fireEvent.keyDown(canvasNode(question), { key: 'Enter' });
     await waitFor(() => expect(textOf(canvasNode(question))).toContain('Selected'));
     fireEvent.keyDown(canvasNode(question), { key: 'ArrowRight' });
-    expect(await screen.findByText('Layout saved')).toBeTruthy();
-    const sent = (index: number) =>
-      (saves()[index]?.body as { positions: { nodeId: string }[] }).positions
-        .map((p) => p.nodeId)
-        .sort();
-    expect(sent(0)).toStrictEqual([Q, O, S].sort());
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    const sent = (index: number) => {
+      const body = saves()[index]?.body as {
+        expectedRevision: number;
+        positions: { nodeId: string }[];
+      };
+      return [body.expectedRevision, body.positions.map((p) => p.nodeId)];
+    };
+    expect(sent(0)).toStrictEqual([5, [Q]]);
+    // The graph was read again: O has a place now, so only S is given one.
+    expect(sent(1)).toStrictEqual([8, [S]]);
     // From then on only what moves.
     fireEvent.keyDown(canvasNode(question), { key: 'ArrowRight' });
-    await waitFor(() => expect(saves()).toHaveLength(2));
-    expect(sent(1)).toStrictEqual([Q]);
+    await waitFor(() => expect(saves()).toHaveLength(3));
+    expect(sent(2)).toStrictEqual([9, [Q]]);
     expect(await screen.findByText('Layout saved')).toBeTruthy();
+  });
+
+  it('comes back from List View where the scene was left', async () => {
+    await openGraph();
+    const camera = () =>
+      document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform;
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    await waitFor(() => expect(camera()).not.toContain('translate(0px,0px)'));
+    const before = camera();
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(camera()).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Graph' }));
+    await waitFor(() => expect(camera()).toBe(before));
   });
 
   it('opens where the scene was left, unless that would not show the current item', async () => {
@@ -892,7 +921,10 @@ describe('GraphSection (BIB-28)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
     expect(await screen.findByText('Layout saved')).toBeTruthy();
     expect(screen.queryByRole('button', { name: GRAPH_COPY.tidy })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Undo arrangement' }));
+    const undo = screen.getByRole('button', { name: 'Undo arrangement' });
+    expect(document.activeElement).toBe(undo);
+    fireEvent.click(undo);
+    expect(document.activeElement).toBe(canvas());
     await waitFor(() => expect(saves()).toHaveLength(2));
     const undone = saves()[1]?.body as { positions: { nodeId: string }[] };
     expect([...undone.positions].sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1))).toStrictEqual([
@@ -938,11 +970,40 @@ describe('GraphSection (BIB-28)', () => {
     expect(shown()).toBe(all);
     expect(textOf(status())).not.toContain('selected');
 
-    // Escape ends it at once.
-    fireEvent.click(screen.getByRole('button', { name: GRAPH_COPY.play }));
+    // Escape ends it at once. Focus goes with the buttons that replace each other.
+    const play = () => screen.getByRole('button', { name: GRAPH_COPY.play });
+    play().focus();
+    fireEvent.click(play());
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Pause' }));
     fireEvent.keyDown(screen.getByRole('button', { name: 'Pause' }), { key: 'Escape' });
     expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(document.activeElement).toBe(play());
     expect(shown()).toBe(all);
+
+    // List View always has every item.
+    fireEvent.click(play());
+    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    expect(screen.getAllByRole('checkbox', { name: /^Select / })).toHaveLength(3);
     expect(saves()).toStrictEqual([]);
+  });
+
+  it('turns off a filter that hides the step the user chose, and says so', async () => {
+    graphReplies.push(() => jsonResponse(200, GRAPH));
+    const Choose = () => {
+      const store = useGraphViewStore();
+      return <button onClick={() => store.getState().goToStep('step', O)}>Choose step</button>;
+    };
+    renderWithQuery(
+      <>
+        <GraphSection study={STUDY} />
+        <Choose />
+      </>,
+    );
+    await screen.findByRole('group', { name: 'Study graph' });
+    fireEvent.click(screen.getByLabelText('Observation'));
+    expect(within(canvas()).queryByRole('group', { name: OBS })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Choose step' }));
+    await waitFor(() => expect(canvasNode(OBS)).toBeTruthy());
+    expect(screen.getByText(GRAPH_COPY.revealed)).toBeTruthy();
   });
 });

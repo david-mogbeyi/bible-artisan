@@ -36,12 +36,8 @@ function SceneWireComponent({ id, source, target, data, selected }: EdgeProps<Gr
         id={id}
         path={drawn.path}
         interactionWidth={24}
-        style={{
-          stroke: color,
-          strokeWidth: current ? 4.5 : 3,
-          strokeLinecap: 'round',
-          ...(data.opposes ? { strokeDasharray: '9 8' } : {}),
-        }}
+        // Classes, not inline styles, so keyboard focus can be drawn over them (globals.css).
+        className={`scene-wire ${data.opposes ? 'scene-wire-opposes' : ''} ${current ? 'scene-wire-current' : ''}`}
       />
       {data.directed ? (
         <path

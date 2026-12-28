@@ -93,6 +93,8 @@ export interface GraphViewState {
   /** Shows only this branch (null: every branch). Only one at a time. */
   setSoloBranch: (branchId: string | null) => void;
   toggleCollapsed: (branchId: string) => void;
+  /** Turns off whatever could hide an item of this type; false when nothing did. */
+  reveal: (type: StudyNodeType) => boolean;
   /** Drops show-only and collapsed ids that are no longer branches of the snapshot. */
   keepBranches: (branchIds: readonly string[]) => void;
   /**
@@ -184,6 +186,16 @@ export function createGraphViewStore(
           ? collapsedBranchIds.filter((id) => id !== branchId)
           : [...collapsedBranchIds, branchId],
       })),
+    reveal: (type) => {
+      const { hiddenTypes, soloBranchId, collapsedBranchIds } = get();
+      if (!hiddenTypes.has(type) && soloBranchId === null && collapsedBranchIds.length === 0) {
+        return false;
+      }
+      const next = new Set(hiddenTypes);
+      next.delete(type);
+      set({ hiddenTypes: next, soloBranchId: null, collapsedBranchIds: [] });
+      return true;
+    },
     keepBranches: (branchIds) => {
       const { soloBranchId, collapsedBranchIds } = get();
       const live = new Set(branchIds);
