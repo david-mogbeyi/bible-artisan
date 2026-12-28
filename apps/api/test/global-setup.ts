@@ -2,11 +2,7 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createDatabase } from '../src/database/database';
 import { migrateToLatest } from '../src/database/migrator';
-import {
-  importCorpus,
-  readCorpusArtifact,
-} from '../src/modules/bible-content/corpus/corpus-importer';
-import { CORPUS_RELEASES } from '../src/modules/bible-content/corpus/releases';
+import { importCorpora } from './support/corpora';
 
 /**
  * Points the integration suite at DATABASE_URL_TEST, migrates it, and imports the pinned Bible
@@ -24,9 +20,7 @@ export default async function setup(): Promise<void> {
   const db = createDatabase(url);
   try {
     await migrateToLatest(db);
-    for (const release of CORPUS_RELEASES) {
-      await importCorpus(db, readCorpusArtifact(release), release);
-    }
+    await importCorpora(db);
   } finally {
     await db.close();
   }
