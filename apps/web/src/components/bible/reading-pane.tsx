@@ -115,11 +115,15 @@ export function ReadingPane({
         void invalidateThread(queryClient, studyId);
         // BIB-34: where to reopen the reader in this study, saved after the visit (best effort).
         patchViewState(queryClient, studyId, { readerReferenceId: visited }).then(
-          () =>
-            // Coming back to the study opens it here, also before that is read again.
-            queryClient.setQueryData<ResumeResponse>(resumeQueryKey(studyId), (old) =>
+          () => {
+            // Coming back to the study opens it here, also before that is read again. The rest of
+            // what Home resumes from (the last passage, where to go) changed too, so it is.
+            const key = resumeQueryKey(studyId);
+            queryClient.setQueryData<ResumeResponse>(key, (old) =>
               old ? { ...old, viewState: { ...old.viewState, readerReferenceId: visited } } : old,
-            ),
+            );
+            void queryClient.invalidateQueries({ queryKey: key });
+          },
           () => undefined,
         );
       },

@@ -261,6 +261,9 @@ describe('StepPanel and StudyPath', () => {
     fireEvent.change(screen.getByRole('textbox', { name: STEP_COPY.askLabel }), {
       target: { value: 'Half a thought' },
     });
+    // Cancelled, then taken up again.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Ask a new question' }));
     view.rerender(<QueryClientProvider client={view.queryClient}>Elsewhere</QueryClientProvider>);
     expect(screen.queryByRole('textbox')).toBeNull();
     view.rerender(
@@ -273,6 +276,15 @@ describe('StepPanel and StudyPath', () => {
     });
     expect(field.value).toBe('Half a thought');
     expect(document.activeElement).not.toBe(field);
+    // A cancelled one is not brought back.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    view.rerender(<QueryClientProvider client={view.queryClient}>Elsewhere</QueryClientProvider>);
+    view.rerender(
+      <QueryClientProvider client={view.queryClient}>
+        <Panel />
+      </QueryClientProvider>,
+    );
+    expect(await screen.findByRole('button', { name: 'Ask a new question' })).toBeTruthy();
   });
 
   it("changes a passage's picture against the view revision, and says when it could not", async () => {

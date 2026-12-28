@@ -270,6 +270,10 @@ describe('StudyPage', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Previous chapter: Psalms 3' }));
     expect(await screen.findByRole('heading', { name: 'Psalms 3' })).toBeTruthy();
     await waitFor(() => expect(savedReader()).toBe(PSALM_3_ID));
+    // Home's card is read again rather than showing the passage before this one.
+    await waitFor(() =>
+      expect(queryClient.getQueryState(resumeQueryKey(STUDY.id))?.isInvalidated).toBe(true),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Next chapter: Psalms 4' }));
     await waitFor(() =>
       expect(

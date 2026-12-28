@@ -699,7 +699,16 @@ function AskQuestion({
 
   if (!open) {
     return (
-      <button type="button" ref={opener} onClick={() => setOpen(true)} className="btn self-start">
+      <button
+        type="button"
+        ref={opener}
+        onClick={() => {
+          // Text kept from a Cancel is a draft again.
+          setText(text);
+          setOpen(true);
+        }}
+        className="btn self-start"
+      >
         <HelpCircle aria-hidden="true" className="size-4" />
         Ask a new question
       </button>
