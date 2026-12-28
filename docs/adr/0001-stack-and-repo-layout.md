@@ -73,7 +73,7 @@ Error mapping, verified against Stytch's error reference (https://stytch.com/doc
 
 So a misconfiguration can never look like a wrong code or invite pointless retries. In practice Stytch's 401 can only come back for a challenge that PostgreSQL still considers open in narrow races (for example a code verified just as a resend lands), because our local expiry starts before the send and is never later than Stytch's.
 
-**Adapter seam:** one `OtpProvider` interface (`apps/api/src/modules/identity/otp/`) with `StytchOtpProvider` and `DevOtpProvider`, selected by `OTP_PROVIDER`. The dev adapter keeps codes in memory, optionally writes the latest one to a local gitignored outbox file, never logs it, and is refused when `NODE_ENV=production`. `NODE_ENV` has no default and must be set explicitly, so a deploy that forgets it refuses to start instead of silently running as `development` with the dev adapter. Tests and local development need no secrets.
+**Adapter seam:** one `OtpProvider` interface (`apps/api/src/modules/identity/otp/`) with `StytchOtpProvider` and `DevOtpProvider`, selected by `OTP_PROVIDER`. The dev adapter sends nothing (its code is always `0000`, see the "email and password sign-in" addendum), and is refused when `NODE_ENV=production`. `NODE_ENV` has no default and must be set explicitly, so a deploy that forgets it refuses to start instead of silently running as `development` with the dev adapter. Tests and local development need no secrets.
 
 **Sessions are ours, not Stytch's:** a random 32-byte token in the `ba_session` cookie, with only its SHA-256 stored in `auth_session`. A global `SessionGuard` denies by default; public routes opt out with `@Public()`. Controllers take the owner from `@CurrentUserId()`.
 
@@ -827,6 +827,8 @@ The user asked for an ordinary email and password sign-in. This replaces "Avoid 
 - At most 10 tries per account in 15 minutes, counted in PostgreSQL before the password is checked, then 429 with `Retry-After`. Signing in or choosing a new password clears the count. Someone who knows the email can cause that wait on purpose; "Forgot password?" is the way past it.
 - Sign-up answers 422 `EMAIL_TAKEN` for any existing account, so it does reveal that an email is registered. Accepted for a private app, for a message the user can act on.
 - Sign-up does not prove the email is the user's. Choosing a new password does, and it ends every session of the account, so the owner of an email can always take back an account someone else opened with it.
+
+**Emailed codes: 4 digits, `0000` outside production.** The user asked for both. `DevOtpProvider` (development, test, any `NODE_ENV` but `production`) sends nothing and its code is always `0000`; the outbox file it used to write is gone. Stytch's email codes are always 6 digits and its API has no length setting (checked 2026-12-28), so the API accepts 4 or 6 and the web app names no number. Four digits in production needs a provider that sends codes we generate, and with it a daily limit on wrong codes per email: at five tries a code and a code a minute, 10,000 possibilities would fall in about a day.
 
 **Accounts from before.** They have no `user_password` row. Sign-up refuses them (otherwise knowing the email would be enough to take the account) and sign-in says to use "Forgot password?", which sets their first password and keeps the account and its studies.
 

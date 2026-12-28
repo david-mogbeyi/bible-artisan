@@ -41,7 +41,7 @@ import { UserAiConsentService } from './user-ai-consent.service';
             secret: env.STYTCH_SECRET,
           });
         }
-        return new DevOtpProvider(env.NODE_ENV, env.DEV_OTP_OUTBOX_FILE);
+        return new DevOtpProvider(env.NODE_ENV);
       },
     },
   ],

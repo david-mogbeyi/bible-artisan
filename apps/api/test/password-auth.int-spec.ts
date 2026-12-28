@@ -222,7 +222,7 @@ describe('email and password sign-in', () => {
     const email = newEmail();
     const cookie = sessionCookie(await post('sign-up', { email, password: PASSWORD }));
     const { challengeId, code } = await emailedCode(email);
-    const wrong = code === '000000' ? '111111' : '000000';
+    const wrong = code === '0000' ? '1111' : '0000';
     const res = await post('reset', { challengeId, code: wrong, password: 'a stolen account' });
     expect(res.status).toBe(422);
     expect(res.body).toStrictEqual(

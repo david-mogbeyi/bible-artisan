@@ -39,7 +39,7 @@ const OTP_EXPIRED = envelope({
 const OTP_INVALID = envelope({ code: 'OTP_INVALID', message: 'The code is not correct' });
 
 /** A code guaranteed to differ from `code`. */
-const wrong = (code: string): string => (code === '000000' ? '111111' : '000000');
+const wrong = (code: string): string => (code === '0000' ? '1111' : '0000');
 
 /** BIB-48: account deletion with a fresh OTP, immediate sign-out, purge and tombstones. */
 describe('account deletion and purge (BIB-48)', () => {

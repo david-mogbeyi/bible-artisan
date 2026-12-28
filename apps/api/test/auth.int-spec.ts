@@ -34,7 +34,7 @@ const OTP_EXHAUSTED = envelope('OTP_ATTEMPTS_EXHAUSTED', 'Too many attempts for 
 const UNAUTHENTICATED = envelope('UNAUTHENTICATED', 'Sign in to continue');
 
 /** A code guaranteed to differ from `code`. */
-const wrong = (code: string): string => (code === '000000' ? '111111' : '000000');
+const wrong = (code: string): string => (code === '0000' ? '1111' : '0000');
 
 function setCookie(res: Response): string | undefined {
   const header = res.headers['set-cookie'] as unknown;
@@ -258,7 +258,7 @@ describe('emailed codes and sessions', () => {
   it('refuses an unknown challenge (OTP_EXPIRED)', async () => {
     const res = await http()
       .post('/v1/auth/password/reset')
-      .send({ challengeId: randomUUID(), code: '123456', password: PASSWORD })
+      .send({ challengeId: randomUUID(), code: '1234', password: PASSWORD })
       .expect(422);
     expect(res.body).toStrictEqual(OTP_EXPIRED);
   });
@@ -508,7 +508,9 @@ describe('emailed codes and sessions', () => {
     await http().get('/v1/openapi.json').expect(200);
   });
 
-  it('never puts the email, code, or session token in logs or error bodies (NFR-PRIV-001)', async () => {
+  it('never puts the email, code, password, or session token in logs or error bodies (NFR-PRIV-001)', async () => {
+    // Six digits, so it cannot turn up by chance in an ID or a time as 0000 could.
+    const WRONG_CODE = '918273';
     const logged: unknown[][] = [];
     for (const level of ['log', 'error', 'warn', 'debug', 'verbose', 'fatal'] as const) {
       vi.spyOn(Logger.prototype, level).mockImplementation((...args: unknown[]) => {
@@ -518,13 +520,13 @@ describe('emailed codes and sessions', () => {
     const email = newEmail();
     const token = await signIn(email);
     await passResendWindow(email);
-    const { challengeId, code } = await start(email);
+    const { challengeId } = await start(email);
     const bodies = [
       (await http().post('/v1/auth/otp/start').send({ email })).body,
       (
         await http()
           .post('/v1/auth/password/reset')
-          .send({ challengeId, code: wrong(code), password: PASSWORD })
+          .send({ challengeId, code: WRONG_CODE, password: PASSWORD })
       ).body,
       (
         await http()
@@ -539,7 +541,7 @@ describe('emailed codes and sessions', () => {
     ];
     const serialized = JSON.stringify([logged, bodies]);
     expect(logged.length).toBeGreaterThan(0);
-    for (const secret of [email, email.split('@')[0] ?? email, code, token]) {
+    for (const secret of [email, email.split('@')[0] ?? email, WRONG_CODE, PASSWORD, token]) {
       expect(serialized).not.toContain(secret);
     }
   });
@@ -623,7 +625,7 @@ describe('email OTP provider outages', () => {
     try {
       const res = await http()
         .post('/v1/auth/password/reset')
-        .send({ challengeId, code: '123456', password: PASSWORD })
+        .send({ challengeId, code: '1234', password: PASSWORD })
         .expect(200);
       expect(res.body).toStrictEqual({
         id: expect.stringMatching(UUID),
@@ -647,7 +649,7 @@ describe('email OTP provider outages', () => {
     await http().post('/v1/auth/otp/start').send({ email }).expect(202);
     const res = await http()
       .post('/v1/auth/password/reset')
-      .send({ challengeId, code: '123456', password: PASSWORD })
+      .send({ challengeId, code: '1234', password: PASSWORD })
       .expect(422);
     expect(res.body).toStrictEqual(
       envelope('OTP_EXPIRED', 'The code has expired or was already used'),
@@ -663,7 +665,7 @@ describe('email OTP provider outages', () => {
     provider.verifyFails = true;
     const res = await http()
       .post('/v1/auth/password/reset')
-      .send({ challengeId, code: '123456', password: PASSWORD })
+      .send({ challengeId, code: '1234', password: PASSWORD })
       .expect(503);
     expect(res.body).toStrictEqual(DEPENDENCY);
     provider.verifyFails = false;

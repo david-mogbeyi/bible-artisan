@@ -1,5 +1,5 @@
 import type { Server } from 'node:http';
-import { randomUUID } from 'node:crypto';
+import { randomInt, randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import { type INestApplication, Module } from '@nestjs/common';
 import { CORRELATION_ID_HEADER, STUDY_START_REQUIRED } from '@bible-artisan/contracts';
@@ -286,8 +286,22 @@ describe('content-redacted operational logs', () => {
     });
     await expectLogged(started, { method: 'POST', route: '/v1/auth/otp/start', status: 202 });
 
-    const code = track(otp.latestCodeFor(email) ?? 'missing-code');
     const { challengeId } = started.body as { challengeId: string };
+    // The code watched for has six digits: 0000 could turn up by chance in an ID or a time.
+    const wrong = await withPrivateChannels(http().post('/v1/auth/password/reset')).send({
+      challengeId: track(challengeId),
+      code: track(String(randomInt(100_000, 1_000_000))),
+      password: secret('new-password'),
+    });
+    await expectLogged(
+      wrong,
+      { method: 'POST', route: '/v1/auth/password/reset', status: 422 },
+      {
+        errorType: 'OtpError',
+        body: envelope({ code: 'OTP_INVALID', message: 'The code is not correct' }),
+      },
+    );
+    const code = otp.latestCodeFor(email);
     const verified = await withPrivateChannels(http().post('/v1/auth/password/reset')).send({
       challengeId: track(challengeId),
       code,

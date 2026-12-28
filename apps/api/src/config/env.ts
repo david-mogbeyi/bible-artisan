@@ -65,8 +65,6 @@ const envSchema = z
     STYTCH_API_URL: z.url().default('https://test.stytch.com'),
     STYTCH_PROJECT_ID: z.string().min(1).optional(),
     STYTCH_SECRET: z.string().min(1).optional(),
-    /** Dev adapter only: when set, the latest code is written to this local (gitignored) file. */
-    DEV_OTP_OUTBOX_FILE: z.string().min(1).optional(),
     /** Secure flag on the session cookie. `false` is allowed only outside production. */
     SESSION_COOKIE_SECURE: booleanFlag.default(true),
     /**
