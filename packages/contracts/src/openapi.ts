@@ -4,6 +4,8 @@ import {
   otpStartRequestSchema,
   otpStartResponseSchema,
   otpVerifyRequestSchema,
+  passwordSignInRequestSchema,
+  passwordSignUpRequestSchema,
 } from './auth';
 import {
   biblePassageResponseSchema,
@@ -386,6 +388,28 @@ function buildDocument(): OpenApiDocument {
               description: 'OpenAPI 3.0 document for /v1',
               content: { 'application/json': { schema: { type: 'object' } } },
             },
+            default: errorResponse,
+          },
+        },
+      },
+      '/auth/password/sign-up': {
+        post: {
+          description:
+            'Creates an account with an email and a password (8 to 128 characters) and sets the session cookie. An email that already has an account is 422 EMAIL_TAKEN.',
+          requestBody: jsonBody('PasswordSignUpRequest'),
+          responses: {
+            201: jsonResponse('Account created; Set-Cookie carries the session', 'MeResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/auth/password/sign-in': {
+        post: {
+          description:
+            'Signs in with an email and password and sets the session cookie. A wrong password, an unknown email and an account without a password are all 422 INVALID_CREDENTIALS. After 10 tries for an account within 15 minutes: 429 with Retry-After.',
+          requestBody: jsonBody('PasswordSignInRequest'),
+          responses: {
+            200: jsonResponse('Signed in; Set-Cookie carries the session', 'MeResponse'),
             default: errorResponse,
           },
         },
@@ -1041,6 +1065,8 @@ function buildDocument(): OpenApiDocument {
         HealthResponse: toSchema(healthResponseSchema),
         LivenessResponse: toSchema(livenessResponseSchema),
         ErrorEnvelope: toSchema(errorEnvelopeSchema),
+        PasswordSignUpRequest: toSchema(passwordSignUpRequestSchema),
+        PasswordSignInRequest: toSchema(passwordSignInRequestSchema),
         OtpStartRequest: toSchema(otpStartRequestSchema),
         OtpStartResponse: toSchema(otpStartResponseSchema),
         OtpVerifyRequest: toSchema(otpVerifyRequestSchema),

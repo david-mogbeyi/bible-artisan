@@ -1,0 +1,196 @@
+import type { Server } from 'node:http';
+import { randomUUID } from 'node:crypto';
+import type { INestApplication } from '@nestjs/common';
+import request, { type Response } from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AuthSession } from '../src/database/models/auth-session.model';
+import { UserPassword } from '../src/database/models/user-password.model';
+import { User } from '../src/database/models/user.model';
+import { PASSWORD_MAX_ATTEMPTS } from '../src/modules/identity/password-auth.service';
+import { createTestApp } from './app';
+import { envelope, UNAUTHENTICATED } from './support/envelopes';
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SESSION_COOKIE =
+  /^ba_session=([A-Za-z0-9_-]{43}); Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/;
+const PASSWORD = 'correct horse battery';
+const INVALID_CREDENTIALS = envelope({
+  code: 'INVALID_CREDENTIALS',
+  message: 'The email or password is not correct',
+});
+const EMAIL_TAKEN = envelope({
+  code: 'EMAIL_TAKEN',
+  message: 'An account with this email already exists',
+});
+const RATE_LIMITED = envelope({
+  code: 'RATE_LIMITED',
+  message: 'Too many requests. Try again later',
+  retryable: true,
+});
+
+function setCookie(res: Response): string | undefined {
+  const header = res.headers['set-cookie'] as unknown;
+  return Array.isArray(header) ? (header as string[])[0] : undefined;
+}
+
+/** The new session as a Cookie header, checking every attribute it was set with. */
+function sessionCookie(res: Response): string {
+  const token = SESSION_COOKIE.exec(setCookie(res) ?? '')?.[1];
+  if (!token) throw new Error('response did not set a session cookie');
+  return `ba_session=${token}`;
+}
+
+describe('email and password sign-in', () => {
+  let app: INestApplication<Server>;
+  const emails: string[] = [];
+  const http = (): ReturnType<typeof request> => request(app.getHttpServer());
+
+  function newEmail(): string {
+    const email = `${randomUUID()}@example.test`;
+    emails.push(email);
+    return email;
+  }
+  const post = (action: string, body: object, cookie = ''): Promise<Response> =>
+    http()
+      .post(`/v1/auth/password/${action}`)
+      .set('Cookie', cookie)
+      .send(body)
+      .then((res) => res);
+  const meStatus = async (cookie: string): Promise<number> =>
+    (await http().get('/v1/me').set('Cookie', cookie)).status;
+
+  beforeAll(async () => {
+    app = await createTestApp();
+  });
+
+  afterAll(async () => {
+    await User.destroy({ where: { normalizedEmail: emails } });
+    await app.close();
+  });
+
+  it('creates an account that is signed in, keeps only a hash, and signs in again later', async () => {
+    const email = newEmail();
+    const created = await post('sign-up', {
+      email: ` ${email.toUpperCase()} `,
+      password: PASSWORD,
+    });
+    expect(created.status).toBe(201);
+    const me = { id: expect.stringMatching(UUID), email, displayName: null, timezone: 'UTC' };
+    expect(created.body).toStrictEqual(me);
+    expect(created.headers['cache-control']).toBe('no-store');
+    expect(await meStatus(sessionCookie(created))).toBe(200);
+
+    const { id } = created.body as { id: string };
+    const stored = await UserPassword.findByPk(id, { rejectOnEmpty: true });
+    expect(stored.passwordHash).toMatch(/^scrypt\$/);
+    expect(stored.passwordHash).not.toContain(PASSWORD);
+
+    const again = await post('sign-in', { email, password: PASSWORD }, sessionCookie(created));
+    expect(again.status).toBe(200);
+    expect(again.body).toStrictEqual({ ...me, id });
+    expect(again.headers['cache-control']).toBe('no-store');
+    // The session changes on sign-in: the one presented is over.
+    expect(await meStatus(sessionCookie(again))).toBe(200);
+    const old = await http().get('/v1/me').set('Cookie', sessionCookie(created)).expect(401);
+    expect(old.body).toStrictEqual(UNAUTHENTICATED);
+  });
+
+  it('answers a wrong password, an unknown email and an account without a password alike', async () => {
+    const email = newEmail();
+    await post('sign-up', { email, password: PASSWORD });
+    const withoutPassword = newEmail();
+    await User.create({ normalizedEmail: withoutPassword });
+    for (const body of [
+      { email, password: `${PASSWORD}!` },
+      { email: `${randomUUID()}@example.test`, password: PASSWORD },
+      { email: withoutPassword, password: PASSWORD },
+    ]) {
+      const res = await post('sign-in', body);
+      expect(res.status).toBe(422);
+      expect(res.body).toStrictEqual(INVALID_CREDENTIALS);
+      expect(setCookie(res)).toBeUndefined();
+    }
+  });
+
+  it('never puts a password on an existing account through sign-up', async () => {
+    const taken = newEmail();
+    await post('sign-up', { email: taken, password: PASSWORD });
+    const withoutPassword = newEmail();
+    const user = await User.create({ normalizedEmail: withoutPassword });
+    for (const email of [taken, withoutPassword]) {
+      const res = await post('sign-up', { email, password: 'another password' });
+      expect(res.status).toBe(422);
+      expect(res.body).toStrictEqual(EMAIL_TAKEN);
+      expect(setCookie(res)).toBeUndefined();
+    }
+    expect(await UserPassword.count({ where: { userId: user.id } })).toBe(0);
+    expect((await post('sign-in', { email: taken, password: PASSWORD })).status).toBe(200);
+  });
+
+  it('creates one account when two sign-ups for one email race', async () => {
+    const email = newEmail();
+    const results = await Promise.all(
+      ['first password', 'second password'].map((password) => post('sign-up', { email, password })),
+    );
+    expect(results.map((res) => res.status).sort()).toStrictEqual([201, 422]);
+    const user = await User.findOne({ where: { normalizedEmail: email }, rejectOnEmpty: true });
+    expect(await AuthSession.count({ where: { userId: user.id } })).toBe(1);
+  });
+
+  it('refuses even the right password after ten wrong ones, until the window has passed', async () => {
+    const email = newEmail();
+    const { id: userId } = (await post('sign-up', { email, password: PASSWORD })).body as {
+      id: string;
+    };
+    // Sent at once: guesses in parallel are counted too.
+    const guesses = await Promise.all(
+      Array.from({ length: PASSWORD_MAX_ATTEMPTS + 2 }, () =>
+        post('sign-in', { email, password: 'a wrong guess' }),
+      ),
+    );
+    expect(guesses.map((res) => res.status).sort()).toStrictEqual([
+      ...Array.from({ length: PASSWORD_MAX_ATTEMPTS }, () => 422),
+      429,
+      429,
+    ]);
+    const refused = await post('sign-in', { email, password: PASSWORD });
+    expect(refused.status).toBe(429);
+    expect(refused.body).toStrictEqual(RATE_LIMITED);
+    const retryAfter = Number(refused.headers['retry-after']);
+    expect(retryAfter).toBeGreaterThan(14 * 60);
+    expect(retryAfter).toBeLessThanOrEqual(15 * 60);
+
+    await UserPassword.update(
+      { attemptsSince: new Date(Date.now() - 15 * 60_000 - 1000) },
+      { where: { userId } },
+    );
+    expect((await post('sign-in', { email, password: PASSWORD })).status).toBe(200);
+    // Signing in starts the count again.
+    expect((await UserPassword.findByPk(userId))?.failedAttempts).toBe(0);
+  });
+
+  it('rejects bad input with 400 VALIDATION, never echoing the password', async () => {
+    const invalid = (fieldErrors: Record<string, string[]>): object =>
+      envelope({ code: 'VALIDATION', message: 'Invalid request', fieldErrors });
+    const short = await post('sign-up', { email: 'nope', password: 'sh0rt' });
+    expect(short.status).toBe(400);
+    expect(short.body).toStrictEqual(
+      invalid({
+        email: ['Enter a valid email address'],
+        password: ['Use a password of at least 8 characters'],
+      }),
+    );
+    const empty = await post('sign-in', { email: newEmail(), password: '' });
+    expect(empty.status).toBe(400);
+    expect(empty.body).toStrictEqual(invalid({ password: ['Enter your password'] }));
+  });
+
+  it.each(['sign-up', 'sign-in'])('refuses a form-encoded %s with 415', async (action) => {
+    const res = await http()
+      .post(`/v1/auth/password/${action}`)
+      .type('form')
+      .send({ email: newEmail(), password: PASSWORD })
+      .expect(415);
+    expect(setCookie(res)).toBeUndefined();
+  });
+});

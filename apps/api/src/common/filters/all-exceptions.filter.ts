@@ -21,6 +21,8 @@ import {
   NodeRuleError,
   NoteRuleError,
   NoteTooLongError,
+  EmailTakenError,
+  InvalidCredentialsError,
   OtpError,
   QuestionNotFoundError,
   RateLimitedError,
@@ -156,6 +158,8 @@ export class AllExceptionsFilter implements ExceptionFilter {
 
     if (
       exception instanceof OtpError ||
+      exception instanceof InvalidCredentialsError ||
+      exception instanceof EmailTakenError ||
       exception instanceof IdempotencyKeyReusedError ||
       exception instanceof ReferenceInvalidError ||
       exception instanceof ReferenceNotFoundError ||

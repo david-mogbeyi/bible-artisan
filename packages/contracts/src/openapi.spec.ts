@@ -214,6 +214,40 @@ describe('buildOpenApiDocument', () => {
             },
           },
         },
+        '/auth/password/sign-up': {
+          post: {
+            description: expect.stringMatching(/(?=[\s\S]*8 to 128)(?=[\s\S]*EMAIL_TAKEN)/),
+            requestBody: {
+              required: true,
+              content: { 'application/json': { schema: ref('PasswordSignUpRequest') } },
+            },
+            responses: {
+              201: {
+                description: 'Account created; Set-Cookie carries the session',
+                content: { 'application/json': { schema: ref('MeResponse') } },
+              },
+              default: errorResponse,
+            },
+          },
+        },
+        '/auth/password/sign-in': {
+          post: {
+            description: expect.stringMatching(
+              /(?=[\s\S]*INVALID_CREDENTIALS)(?=[\s\S]*Retry-After)/,
+            ),
+            requestBody: {
+              required: true,
+              content: { 'application/json': { schema: ref('PasswordSignInRequest') } },
+            },
+            responses: {
+              200: {
+                description: 'Signed in; Set-Cookie carries the session',
+                content: { 'application/json': { schema: ref('MeResponse') } },
+              },
+              default: errorResponse,
+            },
+          },
+        },
         '/auth/otp/start': {
           post: {
             description:
@@ -1114,6 +1148,8 @@ describe('buildOpenApiDocument', () => {
       'HealthResponse',
       'LivenessResponse',
       'ErrorEnvelope',
+      'PasswordSignUpRequest',
+      'PasswordSignInRequest',
       'OtpStartRequest',
       'OtpStartResponse',
       'OtpVerifyRequest',

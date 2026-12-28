@@ -1,16 +1,50 @@
 import { z } from 'zod';
 
 /**
- * Email OTP sign-in and current-user DTOs (PRD sections 24, 29; FR-AUTH-001/002).
- * Emails are trimmed and lower-cased here so the API and web agree on the normalized form.
+ * Sign-in and current-user DTOs (PRD sections 24, 29; FR-AUTH-001/002; ADR 0001's "email and
+ * password sign-in" addendum). Emails are trimmed and lower-cased here so the API and web agree on
+ * the normalized form.
  */
-export const otpStartRequestSchema = z.object({
-  email: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .pipe(z.email({ message: 'Enter a valid email address' }).max(254)),
+const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .pipe(z.email({ message: 'Enter a valid email address' }).max(254));
+
+export const PASSWORD_MIN_LENGTH = 8;
+export const PASSWORD_MAX_LENGTH = 128;
+
+/** A password being chosen. Never trimmed: spaces are part of it. No rules beyond its length. */
+export const newPasswordSchema = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, {
+    message: `Use a password of at least ${PASSWORD_MIN_LENGTH} characters`,
+  })
+  .max(PASSWORD_MAX_LENGTH, {
+    message: `Use a password of at most ${PASSWORD_MAX_LENGTH} characters`,
+  });
+
+export const passwordSignUpRequestSchema = z.object({
+  email: emailSchema,
+  password: newPasswordSchema,
 });
+
+export type PasswordSignUpRequest = z.infer<typeof passwordSignUpRequestSchema>;
+
+/** Signing in only asks that something was typed: the length rule is for choosing a password. */
+export const passwordSignInRequestSchema = z.object({
+  email: emailSchema,
+  password: z
+    .string()
+    .min(1, { message: 'Enter your password' })
+    .max(PASSWORD_MAX_LENGTH, {
+      message: `Use a password of at most ${PASSWORD_MAX_LENGTH} characters`,
+    }),
+});
+
+export type PasswordSignInRequest = z.infer<typeof passwordSignInRequestSchema>;
+
+export const otpStartRequestSchema = z.object({ email: emailSchema });
 
 export type OtpStartRequest = z.infer<typeof otpStartRequestSchema>;
 
@@ -44,6 +78,8 @@ export type MeResponse = z.infer<typeof meResponseSchema>;
 /** Error codes the sign-in flow distinguishes in the shared error envelope. */
 export const AUTH_ERROR_CODES = {
   unauthenticated: 'UNAUTHENTICATED',
+  invalidCredentials: 'INVALID_CREDENTIALS',
+  emailTaken: 'EMAIL_TAKEN',
   otpInvalid: 'OTP_INVALID',
   otpExpired: 'OTP_EXPIRED',
   otpAttemptsExhausted: 'OTP_ATTEMPTS_EXHAUSTED',

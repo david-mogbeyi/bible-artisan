@@ -1,5 +1,36 @@
 import { describe, expect, it } from 'vitest';
-import { otpStartRequestSchema, otpVerifyRequestSchema } from './auth';
+import {
+  otpStartRequestSchema,
+  otpVerifyRequestSchema,
+  passwordSignInRequestSchema,
+  passwordSignUpRequestSchema,
+} from './auth';
+
+describe('password requests', () => {
+  const email = 'reader@example.test';
+
+  it('normalize the email but keep the password exactly as typed', () => {
+    const typed = { email: ' Reader@Example.TEST ', password: '  Two words  ' };
+    const parsed = { email, password: '  Two words  ' };
+    expect(passwordSignUpRequestSchema.parse(typed)).toStrictEqual(parsed);
+    expect(passwordSignInRequestSchema.parse(typed)).toStrictEqual(parsed);
+  });
+
+  it.each([
+    [7, false],
+    [8, true],
+    [128, true],
+    [129, false],
+  ])('choosing a password of %i characters: allowed is %s', (length, allowed) => {
+    const password = 'x'.repeat(length);
+    expect(passwordSignUpRequestSchema.safeParse({ email, password }).success).toBe(allowed);
+  });
+
+  it('signing in needs a password typed, and applies no rule for choosing one', () => {
+    expect(passwordSignInRequestSchema.safeParse({ email, password: '' }).success).toBe(false);
+    expect(passwordSignInRequestSchema.safeParse({ email, password: 'short' }).success).toBe(true);
+  });
+});
 
 describe('otpStartRequestSchema', () => {
   it('trims and lower-cases the email', () => {
