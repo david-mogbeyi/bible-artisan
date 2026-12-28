@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { Inter, Literata } from 'next/font/google';
 import type { ReactNode } from 'react';
+import { THEME_SCRIPT } from '@/lib/theme';
 import { Providers } from './providers';
 import './globals.css';
 
@@ -25,7 +26,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${literata.variable}`}>
+    // The script below sets `data-theme` before React sees the page.
+    <html lang="en" className={`${inter.variable} ${literata.variable}`} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} />
+      </head>
       <body className="min-h-dvh antialiased">
         <Providers>{children}</Providers>
       </body>

@@ -8,12 +8,11 @@ import {
   NODE_UNCHANGED,
   type NodeDeleteResponse,
   type NodeResponse,
-  type NodeStateRequest,
   type StudyNodeType,
   type UpdateNodeRequest,
 } from '@bible-artisan/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { useRef, useState } from 'react';
 import {
   addProblemText,
   isLifecycleRefusal,
@@ -22,10 +21,8 @@ import {
   scriptureRequest,
   useAddNode,
 } from '@/lib/add-node';
-import { deletionImpact } from '@/lib/deletion-impact';
-import { fetchGraph, graphQueryKey, invalidateGraph } from '@/lib/graph';
+import { invalidateGraph } from '@/lib/graph';
 import {
-  deleteNode,
   duplicateNode,
   ESTABLISHED_TEXT,
   invalidateNodeChange,
@@ -33,7 +30,8 @@ import {
   updateNode,
 } from '@/lib/nodes';
 import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
-import { nodeCommandLabel, nodeDeleteRevisions, nodeKey, useUndoRecorder } from '@/lib/undo';
+import { nodeCommandLabel, nodeKey, useUndoRecorder } from '@/lib/undo';
+import { type DeleteOutcome, DeleteNodeDialog } from './delete-node-dialog';
 import {
   codeOf,
   isLifecycle,
@@ -43,7 +41,7 @@ import {
   useFrozenRequest,
 } from './relationship-controls';
 
-/** Fixed copy for node detail's marker, duplicate and delete actions (BIB-62, BIB-61, BIB-31). */
+/** Fixed copy for node detail's marker and duplicate actions (BIB-62, BIB-61). */
 export const NODE_ACTION_COPY = {
   establishedHelp: 'You marked this as established in this study. It is not a universal claim.',
   mark: 'Mark as established by me',
@@ -56,10 +54,6 @@ export const NODE_ACTION_COPY = {
   editClears: "Saving changes clears 'Established by me'. You can mark it again after saving.",
   savedCleared: "Saved. 'Established by me' was cleared.",
   duplicateGone: 'This node is no longer in the study.',
-  deleteConflict: 'This node changed somewhere else. Review it, then delete again.',
-  deleteGone: 'This node was already deleted.',
-  deleteUnknown: "Couldn't confirm the node was deleted. Retry won't delete it twice.",
-  deleteFailed: "Couldn't delete the node.",
 } as const;
 
 /** "Duplicated Conclusion. The copy has no relationships. It starts Tentative, …" */
@@ -313,14 +307,9 @@ export function ScriptureCopyButton({
   );
 }
 
-const plural = (count: number, one: string, many: string) =>
-  `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
-
 /**
- * "Delete node…" (BIB-31): a native modal dialog that says, before anything is sent, what the
- * deletion affects (computed from the cached graph snapshot), then one DELETE with the node's
- * revision and an Idempotency-Key. Focus starts on Cancel; Escape and Cancel are ignored while the
- * request is pending.
+ * "Delete node…" (BIB-31) in node detail: the dialog that says what it affects, then what went wrong
+ * beside the button, if anything did.
  */
 export function DeleteNodeButton({
   studyId,
@@ -339,82 +328,18 @@ export function DeleteNodeButton({
   onLocked: () => void;
   refetch: () => Promise<unknown>;
 }) {
-  const queryClient = useQueryClient();
-  const titleId = useId();
-  const textId = useId();
-  const dialogRef = useRef<HTMLDialogElement>(null);
-  const cancelRef = useRef<HTMLButtonElement>(null);
   const openerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [problem, setProblem] = useState<Problem | null>(null);
-  const [inDialogProblem, setInDialogProblem] = useState<Problem | null>(null);
-  const graph = useQuery({
-    queryKey: graphQueryKey(studyId),
-    queryFn: () => fetchGraph(studyId),
-    enabled: open,
-  });
-  const record = useUndoRecorder();
-  const request = useFrozenRequest((body: NodeStateRequest, key: string) =>
-    deleteNode(studyId, node.id, body, key),
-  );
-  const typeName = NODE_TYPE_NAMES[node.type];
 
-  function openDialog() {
-    setProblem(null);
-    setInDialogProblem(null);
-    setOpen(true);
-    dialogRef.current?.showModal();
-    cancelRef.current?.focus();
-  }
-
-  function closeDialog() {
-    if (request.pending) return;
-    dialogRef.current?.close();
+  function closed(outcome: DeleteOutcome) {
     setOpen(false);
+    if (outcome.kind === 'deleted') return onDeleted(outcome.result, node.type, label);
+    if (outcome.kind === 'locked') return onLocked();
     openerRef.current?.focus();
+    if (outcome.kind === 'refused') setProblem({ text: outcome.text });
+    if (outcome.kind === 'refused' && outcome.changed) void refetch();
   }
-
-  async function run(retry = false) {
-    const attempt = retry ? request.retry() : request.send({ expectedRevision: node.revision });
-    if (!attempt) return;
-    setInDialogProblem(null);
-    const result = await attempt;
-    if (result.ok) {
-      dialogRef.current?.close();
-      setOpen(false);
-      record(
-        {
-          label: nodeCommandLabel('Delete', node.type),
-          action: { op: 'restoreNode', nodeId: node.id },
-        },
-        nodeDeleteRevisions(result.value),
-      );
-      onDeleted(result.value, node.type, label);
-      return;
-    }
-    const { error } = result;
-    if (result.unknown) {
-      setInDialogProblem({ text: NODE_ACTION_COPY.deleteUnknown, retry: true });
-      return;
-    }
-    dialogRef.current?.close();
-    setOpen(false);
-    if (isLifecycle(error)) {
-      onLocked();
-      return;
-    }
-    openerRef.current?.focus();
-    if (statusOf(error) === 409) {
-      setProblem({ text: NODE_ACTION_COPY.deleteConflict });
-      void refetch();
-    } else if (statusOf(error) === 404) {
-      setProblem({ text: NODE_ACTION_COPY.deleteGone });
-      void queryClient.invalidateQueries({ queryKey: nodesQueryKey(studyId) });
-      void invalidateGraph(queryClient, studyId);
-    } else setProblem({ text: NODE_ACTION_COPY.deleteFailed });
-  }
-
-  const impact = graph.data ? deletionImpact(graph.data, node.id, mainQuestionNodeId) : null;
 
   return (
     <>
@@ -422,113 +347,22 @@ export function DeleteNodeButton({
         ref={openerRef}
         type="button"
         aria-haspopup="dialog"
-        onClick={openDialog}
+        onClick={() => {
+          setProblem(null);
+          setOpen(true);
+        }}
         className={buttonClass}
       >
         Delete node…
       </button>
       {problem ? <ProblemLine problem={problem} /> : null}
-      <dialog
-        ref={dialogRef}
-        aria-labelledby={titleId}
-        aria-describedby={textId}
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape') return;
-          event.preventDefault();
-          closeDialog();
-        }}
-        onCancel={(event) => {
-          event.preventDefault();
-          closeDialog();
-        }}
-        className="m-auto max-w-md rounded-card border border-line bg-surface p-6 shadow-popover text-ink backdrop:bg-ink/30"
-      >
-        <h2 id={titleId} className="text-xl">
-          Delete this node?
-        </h2>
-        <div id={textId} className="mt-2 flex flex-col gap-2">
-          <p className="break-words">
-            {typeName}: {label}
-          </p>
-          {open && !impact ? (
-            <p>
-              {graph.isError
-                ? "Couldn't check what else this affects. The node and its relationships will still be restorable."
-                : 'Checking what this affects…'}
-            </p>
-          ) : null}
-          {impact ? <ImpactText impact={impact} /> : null}
-          <p>
-            Notes attached to it stay, under Orphaned notes. You can restore it from Deleted nodes.
-          </p>
-        </div>
-        {inDialogProblem ? (
-          <div className="mt-2">
-            <ProblemLine problem={inDialogProblem} onRetry={() => void run(true)} />
-          </div>
-        ) : null}
-        <div className="mt-4 flex flex-wrap justify-end gap-3">
-          <button
-            ref={cancelRef}
-            type="button"
-            aria-disabled={request.pending ? true : undefined}
-            onClick={closeDialog}
-            className={buttonClass}
-          >
-            Cancel
-          </button>
-          <button
-            type="button"
-            aria-disabled={request.pending ? true : undefined}
-            onClick={() => {
-              if (!request.pending) void run();
-            }}
-            className="btn btn-primary btn-sm"
-          >
-            {request.pending ? 'Deleting…' : 'Delete'}
-          </button>
-        </div>
-      </dialog>
-    </>
-  );
-}
-
-function ImpactText({ impact }: { impact: ReturnType<typeof deletionImpact> }) {
-  const conclusions = impact.affectedConclusions;
-  return (
-    <>
-      <p>
-        {impact.edgeCount === 0
-          ? 'It has no relationships.'
-          : `Its ${plural(impact.edgeCount, 'relationship is', 'relationships are')} removed with it.`}
-      </p>
-      {conclusions.length > 0 ? (
-        <>
-          <p>{plural(conclusions.length, 'conclusion uses', 'conclusions use')} it as evidence:</p>
-          <ul className="list-disc pl-6">
-            {conclusions.map((c) => (
-              <li key={c.node.id} className="break-words">
-                Conclusion: {c.node.label}
-                {c.leftWithoutEvidence ? ' — it will have no remaining evidence' : ''}
-                {c.losesEstablished ? " and will lose 'Established by me'" : ''}
-              </li>
-            ))}
-          </ul>
-          <p>Your conclusions keep their status. Nothing is decided for you.</p>
-        </>
-      ) : null}
-      {impact.isMainQuestion ? (
-        <p>
-          This is the study&apos;s main question. The study will have no main question until you
-          choose one in study details.
-        </p>
-      ) : null}
-      {impact.duplicateCount > 0 ? <p>Its oldest duplicate copy becomes the original.</p> : null}
-      {impact.isBranchRoot ? (
-        <p>
-          It starts a branch. The branch stays, marked &apos;root deleted&apos;, until you restore
-          it.
-        </p>
+      {open ? (
+        <DeleteNodeDialog
+          studyId={studyId}
+          node={{ id: node.id, type: node.type, revision: node.revision, label }}
+          mainQuestionNodeId={mainQuestionNodeId}
+          onClose={closed}
+        />
       ) : null}
     </>
   );

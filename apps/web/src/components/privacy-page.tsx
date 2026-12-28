@@ -117,6 +117,9 @@ export function PrivacyPage() {
               Note edits made offline wait in this browser until they are saved. Signing out removes
               them.
             </li>
+            <li>
+              If you choose dark colors, this browser remembers that, also after you sign out.
+            </li>
             <li>There are no ads, no analytics and no tracking.</li>
           </List>
         </Part>

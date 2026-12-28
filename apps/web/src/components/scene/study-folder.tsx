@@ -35,7 +35,7 @@ export function OpenStudyFolder({ studyId, passage }: { studyId: string; passage
       viewBox="0 0 96 84"
       className="h-auto w-24 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none"
     >
-      <ellipse cx="48" cy="77" rx="42" ry="6" fill="#3c4a4a" opacity=".16" />
+      <ellipse cx="48" cy="77" rx="42" ry="6" fill="var(--color-shade)" opacity=".16" />
       <g stroke={stroke} strokeWidth="1.75" strokeLinejoin="round">
         <path
           d="M10 22a5 5 0 0 1 5-5h20l7 8h38a5 5 0 0 1 5 5v40a5 5 0 0 1-5 5H15a5 5 0 0 1-5-5z"

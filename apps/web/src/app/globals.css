@@ -9,6 +9,7 @@
   --color-sheet: #fafafa;
   --color-surface: #ffffff;
   --color-raise: #ffffff;
+  --color-raise-hover: #fafafa;
   --color-subtle: #f4f4f5;
   /* Lines: `line` separates (decorative); `edge` goes round a control that its words or icon already
      show; `line-strong` bounds an empty field, which has nothing else to show it (over 3:1). */
@@ -17,12 +18,19 @@
   --color-line-strong: #8e8e93;
   --color-ink: #111113;
   --color-muted: #5b5b63;
-  /* `accent` is ink: the primary action (under white text) and the current thing. `current` is the
+  /* The words of a control that is off, and the line under a link. */
+  --color-off: #707078;
+  --color-underline: #c6c6cc;
+  /* `accent` is ink: the primary action (under `on-accent`) and the current thing. `current` is the
      grey behind a chosen thing that keeps its ink text, `accent-soft` a lighter one. */
   --color-accent: #18181b;
   --color-accent-hover: #2f2f35;
+  --color-on-accent: #ffffff;
   --color-accent-soft: #f4f4f5;
   --color-current: #ececee;
+  /* A few choices as one control: the strip, and the one that is on. */
+  --color-track: #ececee;
+  --color-thumb: #ffffff;
   /* Round the step you are on; the number inside it is also filled in. */
   --color-current-step: #d4d4d8;
   --color-focus: #2b6cc4;
@@ -55,6 +63,14 @@
   --color-highlight-green: #c9ecc0;
   --color-highlight-blue: #c5ddf8;
   --color-highlight-pink: #f8cfdf;
+  /* The ground a scene stands on, the lines across it, and the wires between blocks. */
+  --color-ground-light: #ffffff;
+  --color-ground: #fafafb;
+  --color-ground-deep: #f0f1f3;
+  --color-ground-grid: #a9c0c2;
+  --color-ground-hint: rgb(17 17 19 / 0.05); /* the same lines where the scene is only a picture */
+  --color-wire: #55555d;
+  --color-shade: #3c4a4a; /* the shadow a block casts */
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, 'Segoe UI', sans-serif;
   --font-serif: var(--font-literata), 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
   /* One step lighter than their names: hierarchy comes from size and grey, not from bold. */
@@ -68,6 +84,77 @@
   --shadow-popover:
     0 0 0 1px rgb(17 17 19 / 0.03), 0 4px 10px rgb(17 17 19 / 0.05),
     0 16px 36px -12px rgb(17 17 19 / 0.18);
+  --shadow-label: 0 10px 22px -8px rgb(17 17 19 / 0.4);
+}
+
+/* Dark: the same tokens with other values, chosen in Settings (lib/theme.ts). A token with no value
+   here keeps its light one. Greys again, lighter the nearer a thing is; `accent` turns pale. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --color-canvas: #111113;
+  --color-sheet: #161618;
+  --color-surface: #17171a;
+  --color-raise: #1c1c1f;
+  --color-raise-hover: #242428;
+  --color-subtle: #27272b;
+  --color-line: #2a2a2e;
+  --color-edge: #3a3a40;
+  --color-line-strong: #7c7c85;
+  --color-ink: #f0f0f2;
+  --color-muted: #adadb6;
+  --color-off: #8a8a93;
+  --color-underline: #5c5c66;
+  --color-accent: #f4f4f5;
+  --color-accent-hover: #d9d9de;
+  --color-on-accent: #18181b;
+  --color-accent-soft: #242428;
+  --color-current: #2e2e33;
+  --color-track: #1c1c1f;
+  --color-thumb: #3a3a40;
+  --color-current-step: #52525b;
+  --color-focus: #6ea8f5;
+  --color-link: #a4c2f5;
+  --color-success: #a5d69a;
+  --color-warning: #e6c07a;
+  --color-danger: #f4a594;
+  --color-danger-soft: #45231d;
+  --color-node-scripture: #f0cf8a;
+  --color-node-scripture-soft: #43340f;
+  --color-node-observation: #8fd6ca;
+  --color-node-observation-soft: #143c36;
+  --color-node-thought: #cdbcec;
+  --color-node-thought-soft: #362c4d;
+  --color-node-question: #a5caf2;
+  --color-node-question-soft: #1c3854;
+  --color-node-conclusion: #a8d89c;
+  --color-node-conclusion-soft: #22411c;
+  --color-node-source: #d3c8b8;
+  --color-node-source-soft: #3b352c;
+  --color-verse: #211e18;
+  --color-verse-line: #3d372a;
+  --color-note: #27222f;
+  --color-note-line: #3f384d;
+  --color-highlight-yellow: #4a3d0c;
+  --color-highlight-green: #1f4424;
+  --color-highlight-blue: #1e3f63;
+  --color-highlight-pink: #5a2a40;
+  --color-ground-light: #1e1e21;
+  --color-ground: #18181a;
+  --color-ground-deep: #131315;
+  --color-ground-grid: #3f3f46;
+  --color-ground-hint: rgb(255 255 255 / 0.06);
+  --color-wire: #a1a1aa;
+  --color-shade: #000000;
+  --shadow-control: 0 1px 2px rgb(0 0 0 / 0.3);
+  --shadow-popover:
+    0 0 0 1px rgb(0 0 0 / 0.3), 0 4px 10px rgb(0 0 0 / 0.3), 0 16px 36px -12px rgb(0 0 0 / 0.7);
+  --shadow-label: 0 10px 22px -8px rgb(0 0 0 / 0.7);
+  /* What the study's overview shows outside the view. */
+  --xy-minimap-mask-background-color: rgb(17 17 19 / 0.6);
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23adadb6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --select-arrow-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23d9d9de' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10 4-4 4 4'/%3E%3C/svg%3E");
+  --select-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23d9d9de' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+  --check-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%2318181b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8.5 2.75 2.75L12 5.5'/%3E%3C/svg%3E");
 }
 
 :root {
@@ -78,6 +165,11 @@
      isn't sticky (200% text on a phone). */
   scroll-padding-top: calc(var(--shell-header-height) + var(--workspace-tabs-height, 0px) + 8px);
   --shell-header-height: 3.5rem;
+  /* Drawn marks can't read a token, so their colours are written out, here and under dark. */
+  --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b5b63' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+  --select-arrow-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%232f2f35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10 4-4 4 4'/%3E%3C/svg%3E");
+  --select-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%232f2f35' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
+  --check-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8.5 2.75 2.75L12 5.5'/%3E%3C/svg%3E");
 }
 body {
   background: var(--color-canvas);
@@ -147,11 +239,11 @@ body {
     font-weight: 500;
   }
   select:hover:not(:disabled) {
-    background-color: var(--color-sheet);
+    background-color: var(--color-raise-hover);
   }
   select:not([multiple], [size]) {
     appearance: none;
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b5b63' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
+    background-image: var(--select-arrow);
     background-position: right 0.625rem center;
     background-repeat: no-repeat;
     padding-inline-end: 2.125rem;
@@ -186,14 +278,14 @@ body {
       pointer-events: none;
     }
     select:not([multiple], [size]):hover:not(:disabled)::after {
-      background: linear-gradient(to right, transparent, var(--color-sheet));
+      background: linear-gradient(to right, transparent, var(--color-raise-hover));
     }
     select::picker-icon {
       display: none;
     }
     select:not([multiple], [size]):open {
       border-color: var(--color-line-strong);
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23111113' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10 4-4 4 4'/%3E%3C/svg%3E");
+      background-image: var(--select-arrow-open);
     }
     select::picker(select) {
       box-sizing: border-box;
@@ -248,8 +340,7 @@ body {
       inline-size: 1rem;
       block-size: 1rem;
       margin-inline-start: auto;
-      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23111113' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E")
-        center / contain no-repeat;
+      background: var(--select-tick) center / contain no-repeat;
     }
     select optgroup {
       color: var(--color-muted);
@@ -305,7 +396,7 @@ body {
     }
     .select-numbers option:checked {
       background: var(--color-accent);
-      color: #fff;
+      color: var(--color-on-accent);
     }
     .select-numbers option::checkmark {
       display: none;
@@ -336,10 +427,10 @@ body {
     background-color: var(--color-accent);
   }
   input[type='checkbox']:checked {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23fff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8.5 2.75 2.75L12 5.5'/%3E%3C/svg%3E");
+    background-image: var(--check-tick);
   }
   input[type='radio']:checked {
-    background-image: radial-gradient(circle, #fff 0 32%, transparent 36%);
+    background-image: radial-gradient(circle, var(--color-on-accent) 0 32%, transparent 36%);
   }
   input:is([type='checkbox'], [type='radio']):disabled {
     opacity: 0.5;
@@ -378,7 +469,8 @@ body {
     appearance: none;
     inline-size: 1rem;
     block-size: 1rem;
-    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%235b5b63' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='m4 4 8 8m0-8-8 8'/%3E%3C/svg%3E")
+    background: var(--color-muted);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='m4 4 8 8m0-8-8 8'/%3E%3C/svg%3E")
       center / contain no-repeat;
     cursor: pointer;
   }
@@ -428,12 +520,12 @@ body {
   .btn-primary {
     border-color: var(--color-accent);
     background: var(--color-accent);
-    color: #fff;
+    color: var(--color-on-accent);
   }
   .btn-primary:hover {
     border-color: var(--color-accent-hover);
     background: var(--color-accent-hover);
-    color: #fff;
+    color: var(--color-on-accent);
   }
   .btn-ghost {
     border-color: transparent;
@@ -464,7 +556,7 @@ body {
     border-color: var(--color-line);
     background: transparent;
     box-shadow: none;
-    color: #707078;
+    color: var(--color-off);
     cursor: not-allowed;
   }
   .btn-ghost:is(:disabled, [aria-disabled='true']) {
@@ -483,7 +575,7 @@ body {
     display: inline-flex;
     gap: 2px;
     border-radius: 11px;
-    background: var(--color-current);
+    background: var(--color-track);
     padding: 3px;
   }
   .segmented .btn {
@@ -498,8 +590,8 @@ body {
     color: var(--color-ink);
   }
   .segmented .btn[aria-pressed='true'] {
-    background: var(--color-raise);
-    box-shadow: 0 1px 3px rgb(17 17 19 / 0.14);
+    background: var(--color-thumb);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.14);
     color: var(--color-ink);
   }
 
@@ -509,7 +601,7 @@ body {
     border-radius: 4px;
     color: var(--color-ink);
     font-weight: 500;
-    text-decoration: underline 1px #c6c6cc;
+    text-decoration: underline 1px var(--color-underline);
     text-underline-offset: 4px;
     cursor: pointer;
     transition: text-decoration-color 150ms ease;
@@ -787,6 +879,7 @@ body {
     .study-side-body .step-questions {
       border: 0;
       border-radius: 0;
+      background: transparent;
     }
     .study-side-body .step-questions {
       border-block-start: 1px solid var(--color-line);
@@ -821,17 +914,17 @@ body {
     border: 1px solid var(--color-line);
     border-radius: 14px;
     background:
-      radial-gradient(90% 90% at 25% 10%, #ffffff, transparent),
-      linear-gradient(160deg, #fafafb, #f0f1f3);
+      radial-gradient(90% 90% at 25% 10%, var(--color-ground-light), transparent),
+      linear-gradient(160deg, var(--color-ground), var(--color-ground-deep));
   }
 
   /* The angled grid on the ground, for a still scene outside the study (Home, New study, sign-in). */
   .scene-ground {
     background:
-      repeating-linear-gradient(30deg, transparent 0 55px, rgb(17 17 19 / 0.045) 55px 56px),
-      repeating-linear-gradient(-30deg, transparent 0 55px, rgb(17 17 19 / 0.045) 55px 56px),
-      radial-gradient(90% 90% at 25% 10%, #ffffff, transparent),
-      linear-gradient(160deg, #fafafb, #f0f1f3);
+      repeating-linear-gradient(30deg, transparent 0 55px, var(--color-ground-hint) 55px 56px),
+      repeating-linear-gradient(-30deg, transparent 0 55px, var(--color-ground-hint) 55px 56px),
+      radial-gradient(90% 90% at 25% 10%, var(--color-ground-light), transparent),
+      linear-gradient(160deg, var(--color-ground), var(--color-ground-deep));
   }
   /* An item's words under its block in a still scene. */
   .still-label {
@@ -880,8 +973,8 @@ body {
     position: absolute;
     inset: 0;
     background:
-      repeating-linear-gradient(30deg, transparent 0 55px, rgb(17 17 19 / 0.05) 55px 56px),
-      repeating-linear-gradient(-30deg, transparent 0 55px, rgb(17 17 19 / 0.05) 55px 56px);
+      repeating-linear-gradient(30deg, transparent 0 55px, var(--color-ground-hint) 55px 56px),
+      repeating-linear-gradient(-30deg, transparent 0 55px, var(--color-ground-hint) 55px 56px);
     mask:
       linear-gradient(
         to right,
@@ -945,7 +1038,7 @@ body {
   .scene-float {
     border: 1px solid var(--color-line);
     border-radius: 12px;
-    background: rgb(255 255 255 / 0.96);
+    background: color-mix(in srgb, var(--color-raise) 96%, transparent);
     box-shadow: var(--shadow-popover);
   }
   /* One of a few kinds to pick, as a picture and its name around a radio button. */
@@ -964,7 +1057,7 @@ body {
       border-color 150ms ease;
   }
   .pick:hover {
-    background: var(--color-sheet);
+    background: var(--color-raise-hover);
   }
   .pick:has(:checked) {
     border-color: var(--color-accent);
@@ -1006,6 +1099,7 @@ body {
   --xy-edge-stroke-selected: var(--color-accent);
   --xy-connectionline-stroke: var(--color-accent);
   --xy-minimap-node-background-color: var(--color-muted);
+  --xy-minimap-background-color: var(--color-raise);
 }
 
 /* Keyboard focus on a node is drawn on its block and label (below), not round its empty box. */
@@ -1014,7 +1108,7 @@ body {
 }
 
 .react-flow .scene-wire {
-  stroke: #55555d;
+  stroke: var(--color-wire);
   stroke-width: 3;
   stroke-linecap: round;
 }
@@ -1044,7 +1138,7 @@ body {
 /* The scene (graph-node.tsx, scene-wire.tsx). A focused block is outlined itself, and its label
    too, so the ring follows the drawing rather than an empty box. */
 .scene-label {
-  box-shadow: 0 10px 22px -8px rgb(17 17 19 / 0.4);
+  box-shadow: var(--shadow-label);
 }
 .react-flow .react-flow__node-study.selectable:focus-visible .scene-outline {
   stroke: var(--color-focus);

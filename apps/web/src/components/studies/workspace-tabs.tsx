@@ -178,7 +178,7 @@ export function WorkspaceTabList({
             <Icon aria-hidden="true" className="size-[18px]" />
             {WORKSPACE_TAB_LABELS[tab]}
             {isUnsaved ? (
-              <span className="absolute top-0.5 right-0.5 grid size-[18px] place-items-center rounded-full bg-accent text-white">
+              <span className="absolute top-0.5 right-0.5 grid size-[18px] place-items-center rounded-full bg-accent text-on-accent">
                 <Pencil aria-hidden="true" className="size-2.5" strokeWidth={3} />
                 <span className="sr-only"> (unsaved)</span>
               </span>

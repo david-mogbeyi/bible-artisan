@@ -23,24 +23,31 @@ values themselves live in `apps/web/src/app/globals.css` (`@theme`); this page s
 
 ## Colour
 
-| Token                             | Use                                                     |
-| --------------------------------- | ------------------------------------------------------- |
-| `canvas`, `surface`, `raise`      | the page, boxes on it, buttons and fields: all white    |
-| `sheet`, `subtle`                 | the sidebar and inset groups, tags and hover            |
-| `line`                            | separators and boxes (decorative)                       |
-| `edge`                            | a control that its words or icon already show           |
-| `line-strong`                     | the edge of an empty field or tick box (at least 3:1)   |
-| `ink`, `muted`                    | text, secondary text                                    |
-| `accent`, `accent-hover`          | primary action (under white text) and the current step  |
-| `current`, `accent-soft`          | a chosen thing that keeps its ink text                  |
-| `link`                            | links inside the reader's own notes, nothing else       |
-| `danger`, `danger-soft`           | errors, deleting, and relationships that disagree       |
-| `focus`                           | the focus ring, 3px, nothing else                       |
-| `verse`, `note`                   | Scripture's paper, the reader's own words               |
-| `node-<type>`, `node-<type>-soft` | a node type in lists and tags, beside its icon and name |
+| Token                             | Use                                                       |
+| --------------------------------- | --------------------------------------------------------- |
+| `canvas`, `surface`, `raise`      | the page, boxes on it, buttons and fields: white in light |
+| `sheet`, `subtle`                 | the sidebar and inset groups, tags and hover              |
+| `line`                            | separators and boxes (decorative)                         |
+| `edge`                            | a control that its words or icon already show             |
+| `line-strong`                     | the edge of an empty field or tick box (at least 3:1)     |
+| `ink`, `muted`                    | text, secondary text                                      |
+| `accent`, `accent-hover`          | primary action (under `on-accent`), the current step      |
+| `current`, `accent-soft`          | a chosen thing that keeps its ink text                    |
+| `link`                            | links inside the reader's own notes, nothing else         |
+| `danger`, `danger-soft`           | errors, deleting, and relationships that disagree         |
+| `focus`                           | the focus ring, 3px, nothing else                         |
+| `verse`, `note`                   | Scripture's paper, the reader's own words                 |
+| `node-<type>`, `node-<type>-soft` | a node type in lists and tags, beside its icon and name   |
 
 Text keeps 4.5:1 on whatever is behind it, and the edge of an empty field 3:1. `contrast-tokens.test.ts` checks the
 pairs in use; a new pair is added there.
+
+**Dark** is a choice in Settings, kept in the browser (`lib/theme.ts`); light is what a new reader sees. It
+is the same tokens with other values, in the `data-theme='dark'` block of `globals.css`, so a screen that
+names no color of its own needs nothing more. A new token needs a value there too. It is grey again, with no
+tint, and a thing is lighter the nearer it is: page, box, button. `accent` turns pale, so text on it is
+`on-accent`, never white; behind a dialog the page is dimmed with black, not `ink`. Blocks, folders and pictures are objects
+and keep their colors, so nothing written in `ink` sits straight on one.
 
 ## Type
 

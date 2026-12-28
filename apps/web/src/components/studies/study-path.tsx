@@ -95,7 +95,7 @@ export function StudyPath({
                   <span
                     className={`grid size-[30px] shrink-0 place-items-center rounded-full border-2 text-[13.5px] font-bold transition-colors ${
                       isCurrent
-                        ? 'border-accent bg-accent text-white ring-3 ring-current-step'
+                        ? 'border-accent bg-accent text-on-accent ring-3 ring-current-step'
                         : done
                           ? 'border-accent bg-accent-soft text-accent-hover group-hover/step:bg-(--color-current)'
                           : 'border-line-strong bg-raise text-ink group-hover/step:border-accent'
