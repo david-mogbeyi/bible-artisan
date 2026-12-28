@@ -170,7 +170,7 @@ export function AddToStudy({
               ) : null}
               <Link
                 href={studyNodeHref(study.id, result.id)}
-                className="text-link underline"
+                className="link"
                 onClick={(event) => {
                   // Read beside the study: the item is on this page, so it is shown in place.
                   if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;

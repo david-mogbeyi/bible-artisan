@@ -252,7 +252,7 @@ export function PhraseForm({
           setProblem(false);
           set({ verse, word: which === 'from' ? 0 : Math.max(0, wordsAt(verse).length - 1) });
         }}
-        className="w-full"
+        className="select-numbers w-20"
       >
         {verses.map((v) => (
           <option key={v.verse} value={v.verse}>

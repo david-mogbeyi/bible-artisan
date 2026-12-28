@@ -212,7 +212,7 @@ function InsightSection({
         <p role="alert">
           {problem}{' '}
           {problem === INSIGHTS_COPY.consent ? (
-            <Link href="/settings" className="underline">
+            <Link href="/settings" className="link">
               Open Settings
             </Link>
           ) : null}
@@ -374,12 +374,7 @@ function InsightItem({
           </button>
         ) : null}
         {active ? (
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => reject.mutate()}
-            className="underline disabled:opacity-60"
-          >
+          <button type="button" disabled={busy} onClick={() => reject.mutate()} className="link">
             {INSIGHTS_COPY.dismiss} <span className="sr-only">{title}</span>
           </button>
         ) : null}

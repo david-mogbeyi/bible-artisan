@@ -215,7 +215,7 @@ describe('StudyPage side panel (BIB-38)', () => {
       within(tablist)
         .getAllByRole('tab')
         .map((t) => t.textContent),
-    ).toStrictEqual(['Step', 'Read', 'Notes', 'Items', 'Summary', 'Thread', 'Study']);
+    ).toStrictEqual(['Step', 'Read', 'Notes', 'Items', 'Summary', 'Thread', 'Details']);
     expect(tab('Step').getAttribute('aria-selected')).toBe('true');
     // Only the selected panel is exposed; the others stay mounted but hidden.
     const panel = screen.getByRole('tabpanel');
@@ -291,11 +291,11 @@ describe('StudyPage side panel (BIB-38)', () => {
     expect(document.activeElement).toBe(tab('Read'));
     expect(tab('Read').getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(tablist, { key: 'End' });
-    expect(document.activeElement).toBe(tab('Study'));
+    expect(document.activeElement).toBe(tab('Details'));
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
     expect(document.activeElement).toBe(tab('Step'));
     fireEvent.keyDown(tablist, { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(tab('Study'));
+    expect(document.activeElement).toBe(tab('Details'));
     fireEvent.keyDown(tablist, { key: 'Home' });
     expect(document.activeElement).toBe(tab('Step'));
     expect(
@@ -383,7 +383,7 @@ describe('StudyPage side panel (BIB-38)', () => {
     await screen.findByRole('heading', { level: 1, name: 'Conscience and the Holy Spirit' });
     expect(screen.getAllByRole('tab')).toHaveLength(7);
     expect(screen.getByRole('tablist').className).not.toMatch(/\bsticky\b/);
-    fireEvent.click(tab('Study'));
+    fireEvent.click(tab('Details'));
     expect(screen.getByText('Starting passage')).toBeTruthy();
     fireEvent.click(tab('Items'));
     expect(await screen.findByRole('heading', { name: 'Items (0)' })).toBeTruthy();

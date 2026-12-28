@@ -1,5 +1,6 @@
 'use client';
 
+import { ChevronDown, SlidersHorizontal } from 'lucide-react';
 import { type KeyboardEvent, type ReactNode, useEffect, useRef } from 'react';
 
 /**
@@ -26,9 +27,16 @@ export function Popover({ label, children }: { label: string; children: ReactNod
   }
 
   return (
-    <details ref={details} data-popover="" className="relative" onKeyDown={onKeyDown}>
-      <summary className="btn btn-sm list-none">{label}</summary>
-      <div className="absolute top-full right-0 z-30 mt-2 flex max-h-[60dvh] w-[min(88vw,22rem)] flex-col gap-3 overflow-auto rounded-card border border-ink bg-raise p-3.5 text-sm shadow-card max-[899px]:right-auto max-[899px]:left-0">
+    <details ref={details} data-popover="" className="group/popover relative" onKeyDown={onKeyDown}>
+      <summary className="btn btn-sm list-none">
+        <SlidersHorizontal aria-hidden="true" className="size-4" />
+        {label}
+        <ChevronDown
+          aria-hidden="true"
+          className="-mr-1 size-3.5 transition-transform group-open/popover:rotate-180"
+        />
+      </summary>
+      <div className="absolute top-full right-0 z-30 mt-2 flex max-h-[60dvh] w-[min(88vw,22rem)] flex-col gap-3 overflow-auto rounded-card border border-line bg-raise p-4 text-sm shadow-popover max-[899px]:right-auto max-[899px]:left-0">
         {children}
       </div>
     </details>

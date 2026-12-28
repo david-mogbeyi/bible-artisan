@@ -170,12 +170,12 @@ export function ProblemLine({
     <div role="alert" className="flex flex-wrap items-center gap-3">
       <p>{problem.text}</p>
       {problem.retry && onRetry ? (
-        <button type="button" onClick={onRetry} className="underline">
+        <button type="button" onClick={onRetry} className="link">
           Retry
         </button>
       ) : null}
       {problem.reload && onReload ? (
-        <button type="button" onClick={onReload} className="underline">
+        <button type="button" onClick={onReload} className="link">
           Reload
         </button>
       ) : null}

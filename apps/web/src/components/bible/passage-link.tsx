@@ -19,7 +19,7 @@ export function PassageLink({
   referenceId,
   studyId,
   eventId = null,
-  className = 'text-link underline',
+  className = 'link',
   children,
 }: {
   referenceId: string;

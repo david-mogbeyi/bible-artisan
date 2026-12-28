@@ -1,14 +1,19 @@
 import type { Metadata } from 'next';
-import { JetBrains_Mono, Literata } from 'next/font/google';
+import { Bricolage_Grotesque, Hanken_Grotesk, Literata } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import './globals.css';
 
-// The interface is JetBrains Mono; Scripture, and only Scripture, is Literata
+// The interface is Hanken Grotesk with Bricolage Grotesque headings; Scripture, and only it, is Literata
 // (docs/design/design-system.md). Exposed as CSS variables that the theme's font stacks use.
-const jetbrainsMono = JetBrains_Mono({
+const hanken = Hanken_Grotesk({
   subsets: ['latin'],
-  variable: '--font-jetbrains-mono',
+  variable: '--font-hanken',
+  display: 'swap',
+});
+const bricolage = Bricolage_Grotesque({
+  subsets: ['latin'],
+  variable: '--font-bricolage',
   display: 'swap',
 });
 const literata = Literata({
@@ -25,7 +30,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${jetbrainsMono.variable} ${literata.variable}`}>
+    <html lang="en" className={`${hanken.variable} ${bricolage.variable} ${literata.variable}`}>
       <body className="min-h-dvh antialiased">
         <Providers>{children}</Providers>
       </body>
