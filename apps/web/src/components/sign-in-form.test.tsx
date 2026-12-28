@@ -211,8 +211,22 @@ describe('SignInForm', () => {
     type('Email address', EMAIL);
     type('Password', PASSWORD);
     press('Sign in');
-    expect((await screen.findByRole('alert')).textContent).toContain(
-      'Too many tries. Wait 14 minutes',
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Too many tries. Wait 14 minutes, or choose “Forgot password?” to set a new password.',
+    );
+  });
+
+  it('says only to wait when checking a code is rate limited', async () => {
+    fetchMock
+      .mockResolvedValueOnce(started())
+      .mockResolvedValueOnce(envelope(429, 'RATE_LIMITED', { 'retry-after': '60' }));
+    renderWithQuery(<SignInForm />);
+    await askForCode();
+    type('Code', '0000');
+    type('New password', PASSWORD);
+    press('Save password and sign in');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Too many tries. Wait 1 minute, then try again.',
     );
   });
 

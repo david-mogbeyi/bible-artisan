@@ -33,10 +33,12 @@ function messageFor(error: unknown): string {
   return (error instanceof ApiError && error.code && ERROR_COPY[error.code]) || GENERIC_ERROR;
 }
 
-/** Too many wrong passwords: how long to wait, and the way round it. */
-function waitMessage(seconds: number): string {
+/** Too many tries: how long to wait and, for a password, the way round it. */
+function waitMessage(seconds: number, mode: Mode): string {
   const minutes = Math.ceil(seconds / 60);
-  return `Too many tries. Wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, or choose “Forgot password?” to set a new password.`;
+  const next =
+    mode === 'sign-in' ? 'or choose “Forgot password?” to set a new password' : 'then try again';
+  return `Too many tries. Wait ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}, ${next}.`;
 }
 
 /** Seconds until `at` (ms epoch), rounded up; 0 once reached. */
@@ -128,7 +130,7 @@ export function SignInForm() {
     onError: (err) =>
       fail(
         err instanceof ApiError && err.code === 'RATE_LIMITED'
-          ? waitMessage(err.retryAfterSeconds ?? 60)
+          ? waitMessage(err.retryAfterSeconds ?? 60, mode)
           : messageFor(err),
       ),
   });
