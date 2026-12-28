@@ -189,6 +189,22 @@ describe('SignInForm', () => {
     expect(replace).not.toHaveBeenCalled();
   });
 
+  it('keeps the email and the form as they are while a code is being sent', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)));
+    renderWithQuery(<SignInForm />);
+    press('Forgot password?');
+    type('Email address', EMAIL);
+    press('Email me a code');
+    const back = screen.getByRole<HTMLButtonElement>('button', { name: 'Back to sign in' });
+    await waitFor(() => expect(back.disabled).toBe(true));
+    expect(screen.getByLabelText<HTMLInputElement>('Email address').readOnly).toBe(true);
+
+    await act(async () => answer(started()));
+    expect(await screen.findByText(`Enter the code sent to ${EMAIL}.`)).toBeTruthy();
+    expect(back.disabled).toBe(false);
+  });
+
   it('says how long to wait after too many wrong passwords', async () => {
     fetchMock.mockResolvedValueOnce(envelope(429, 'RATE_LIMITED', { 'retry-after': '830' }));
     renderWithQuery(<SignInForm />);

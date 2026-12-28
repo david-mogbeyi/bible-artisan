@@ -157,9 +157,12 @@ export function SignInForm() {
     },
   });
 
+  // While a request is out the email and the form stay put: its answer is about what was sent.
+  const busy = enter.isPending || send.isPending;
+
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (enter.isPending || send.isPending) return;
+    if (busy) return;
     if (mode === 'forgot') {
       if (waitSeconds === 0) send.mutate();
       return;
@@ -254,6 +257,7 @@ export function SignInForm() {
                 name="email"
                 autoComplete="username"
                 required
+                readOnly={busy}
                 value={email}
                 onChange={(event) => onEmailChange(event.target.value)}
                 className="w-full"
@@ -272,7 +276,7 @@ export function SignInForm() {
           {mode === 'forgot' ? countdown : null}
           <button
             type="submit"
-            disabled={enter.isPending || send.isPending || (mode === 'forgot' && waitSeconds > 0)}
+            disabled={busy || (mode === 'forgot' && waitSeconds > 0)}
             className="btn btn-primary"
           >
             {mode === 'forgot'
@@ -298,23 +302,31 @@ export function SignInForm() {
               <button
                 type="button"
                 onClick={() => send.mutate()}
-                disabled={send.isPending || waitSeconds > 0}
+                disabled={busy || waitSeconds > 0}
                 className="btn"
               >
                 Send a new code
               </button>
-              <FormLink onClick={() => show('forgot')}>Use a different email</FormLink>
+              <FormLink disabled={busy} onClick={() => show('forgot')}>
+                Use a different email
+              </FormLink>
             </div>
           </div>
         ) : null}
         {mode === 'sign-in' ? (
           <div className="flex flex-wrap justify-between gap-x-5 gap-y-2">
-            <FormLink onClick={() => show('sign-up')}>Create an account</FormLink>
-            <FormLink onClick={() => show('forgot')}>Forgot password?</FormLink>
+            <FormLink disabled={busy} onClick={() => show('sign-up')}>
+              Create an account
+            </FormLink>
+            <FormLink disabled={busy} onClick={() => show('forgot')}>
+              Forgot password?
+            </FormLink>
           </div>
         ) : (
           <div>
-            <FormLink onClick={() => show('sign-in')}>Back to sign in</FormLink>
+            <FormLink disabled={busy} onClick={() => show('sign-in')}>
+              Back to sign in
+            </FormLink>
           </div>
         )}
       </div>
@@ -323,9 +335,22 @@ export function SignInForm() {
   );
 }
 
-function FormLink({ onClick, children }: { onClick: () => void; children: string }) {
+function FormLink({
+  disabled,
+  onClick,
+  children,
+}: {
+  disabled: boolean;
+  onClick: () => void;
+  children: string;
+}) {
   return (
-    <button type="button" onClick={onClick} className="min-h-8 rounded text-link underline">
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      className="min-h-8 rounded text-link underline disabled:cursor-default disabled:text-muted"
+    >
       {children}
     </button>
   );
