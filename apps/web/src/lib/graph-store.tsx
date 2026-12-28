@@ -73,6 +73,8 @@ export interface GraphViewState {
   /** The step chosen on the path (its event's id) while its item stays selected; null otherwise. */
   stepId: string | null;
   replay: Replay | null;
+  /** The node whose open edit on the Nodes tab isn't saved: it can't change type meanwhile. */
+  unsavedNodeId: string | null;
   /** The latest arrangement's ids still queued: they are saved together, in one request. */
   pendingGroup: ReadonlySet<string>;
 
@@ -80,6 +82,7 @@ export interface GraphViewState {
   /** Chooses a step: selects its item (which brings it into view) and ends any replay. */
   goToStep: (stepId: string, nodeId: string) => void;
   setReplay: (replay: Replay | null) => void;
+  setUnsavedNode: (nodeId: string | null) => void;
   /** The detail heading took focus (or no longer should). */
   detailFocused: () => void;
   /**
@@ -137,6 +140,7 @@ export function createGraphViewStore(
     viewport: null,
     stepId: null,
     replay: null,
+    unsavedNodeId: null,
 
     select: (ids, source, { focusDetail = false } = {}) =>
       set(({ history }) => ({
@@ -153,6 +157,7 @@ export function createGraphViewStore(
       set({ stepId });
     },
     setReplay: (replay) => set({ replay }),
+    setUnsavedNode: (unsavedNodeId) => set({ unsavedNodeId }),
     detailFocused: () => set({ focusDetail: false }),
     stepHistory: (delta, live) => {
       const { history } = get();

@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  type ConvertNodeResponse,
+  type EdgeRevision,
   type EdgeType,
   NODE_TYPE_NAMES,
   type NodeDeleteResponse,
@@ -39,6 +41,8 @@ export interface EdgeEdit {
 export type UndoAction =
   | { op: 'deleteNode'; nodeId: string }
   | { op: 'restoreNode'; nodeId: string }
+  /** Restores a node in place of the live one a type change made from it (or back again). */
+  | { op: 'restoreInPlace'; nodeId: string; replacedId: string }
   | { op: 'editNode'; nodeId: string; body: NodeEdit; inverse: NodeEdit }
   | { op: 'removeEdge'; edgeId: string }
   | { op: 'restoreEdge'; edgeId: string }
@@ -60,6 +64,8 @@ export function inverseOf(action: UndoAction): UndoAction {
       return { op: 'restoreNode', nodeId: action.nodeId };
     case 'restoreNode':
       return { op: 'deleteNode', nodeId: action.nodeId };
+    case 'restoreInPlace':
+      return { ...action, nodeId: action.replacedId, replacedId: action.nodeId };
     case 'editNode':
       return { ...action, body: action.inverse, inverse: action.body };
     case 'removeEdge':
@@ -82,21 +88,30 @@ export type RevisionUpdates = Record<string, number | null>;
  * or handed on; the response names each one with its new revision, so this tab keeps tracking them
  * (an undo of a relationship change then sends that revision, and a change made elsewhere is a 409).
  */
-export function nodeDeleteRevisions(result: NodeDeleteResponse): RevisionUpdates {
-  return {
-    [nodeKey(result.id)]: result.revision,
-    ...Object.fromEntries(result.removedEdges.map((e) => [edgeKey(e.edgeId), e.revision])),
-  };
+export function nodeDeleteRevisions(
+  result: Pick<NodeDeleteResponse, 'id' | 'revision' | 'removedEdges'>,
+): RevisionUpdates {
+  return { [nodeKey(result.id)]: result.revision, ...edgeRevisions(result.removedEdges) };
 }
 
 export function nodeRestoreRevisions(result: NodeRestoreResponse): RevisionUpdates {
   return {
+    ...(result.replaced ? nodeDeleteRevisions(result.replaced) : {}),
     [nodeKey(result.id)]: result.revision,
-    ...Object.fromEntries(
-      [...result.restoredEdges, ...result.skippedEdges].map((e) => [edgeKey(e.edgeId), e.revision]),
-    ),
+    ...edgeRevisions([...result.restoredEdges, ...result.skippedEdges]),
   };
 }
+
+/** A type change: the new node, and the original with the relationships removed with it. */
+export function nodeConvertRevisions(result: ConvertNodeResponse): RevisionUpdates {
+  return {
+    [nodeKey(result.id)]: result.revision,
+    ...nodeDeleteRevisions({ ...result.original, removedEdges: result.removedEdges }),
+  };
+}
+
+const edgeRevisions = (edges: readonly EdgeRevision[]): RevisionUpdates =>
+  Object.fromEntries(edges.map((e) => [edgeKey(e.edgeId), e.revision]));
 
 export interface UndoState {
   undo: UndoEntry[];
@@ -237,14 +252,16 @@ export class UndoRevisionUnknownError extends Error {
 
 /**
  * Sends one action with the revision this tab acknowledged (never the live one, so a change made
- * elsewhere since is a 409) and returns the revisions it acknowledged.
+ * elsewhere since is a 409) and returns the revisions it acknowledged. `unmoved` counts the
+ * relationships a type change undone or redone had to leave with the node it replaced.
  */
 export async function performUndoAction(
   studyId: string,
   action: UndoAction,
   revisions: Record<string, number>,
   key: string,
-): Promise<RevisionUpdates> {
+): Promise<{ revisions: RevisionUpdates; unmoved: number }> {
+  const done = (updates: RevisionUpdates, unmoved = 0) => ({ revisions: updates, unmoved });
   const known = (k: string) => revisions[k];
   switch (action.op) {
     case 'deleteNode':
@@ -252,13 +269,30 @@ export async function performUndoAction(
       const expectedRevision = known(nodeKey(action.nodeId));
       if (expectedRevision === undefined) throw new UndoTargetGoneError();
       if (action.op === 'deleteNode') {
-        return nodeDeleteRevisions(
-          await deleteNode(studyId, action.nodeId, { expectedRevision }, key),
+        return done(
+          nodeDeleteRevisions(await deleteNode(studyId, action.nodeId, { expectedRevision }, key)),
         );
       }
-      return nodeRestoreRevisions(
-        await restoreNode(studyId, action.nodeId, { expectedRevision }, key),
+      return done(
+        nodeRestoreRevisions(await restoreNode(studyId, action.nodeId, { expectedRevision }, key)),
       );
+    }
+    case 'restoreInPlace': {
+      const expectedRevision = known(nodeKey(action.nodeId));
+      const replacedRevision = known(nodeKey(action.replacedId));
+      if (expectedRevision === undefined || replacedRevision === undefined) {
+        throw new UndoTargetGoneError();
+      }
+      const result = await restoreNode(
+        studyId,
+        action.nodeId,
+        {
+          expectedRevision,
+          inPlaceOf: { nodeId: action.replacedId, expectedRevision: replacedRevision },
+        },
+        key,
+      );
+      return done(nodeRestoreRevisions(result), result.replaced?.unmovedEdges.length ?? 0);
     }
     case 'editNode': {
       const expectedRevision = known(nodeKey(action.nodeId));
@@ -269,13 +303,13 @@ export async function performUndoAction(
         { ...action.body, expectedRevision },
         key,
       );
-      return { [nodeKey(action.nodeId)]: result.revision };
+      return done({ [nodeKey(action.nodeId)]: result.revision });
     }
     case 'restoreEdge': {
       const expectedRevision = known(edgeKey(action.edgeId));
       if (expectedRevision === undefined) throw new UndoTargetGoneError();
       const result = await restoreEdge(studyId, action.edgeId, { expectedRevision }, key);
-      return { [edgeKey(action.edgeId)]: result.revision };
+      return done({ [edgeKey(action.edgeId)]: result.revision });
     }
     case 'removeEdge':
     case 'editEdge': {
@@ -285,7 +319,7 @@ export async function performUndoAction(
         action.op === 'removeEdge'
           ? await deleteEdge(studyId, action.edgeId, { expectedRevision }, key)
           : await updateEdge(studyId, action.edgeId, { ...action.body, expectedRevision }, key);
-      return { [edgeKey(action.edgeId)]: result.revision };
+      return done({ [edgeKey(action.edgeId)]: result.revision });
     }
   }
 }

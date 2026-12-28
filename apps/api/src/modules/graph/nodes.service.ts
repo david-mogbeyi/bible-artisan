@@ -1,6 +1,9 @@
 import { isDeepStrictEqual } from 'node:util';
 import { Injectable } from '@nestjs/common';
 import {
+  convertNodeRequestSchema,
+  type ConvertNodeResponse,
+  type convertTargetSchema,
   createNodeRequestSchema,
   type CreateNodeResponse,
   type DeletedNodeListResponse,
@@ -13,6 +16,7 @@ import {
   NODE_NOT_DELETED,
   NODE_NOT_DUPLICABLE,
   NODE_NOT_EDITABLE,
+  NODE_TYPE_UNCHANGED,
   NODE_UNCHANGED,
   type NodeDeleteResponse,
   type NodeListResponse,
@@ -26,6 +30,7 @@ import {
   type NodeWarning,
   QUESTION_STATUSES,
   type QuestionStatus,
+  restoreNodeRequestSchema,
   type ScriptureReference,
   type EdgeRevision,
   type SkippedEdgeReason,
@@ -52,6 +57,7 @@ import { parseBody } from '../../common/validation/parse-body';
 import { NodeVersion } from '../../database/models/node-version.model';
 import { NodeVersionEvidence } from '../../database/models/node-version-evidence.model';
 import { StudyEdge } from '../../database/models/study-edge.model';
+import { StudyNodePosition } from '../../database/models/study-node-position.model';
 import { StudyNode } from '../../database/models/study-node.model';
 import { ReferenceService } from '../bible-content/reference/reference.service';
 import { NotesService } from '../notes/notes.service';
@@ -59,6 +65,7 @@ import { StudyAccessService } from '../study/study-access.service';
 import { QUESTION_CREATED } from '../study/study-events';
 import { type NewNodeValues, StudyGraphService } from '../study/study-graph.service';
 import { StudyRevisionService } from '../study/study-revision.service';
+import { joinBranchesOf } from './branches.service';
 import {
   CONCLUSION_EVENTS,
   establishedAtFor,
@@ -70,6 +77,7 @@ import {
   supportedConclusionOf,
   writeConclusionVersion,
 } from './conclusions';
+import { connectNodes, hasLiveTwin, moveEdges, moveEdgesOfDeleted } from './edges.service';
 
 type CreateNodeBody = z.output<typeof createNodeRequestSchema>;
 type UpdateNodeBody = z.output<typeof updateNodeRequestSchema>;
@@ -103,6 +111,9 @@ export interface NodeContextContent {
  * source node); ordinary creates never do. BIB-31: `node_deleted {nodeId, nodeType,
  * removedEdgeCount, promotedCanonicalNodeId, mainQuestionCleared}` and `node_restored {nodeId,
  * nodeType, restoredEdgeCount, skippedEdgeCount, canonicalNodeId}`. All thread-visible.
+ *
+ * A type change ("Change to…") is the new node's ordinary created event with `ConversionFacts`
+ * beside its own keys: one event says both what was made and what it was made from.
  */
 export const NODE_EVENTS = {
   scripture: 'scripture_added_to_graph',
@@ -120,6 +131,18 @@ export const NODE_EVENTS = {
   deleted: 'node_deleted',
   restored: 'node_restored',
 } as const;
+
+/** What a type change adds to the new node's created event: ids, a type, counts and booleans. */
+interface ConversionFacts {
+  convertedFromNodeId: string;
+  convertedFromType: StudyNode['type'];
+  originalKept: boolean;
+  movedEdgeCount: number;
+  droppedEdgeCount: number;
+  movedNoteCount: number;
+  mainQuestionCleared: boolean;
+  promotedCanonicalNodeId: string | null;
+}
 
 /** The columns of a new node. `origin` comes from the type, never from the client. */
 function newNodeValues(body: CreateNodeBody): NodeValues {
@@ -378,18 +401,24 @@ export class NodesService {
    * The insert step `create` and `duplicate` share, so the two cannot drift: the node (under the
    * live-node cap), content revision +1, a question's initial branch on a blank study, a
    * conclusion's version 1 (BIB-30), then the created event (with `extra` keys, e.g. a duplicate's
-   * `duplicateOfNodeId`).
+   * `duplicateOfNodeId`). `extra` may be a step that runs once the node exists and before its
+   * version 1 (a type change moves relationships then, so version 1 records them as evidence).
    */
-  private async insertNode(m: StudyMutation, values: NodeValues, extra: object = {}) {
+  private async insertNode(
+    m: StudyMutation,
+    values: NodeValues,
+    extra: Record<string, unknown> | ((node: StudyNode) => Promise<ConversionFacts>) = {},
+  ) {
     const node = await this.graph.addNode(m, values);
     m.bumpContentRevision();
+    const extraKeys = typeof extra === 'function' ? await extra(node) : extra;
     const branchId = node.type === 'question' ? await this.graph.ensureInitialBranch(m) : null;
     const first =
       node.type === 'conclusion' ? await writeConclusionVersion(m, node, 'created', null) : null;
     const created = createdEvent(node, branchId, first?.id ?? null);
     const event = await m.appendEvent({
       eventType: created.eventType,
-      payload: { ...created.payload, ...extra },
+      payload: { ...created.payload, ...extraKeys },
     });
     return { node, event, versionId: first?.id ?? null };
   }
@@ -504,45 +533,10 @@ export class NodesService {
       allowedAtCap: true, // a removal (BIB-52)
       work: async (m) => {
         const current = await lockedNode(m, nodeId, expectedRevision);
-        const deleted = await m.updateWithExpectedRevision(StudyNode, {
-          id: current.id,
-          expectedRevision,
-          values: { deletedAt: fn('now') },
-          where: { deletedAt: null },
-        });
-        const [, removed] = await StudyEdge.update(
-          {
-            deletedAt: fn('now'),
-            deletedWithNodeId: current.id,
-            revision: NEXT_REVISION,
-          },
-          {
-            where: {
-              studyId: m.studyId,
-              ownerId: m.ownerId,
-              deletedAt: null,
-              [Op.or]: [{ sourceNodeId: current.id }, { targetNodeId: current.id }],
-            },
-            returning: true,
-          },
-        );
-        const promotedCanonicalNodeId = await promoteCanonical(m, current);
-        const mainQuestionCleared = await this.graph.clearMainQuestion(m, current.id);
-        const nodeEvent = await m.appendEvent({
-          eventType: NODE_EVENTS.deleted,
-          payload: {
-            nodeId: current.id,
-            nodeType: current.type,
-            removedEdgeCount: removed.length,
-            promotedCanonicalNodeId,
-            mainQuestionCleared,
-          },
-        });
-        const affected = removed.flatMap((edge) => {
-          const conclusionId = supportedConclusionOf(edge);
-          return conclusionId && conclusionId !== current.id ? [conclusionId] : [];
-        });
-        const released = await releaseConclusionsWithoutSupport(m, affected, {
+        const removal = await this.remove(m, current);
+        const { deleted, removed, promotedCanonicalNodeId, mainQuestionCleared } = removal;
+        const nodeEvent = await m.appendEvent(deletedEvent(removal));
+        const released = await releaseConclusionsWithoutSupport(m, removal.supported, {
           deletedNodeId: current.id,
         });
         const response: NodeDeleteResponse = {
@@ -551,17 +545,163 @@ export class NodesService {
           type: deleted.type,
           revision: deleted.revision,
           removedEdgeCount: removed.length,
-          removedEdges: removed
-            .sort(
-              (a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id),
-            )
-            .map((edge) => ({ edgeId: edge.id, revision: edge.revision })),
+          removedEdges: edgeRevisions(removed),
           promotedCanonicalNodeId,
           mainQuestionCleared,
           establishmentClearedNodeIds: released.clearedNodeIds,
           lastEventSequence: released.lastEventSequence ?? nodeEvent.sequence,
         };
         return { status: 200, body: response };
+      },
+    });
+  }
+
+  /**
+   * The delete step `delete`, `convert` and a restore in place share, for a live node at the
+   * revision just checked: its soft delete, its live edges' with it, the next canonical passage and
+   * the main-question pointer. The caller records the event and then runs the evidence-loss rule
+   * for `supported` (the other conclusions a removed edge was evidence for).
+   */
+  private async remove(m: StudyMutation, current: StudyNode): Promise<Removal> {
+    const deleted = await m.updateWithExpectedRevision(StudyNode, {
+      id: current.id,
+      expectedRevision: current.revision,
+      values: { deletedAt: fn('now') },
+      where: { deletedAt: null },
+    });
+    const [, removed] = await StudyEdge.update(
+      {
+        deletedAt: fn('now'),
+        deletedWithNodeId: current.id,
+        revision: NEXT_REVISION,
+      },
+      {
+        where: {
+          studyId: m.studyId,
+          ownerId: m.ownerId,
+          deletedAt: null,
+          [Op.or]: [{ sourceNodeId: current.id }, { targetNodeId: current.id }],
+        },
+        returning: true,
+      },
+    );
+    return {
+      deleted,
+      removed,
+      promotedCanonicalNodeId: await promoteCanonical(m, current),
+      mainQuestionCleared: await this.graph.clearMainQuestion(m, current.id),
+      supported: removed.flatMap((edge) => {
+        const conclusionId = supportedConclusionOf(edge);
+        return conclusionId && conclusionId !== current.id ? [conclusionId] : [];
+      }),
+    };
+  }
+
+  /**
+   * `POST /studies/:studyId/nodes/:nodeId/convert` ("Change to…"; PRD section 12: "Changing a type
+   * after creation is disallowed; conversion creates a new node with a derived-from link").
+   * `expectedRevision` is the original's, so content written from an old copy is a 409. Under the
+   * study lock, in order: 404, 409, 422 `NODE_TYPE_UNCHANGED`, then the node cap.
+   *
+   * `keepOriginal: false`: the original is deleted as `delete` does and the new node takes its
+   * place: its relationships (`moveEdges`), notes and canvas position move over. The derived-from
+   * link is stored removed with the original, so restoring the original shows it.
+   * `keepOriginal: true`: the original is untouched, and the new node is connected to it as derived
+   * from it. Either way the new node joins the original's branches, starts with its type's first
+   * status and no "Established by me", and keeps an AI origin when its text came from one. A
+   * passage the study already holds becomes a labeled separate copy. The restore of the original
+   * `inPlaceOf` the new node reverses all of it.
+   */
+  async convert(
+    ownerId: string,
+    studyId: string,
+    nodeId: string,
+    mutation: MutationRequestInfo,
+  ): Promise<MutationResult> {
+    const expectedRevision = requireExpectedRevision(mutation.body);
+    const { to, keepOriginal } = parseBody(convertNodeRequestSchema, mutation.body);
+    if (to.type === 'scripture') await this.requireReference(to.referenceId);
+    return this.mutations.execute(ownerId, mutation, {
+      studyId,
+      bumpsContentRevision: true,
+      work: async (m) => {
+        const original = await lockedNode(m, nodeId, expectedRevision);
+        if (original.type === to.type) throw new NodeRuleError(NODE_TYPE_UNCHANGED);
+        // Removed first, so a study at its node or relationship cap can still change a type.
+        const removal = keepOriginal ? null : await this.remove(m, original);
+        const values = convertedValues(original, to);
+        if (to.type === 'scripture') {
+          values.canonicalNodeId = await liveCanonicalId(m, to.referenceId);
+        }
+        let moved: Awaited<ReturnType<typeof moveEdges>> = { movedCount: 0, dropped: [] };
+        let movedNoteCount = 0;
+        const { node, event, versionId } = await this.insertNode(m, values, async (created) => {
+          if (removal) {
+            moved = await moveEdges(m, removal.removed, original.id, created);
+            await moveEdgesOfDeleted(m, original.id, created);
+            movedNoteCount = await this.notes.moveNodeNotes(m, original.id, created.id);
+            await movePosition(m, original.id, created.id);
+            await m.createChild(StudyEdge, {
+              sourceNodeId: created.id,
+              targetNodeId: original.id,
+              type: 'derived_from',
+              origin: 'user',
+              deletedAt: fn('now'),
+              deletedWithNodeId: original.id,
+            });
+          }
+          const facts: ConversionFacts = {
+            convertedFromNodeId: original.id,
+            convertedFromType: original.type,
+            originalKept: keepOriginal,
+            movedEdgeCount: moved.movedCount,
+            droppedEdgeCount: moved.dropped.length,
+            movedNoteCount,
+            mainQuestionCleared: removal?.mainQuestionCleared ?? false,
+            promotedCanonicalNodeId: removal?.promotedCanonicalNodeId ?? null,
+          };
+          return facts;
+        });
+        let last = event;
+        if (keepOriginal) {
+          const link = await connectNodes(m, {
+            sourceNodeId: node.id,
+            targetNodeId: original.id,
+            type: 'derived_from',
+          });
+          if (link.outcome === 'created') last = link.event;
+        }
+        await joinBranchesOf(m, original.id, node.id);
+        const released = await releaseConclusionsWithoutSupport(m, removal?.supported ?? [], {
+          deletedNodeId: original.id,
+        });
+        // A new node is a study change, as for every create.
+        const studyRevision = await this.studyRevisions.checkStudyRevision(
+          m,
+          await this.studyRevisions.currentRevision(m),
+        );
+        const response: ConvertNodeResponse = {
+          ...mutationBody(node, released.lastEventSequence ?? last.sequence, {
+            versionId,
+            previousVersionId: null,
+            warnings: [],
+          }),
+          studyRevision,
+          canonicalNodeId: node.canonicalNodeId,
+          original: {
+            id: original.id,
+            type: original.type,
+            revision: removal?.deleted.revision ?? original.revision,
+            deleted: removal !== null,
+          },
+          removedEdges: edgeRevisions(removal?.removed ?? []),
+          movedEdgeCount: moved.movedCount,
+          droppedEdges: moved.dropped,
+          movedNoteCount,
+          mainQuestionCleared: removal?.mainQuestionCleared ?? false,
+          establishmentClearedNodeIds: released.clearedNodeIds,
+        };
+        return { status: 201, body: response };
       },
     });
   }
@@ -576,6 +716,11 @@ export class NodesService {
    * live edge exists and the edge cap has room; otherwise it stays deleted (`endpoint_deleted`
    * hands `deleted_with_node_id` to the other end, so restoring that one brings it back). An established conclusion left without live support loses its marker.
    * Never changes a status, a marker (except that clearing), the main question or branches.
+   *
+   * `inPlaceOf` (undoing or redoing a type change): after the checks above, that live node (404,
+   * then 409 on its own revision) is first deleted as `delete` does, and its notes move to the
+   * restored one with the relationships and branches it gained since the change, all in this
+   * transaction, with a `node_deleted` event before `node_restored`.
    */
   async restore(
     ownerId: string,
@@ -584,7 +729,7 @@ export class NodesService {
     mutation: MutationRequestInfo,
   ): Promise<MutationResult> {
     const expectedRevision = requireExpectedRevision(mutation.body);
-    parseBody(nodeStateRequestSchema, mutation.body);
+    const { inPlaceOf } = parseBody(restoreNodeRequestSchema, mutation.body);
     return this.mutations.execute(ownerId, mutation, {
       studyId,
       bumpsContentRevision: true,
@@ -598,6 +743,13 @@ export class NodesService {
           throw new RevisionConflictError(current.revision);
         }
         if (current.deletedAt === null) throw new NodeRuleError(NODE_NOT_DELETED);
+        const replaced = inPlaceOf
+          ? await this.remove(m, await lockedNode(m, inPlaceOf.nodeId, inPlaceOf.expectedRevision))
+          : null;
+        if (replaced) {
+          await m.appendEvent(deletedEvent(replaced));
+          await this.notes.moveNodeNotes(m, replaced.deleted.id, current.id);
+        }
         await this.graph.requireRoomForLiveNode(m);
 
         const canonicalNodeId = await restoredCanonical(m, current);
@@ -608,6 +760,13 @@ export class NodesService {
         });
         const { restoredEdges, skippedEdges } = await restoreEdges(m, current.id);
         const restoredEdgeIds = restoredEdges.map((edge) => edge.edgeId);
+        const gained = replaced
+          ? await moveEdges(m, replaced.removed, replaced.deleted.id, node, { returning: true })
+          : null;
+        if (replaced) {
+          await moveEdgesOfDeleted(m, replaced.deleted.id, node);
+          await joinBranchesOf(m, replaced.deleted.id, node.id);
+        }
         const event = await m.appendEvent({
           eventType: NODE_EVENTS.restored,
           payload: {
@@ -616,26 +775,39 @@ export class NodesService {
             restoredEdgeCount: restoredEdgeIds.length,
             skippedEdgeCount: skippedEdges.length,
             canonicalNodeId,
+            ...(gained ? { movedEdgeCount: gained.movedCount } : {}),
           },
         });
-        const released =
-          node.type === 'conclusion' && node.establishedAt !== null
-            ? await releaseConclusionsWithoutSupport(m, [node.id], { restoredNodeId: node.id })
-            : { clearedNodeIds: [], lastEventSequence: null };
-        if (released.clearedNodeIds.length > 0) {
+        const released = await releaseConclusionsWithoutSupport(
+          m,
+          [...(node.type === 'conclusion' ? [node.id] : []), ...(replaced?.supported ?? [])],
+          { restoredNodeId: node.id },
+        );
+        const ownMarkerCleared = released.clearedNodeIds.includes(node.id);
+        if (ownMarkerCleared) {
           node = await StudyNode.findByPk(node.id, { rejectOnEmpty: true });
         }
         const response: NodeRestoreResponse = {
           ...mutationBody(node, released.lastEventSequence ?? event.sequence, {
             versionId: null,
             previousVersionId: null,
-            warnings: released.clearedNodeIds.length > 0 ? ['establishment_cleared'] : [],
+            warnings: ownMarkerCleared ? ['establishment_cleared'] : [],
           }),
           canonicalNodeId,
           restoredEdgeIds,
           restoredEdges,
           skippedEdges,
           establishmentClearedNodeIds: released.clearedNodeIds,
+          ...(replaced
+            ? {
+                replaced: {
+                  id: replaced.deleted.id,
+                  revision: replaced.deleted.revision,
+                  removedEdges: edgeRevisions(replaced.removed),
+                  unmovedEdges: gained?.dropped ?? [],
+                },
+              }
+            : {}),
         };
         return { status: 200, body: response };
       },
@@ -1255,6 +1427,79 @@ function observationEditOf(node: StudyNode, body: UpdateNodeBody): ReturnType<ty
   };
 }
 
+/** What `NodesService.remove` did. */
+interface Removal {
+  /** The node as just soft-deleted. */
+  deleted: StudyNode;
+  removed: StudyEdge[];
+  promotedCanonicalNodeId: string | null;
+  mainQuestionCleared: boolean;
+  /** Other conclusions a removed edge was supporting evidence for. */
+  supported: string[];
+}
+
+function deletedEvent(removal: Removal) {
+  return {
+    eventType: NODE_EVENTS.deleted,
+    payload: {
+      nodeId: removal.deleted.id,
+      nodeType: removal.deleted.type,
+      removedEdgeCount: removal.removed.length,
+      promotedCanonicalNodeId: removal.promotedCanonicalNodeId,
+      mainQuestionCleared: removal.mainQuestionCleared,
+    },
+  };
+}
+
+/** Edges with their new revisions, oldest first (ties by id). */
+function edgeRevisions(edges: readonly StudyEdge[]): EdgeRevision[] {
+  return [...edges]
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime() || a.id.localeCompare(b.id))
+    .map((edge) => ({ edgeId: edge.id, revision: edge.revision }));
+}
+
+/**
+ * The columns of the node a type change makes: the content the user sent, as a create's. Text
+ * adopted from the AI keeps its AI origin (PRD section 16), and an observation and a thought keep
+ * the note they were taken from.
+ */
+function convertedValues(original: StudyNode, to: z.output<typeof convertTargetSchema>) {
+  const values = newNodeValues({ ...to, expectedRevision: original.revision });
+  if (original.origin === 'ai' && values.origin === 'user') values.origin = 'ai';
+  if (to.type === 'observation' || to.type === 'thought') {
+    values.derivedFromNoteId = original.derivedFromNoteId;
+  }
+  return values;
+}
+
+/** The study's live canonical node for a passage, which a second node of it is a copy of. */
+async function liveCanonicalId(
+  m: StudyMutation,
+  scriptureReferenceId: string,
+): Promise<string | null> {
+  const canonical = await StudyNode.findOne({
+    where: {
+      studyId: m.studyId,
+      ownerId: m.ownerId,
+      type: 'scripture',
+      scriptureReferenceId,
+      canonicalNodeId: null,
+      deletedAt: null,
+    },
+    attributes: ['id'],
+  });
+  return canonical?.id ?? null;
+}
+
+/** Puts a node where another stood on the canvas, if that one was ever placed. */
+async function movePosition(m: StudyMutation, fromNodeId: string, toNodeId: string): Promise<void> {
+  const position = await StudyNodePosition.findOne({
+    where: { studyId: m.studyId, ownerId: m.ownerId, nodeId: fromNodeId },
+  });
+  if (!position) return;
+  await m.createChild(StudyNodePosition, { nodeId: toNodeId, x: position.x, y: position.y });
+}
+
 /** `revision + 1` in an UPDATE's values (bulk updates outside `updateWithExpectedRevision`). */
 const NEXT_REVISION = literal('revision + 1') as unknown as number;
 
@@ -1362,17 +1607,7 @@ async function restoreEdges(m: StudyMutation, nodeId: string) {
     let reason: SkippedEdgeReason | null = null;
     if (!liveOthers.has(otherId)) reason = 'endpoint_deleted';
     else {
-      const twin = await StudyEdge.findOne({
-        where: {
-          ...scope,
-          sourceNodeId: edge.sourceNodeId,
-          targetNodeId: edge.targetNodeId,
-          type: edge.type,
-          deletedAt: null,
-        },
-        attributes: ['id'],
-      });
-      if (twin) reason = 'duplicate';
+      if (await hasLiveTwin(m, edge)) reason = 'duplicate';
       else if (liveEdges >= MAX_EDGES_PER_STUDY) reason = 'limit';
     }
     if (reason === 'duplicate' || reason === 'limit') {

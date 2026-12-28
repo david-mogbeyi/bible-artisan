@@ -45,7 +45,7 @@ describe('StudyLimitsNotice', () => {
     renderWithQuery(<StudyLimitsNotice studyId={STUDY_ID} />);
     expect(await screen.findByRole('heading', { name: 'Study limit reached' })).toBeTruthy();
     expect(screen.getAllByRole('listitem').map((item) => textOf(item))).toStrictEqual([
-      'Near the item limit: 1,700 of 2,000 items in this study.',
+      'Near the node limit: 1,700 of 2,000 nodes in this study.',
       'History limit reached: this study has 100,000 recorded events, so additions are paused. Start a new study to continue.',
     ]);
     expect(

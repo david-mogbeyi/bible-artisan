@@ -56,7 +56,7 @@ interface Context {
 }
 
 /** What a mention of a deleted node reads as (BIB-58): its label and that it was deleted. */
-export const DELETED_MENTION_SUFFIX = ' (deleted item)';
+export const DELETED_MENTION_SUFFIX = ' (deleted node)';
 
 function inline(content: readonly NoteInline[] | undefined, context: Context): ReactNode[] {
   const { studyId } = context;

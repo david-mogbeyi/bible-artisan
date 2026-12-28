@@ -58,7 +58,7 @@ export const RELATIONSHIPS_COPY = {
   unknownSave: "Couldn't confirm the edit was saved. Retry won't save it twice.",
   failedSave: "Couldn't save the edit.",
   reloadConfirm: 'Replace your draft with the version saved elsewhere?',
-  removeConfirm: 'Remove this relationship? Both items stay.',
+  removeConfirm: 'Remove this relationship? Both nodes stay.',
   removed: 'Relationship removed.',
   removeConflict: 'This relationship changed somewhere else, so it was not removed.',
   unknownRemove: "Couldn't confirm the relationship was removed. Retry won't remove it twice.",
@@ -68,7 +68,7 @@ export const RELATIONSHIPS_COPY = {
 } as const;
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This item's relationships aren't available.",
+  notFound: "This node's relationships aren't available.",
   refused: "Couldn't load the relationships.",
   unavailable: "Couldn't load the relationships.",
 };
@@ -142,7 +142,7 @@ export function Relationships({
 
   const labelOf = (nodeId: string): string => {
     const other = nodes.find((candidate) => candidate.id === nodeId);
-    return other ? nodeOptionText(other) : 'another item in this study';
+    return other ? nodeOptionText(other) : 'another node in this study';
   };
   const self = thisNode(node.type);
   /** The sentence for `type` between this node and `otherId`, this node first unless `reversed`. */

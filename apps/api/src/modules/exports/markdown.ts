@@ -43,7 +43,7 @@ export function renderStudyMarkdown(data: StudyExport, exportedAt: string): stri
   const scripture = new Map(data.scripture.map((passage) => [passage.referenceId, passage]));
 
   const nodeLabel = (node: ExportNode | undefined): string => {
-    if (!node) return 'Unavailable item';
+    if (!node) return 'Unavailable node';
     const reference = node.scriptureReferenceId ? scripture.get(node.scriptureReferenceId) : null;
     const text =
       node.title ?? node.body ?? reference?.label ?? (node.source?.url as string | undefined);
@@ -164,7 +164,7 @@ export function renderStudyMarkdown(data: StudyExport, exportedAt: string): stri
     out.push('## Branches', '');
     for (const branch of data.branches) {
       out.push(
-        `- From ${nodeLabel(nodes.get(branch.rootNodeId))}: ${branch.memberNodeIds.length} item(s)`,
+        `- From ${nodeLabel(nodes.get(branch.rootNodeId))}: ${branch.memberNodeIds.length} node(s)`,
       );
     }
     out.push('');

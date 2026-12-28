@@ -22,6 +22,9 @@ import {
 export const UNDO_COPY = {
   undid: (label: string) => `Undid: ${label}.`,
   redid: (label: string) => `Redid: ${label}.`,
+  /** A type change undone or redone: relationships only the node it replaced can have. */
+  unmoved: (count: number, back: 'Redo' | 'Undo') =>
+    ` ${count.toLocaleString('en-US')} ${count === 1 ? 'relationship' : 'relationships'} could not come with it. ${back} brings ${count === 1 ? 'it' : 'them'} back.`,
   conflict: (label: string) =>
     `“${label}” can’t be undone here: it changed somewhere else since. Nothing was overwritten. Check it and change it by hand if you still want to.`,
   untracked: (label: string) =>
@@ -65,21 +68,37 @@ export function UndoControls({ studyId, editable }: { studyId: string; editable:
     state.setBusy(true);
     setOutcome(null);
     try {
-      const revisions = await performUndoAction(studyId, entry.action, state.revisions, key);
+      const { revisions, unmoved } = await performUndoAction(
+        studyId,
+        entry.action,
+        state.revisions,
+        key,
+      );
       store
         .getState()
         .settle(from, { label: entry.label, action: inverseOf(entry.action) }, revisions);
       setOutcome({
-        text: from === 'undo' ? UNDO_COPY.undid(entry.label) : UNDO_COPY.redid(entry.label),
+        text:
+          (from === 'undo' ? UNDO_COPY.undid(entry.label) : UNDO_COPY.redid(entry.label)) +
+          (unmoved > 0 ? UNDO_COPY.unmoved(unmoved, from === 'undo' ? 'Redo' : 'Undo') : ''),
         alert: false,
       });
       // A node this removed (an add undone, a restore undone) leaves the selection, so its detail
-      // closes instead of refetching and saying it isn't available.
-      const removed = entry.action.op === 'deleteNode' ? [entry.action.nodeId] : [];
+      // closes instead of refetching and saying it isn't available. A type change undone or redone
+      // selects the node that came back in its place.
+      const { action } = entry;
+      const removed =
+        action.op === 'deleteNode'
+          ? [action.nodeId]
+          : action.op === 'restoreInPlace'
+            ? [action.replacedId]
+            : [];
       const { selectedNodeIds, select } = graphView.getState();
       if (selectedNodeIds.some((id) => removed.includes(id))) {
         select(
-          selectedNodeIds.filter((id) => !removed.includes(id)),
+          action.op === 'restoreInPlace'
+            ? selectedNodeIds.map((id) => (id === action.replacedId ? action.nodeId : id))
+            : selectedNodeIds.filter((id) => !removed.includes(id)),
           'list',
         );
       }
