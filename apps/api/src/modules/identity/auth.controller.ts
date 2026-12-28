@@ -4,6 +4,7 @@ import {
   otpStartRequestSchema,
   type OtpStartResponse,
   otpVerifyRequestSchema,
+  passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
 } from '@bible-artisan/contracts';
@@ -60,6 +61,25 @@ export class AuthController {
     const { email, password } = parseBody(passwordSignInRequestSchema, body);
     const presented = readSessionToken(req.headers.cookie);
     const { user, token } = await this.passwords.signIn(email, password, presented);
+    this.setSession(res, token);
+    return user;
+  }
+
+  @Post('password/reset')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  async reset(
+    @Body() body: unknown,
+    @Req() req: CookieRequest,
+    @Res({ passthrough: true }) res: HeaderResponse,
+  ): Promise<MeResponse> {
+    const { challengeId, code, password } = parseBody(passwordResetRequestSchema, body);
+    const { user, token } = await this.auth.resetPassword(
+      challengeId,
+      code,
+      password,
+      readSessionToken(req.headers.cookie),
+    );
     this.setSession(res, token);
     return user;
   }

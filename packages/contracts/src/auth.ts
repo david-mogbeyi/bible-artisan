@@ -66,6 +66,13 @@ export const otpVerifyRequestSchema = z.object({
 
 export type OtpVerifyRequest = z.infer<typeof otpVerifyRequestSchema>;
 
+/** A new password, chosen with a code emailed by `POST /auth/otp/start`. */
+export const passwordResetRequestSchema = otpVerifyRequestSchema.extend({
+  password: newPasswordSchema,
+});
+
+export type PasswordResetRequest = z.infer<typeof passwordResetRequestSchema>;
+
 export const meResponseSchema = z.object({
   id: z.uuid(),
   email: z.string(),

@@ -4,6 +4,7 @@ import {
   otpStartRequestSchema,
   otpStartResponseSchema,
   otpVerifyRequestSchema,
+  passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
 } from './auth';
@@ -410,6 +411,17 @@ function buildDocument(): OpenApiDocument {
           requestBody: jsonBody('PasswordSignInRequest'),
           responses: {
             200: jsonResponse('Signed in; Set-Cookie carries the session', 'MeResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/auth/password/reset': {
+        post: {
+          description:
+            'Sets a new password with an emailed code from POST /auth/otp/start (max 5 attempts, single use), for an account that forgot its password or never chose one. Signs the account out everywhere, then sets a new session cookie.',
+          requestBody: jsonBody('PasswordResetRequest'),
+          responses: {
+            200: jsonResponse('Password set; Set-Cookie carries the session', 'MeResponse'),
             default: errorResponse,
           },
         },
@@ -1067,6 +1079,7 @@ function buildDocument(): OpenApiDocument {
         ErrorEnvelope: toSchema(errorEnvelopeSchema),
         PasswordSignUpRequest: toSchema(passwordSignUpRequestSchema),
         PasswordSignInRequest: toSchema(passwordSignInRequestSchema),
+        PasswordResetRequest: toSchema(passwordResetRequestSchema),
         OtpStartRequest: toSchema(otpStartRequestSchema),
         OtpStartResponse: toSchema(otpStartResponseSchema),
         OtpVerifyRequest: toSchema(otpVerifyRequestSchema),

@@ -3,9 +3,12 @@ import { randomUUID } from 'node:crypto';
 import type { INestApplication } from '@nestjs/common';
 import request, { type Response } from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AuthChallenge } from '../src/database/models/auth-challenge.model';
 import { AuthSession } from '../src/database/models/auth-session.model';
 import { UserPassword } from '../src/database/models/user-password.model';
 import { User } from '../src/database/models/user.model';
+import { DevOtpProvider } from '../src/modules/identity/otp/dev-otp.provider';
+import { OTP_PROVIDER, type OtpProvider } from '../src/modules/identity/otp/otp-provider';
 import { PASSWORD_MAX_ATTEMPTS } from '../src/modules/identity/password-auth.service';
 import { createTestApp } from './app';
 import { envelope, UNAUTHENTICATED } from './support/envelopes';
@@ -42,6 +45,7 @@ function sessionCookie(res: Response): string {
 
 describe('email and password sign-in', () => {
   let app: INestApplication<Server>;
+  let provider: DevOtpProvider;
   const emails: string[] = [];
   const http = (): ReturnType<typeof request> => request(app.getHttpServer());
 
@@ -56,14 +60,26 @@ describe('email and password sign-in', () => {
       .set('Cookie', cookie)
       .send(body)
       .then((res) => res);
+  /** Asks for an emailed code, as "Forgot password?" does. */
+  async function emailedCode(email: string): Promise<{ challengeId: string; code: string }> {
+    const res = await http().post('/v1/auth/otp/start').send({ email }).expect(202);
+    const code = provider.latestCodeFor(email);
+    if (!code) throw new Error('no code sent');
+    return { challengeId: (res.body as { challengeId: string }).challengeId, code };
+  }
   const meStatus = async (cookie: string): Promise<number> =>
     (await http().get('/v1/me').set('Cookie', cookie)).status;
 
   beforeAll(async () => {
     app = await createTestApp();
+    const otp = app.get<OtpProvider>(OTP_PROVIDER);
+    if (!(otp instanceof DevOtpProvider))
+      throw new Error('integration tests need OTP_PROVIDER=dev');
+    provider = otp;
   });
 
   afterAll(async () => {
+    await AuthChallenge.destroy({ where: { normalizedEmail: emails } });
     await User.destroy({ where: { normalizedEmail: emails } });
     await app.close();
   });
@@ -167,6 +183,72 @@ describe('email and password sign-in', () => {
     expect((await post('sign-in', { email, password: PASSWORD })).status).toBe(200);
     // Signing in starts the count again.
     expect((await UserPassword.findByPk(userId))?.failedAttempts).toBe(0);
+  });
+
+  it('sets a new password with an emailed code: the old one and every session stop working', async () => {
+    const email = newEmail();
+    const elsewhere = sessionCookie(await post('sign-up', { email, password: PASSWORD }));
+    const { id } = await User.findOne({ where: { normalizedEmail: email }, rejectOnEmpty: true });
+    await UserPassword.update({ failedAttempts: PASSWORD_MAX_ATTEMPTS }, { where: { userId: id } });
+
+    const password = 'a brand new password';
+    const reset = await post('reset', { ...(await emailedCode(email)), password });
+    expect(reset.status).toBe(200);
+    expect(reset.body).toStrictEqual({
+      id: expect.stringMatching(UUID),
+      email,
+      displayName: null,
+      timezone: 'UTC',
+    });
+    expect(await meStatus(sessionCookie(reset))).toBe(200);
+    expect(await meStatus(elsewhere)).toBe(401);
+    // Being locked out by wrong guesses ends with the password they were made at.
+    expect((await post('sign-in', { email, password: PASSWORD })).body).toStrictEqual(
+      INVALID_CREDENTIALS,
+    );
+    expect((await post('sign-in', { email, password })).status).toBe(200);
+  });
+
+  it('gives an account that signed in with codes its first password, keeping the account', async () => {
+    const email = newEmail();
+    const user = await User.create({ normalizedEmail: email, displayName: 'Reader' });
+    const reset = await post('reset', { ...(await emailedCode(email)), password: PASSWORD });
+    const me = { id: user.id, email, displayName: 'Reader', timezone: 'UTC' };
+    expect(reset.body).toStrictEqual(me);
+    expect((await post('sign-in', { email, password: PASSWORD })).body).toStrictEqual(me);
+  });
+
+  it('changes nothing without the right code', async () => {
+    const email = newEmail();
+    const cookie = sessionCookie(await post('sign-up', { email, password: PASSWORD }));
+    const { challengeId, code } = await emailedCode(email);
+    const wrong = code === '000000' ? '111111' : '000000';
+    const res = await post('reset', { challengeId, code: wrong, password: 'a stolen account' });
+    expect(res.status).toBe(422);
+    expect(res.body).toStrictEqual(
+      envelope({ code: 'OTP_INVALID', message: 'The code is not correct' }),
+    );
+    expect(setCookie(res)).toBeUndefined();
+    expect(await meStatus(cookie)).toBe(200);
+    expect((await post('sign-in', { email, password: PASSWORD })).status).toBe(200);
+  });
+
+  it('refuses a deleted account, whichever way it comes back', async () => {
+    const email = newEmail();
+    const { id } = (await post('sign-up', { email, password: PASSWORD })).body as { id: string };
+    await User.update({ deletionRequestedAt: new Date() }, { where: { id } });
+    const deleted = envelope({
+      code: 'ACCOUNT_DELETED',
+      message: 'This account was deleted and can no longer sign in',
+    });
+    const signIn = await post('sign-in', { email, password: PASSWORD });
+    expect(signIn.status).toBe(422);
+    expect(signIn.body).toStrictEqual(deleted);
+    const reset = await post('reset', { ...(await emailedCode(email)), password: PASSWORD });
+    expect(reset.status).toBe(422);
+    expect(reset.body).toStrictEqual(deleted);
+    expect((await post('sign-up', { email, password: PASSWORD })).body).toStrictEqual(EMAIL_TAKEN);
+    expect(await AuthSession.count({ where: { userId: id, revokedAt: null } })).toBe(1);
   });
 
   it('rejects bad input with 400 VALIDATION, never echoing the password', async () => {

@@ -248,6 +248,24 @@ describe('buildOpenApiDocument', () => {
             },
           },
         },
+        '/auth/password/reset': {
+          post: {
+            description: expect.stringMatching(
+              /(?=[\s\S]*emailed code)(?=[\s\S]*signs the account out everywhere)/i,
+            ),
+            requestBody: {
+              required: true,
+              content: { 'application/json': { schema: ref('PasswordResetRequest') } },
+            },
+            responses: {
+              200: {
+                description: 'Password set; Set-Cookie carries the session',
+                content: { 'application/json': { schema: ref('MeResponse') } },
+              },
+              default: errorResponse,
+            },
+          },
+        },
         '/auth/otp/start': {
           post: {
             description:
@@ -1150,6 +1168,7 @@ describe('buildOpenApiDocument', () => {
       'ErrorEnvelope',
       'PasswordSignUpRequest',
       'PasswordSignInRequest',
+      'PasswordResetRequest',
       'OtpStartRequest',
       'OtpStartResponse',
       'OtpVerifyRequest',

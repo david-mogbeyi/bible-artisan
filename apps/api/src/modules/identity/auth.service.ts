@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { literal, Op, QueryTypes } from 'sequelize';
+import { literal, Op, QueryTypes, type Transaction } from 'sequelize';
 import {
   AccountDeletedError,
   OtpError,
@@ -10,12 +10,14 @@ import { DATABASE } from '../../database/database.module';
 import type { Database } from '../../database/database';
 import { AuthChallenge } from '../../database/models/auth-challenge.model';
 import { User } from '../../database/models/user.model';
+import { UserPassword } from '../../database/models/user-password.model';
 import {
   OTP_PROVIDER,
   OTP_TTL_MINUTES,
   type OtpProvider,
   type OtpVerifyResult,
 } from './otp/otp-provider';
+import { hashPassword } from './password-hash';
 import { SessionService } from './session.service';
 
 /** PRD §29: resend no sooner than 60 s. */
@@ -127,48 +129,73 @@ export class AuthService {
     const { challenge, result } = await this.checkCode(challengeId, code, now);
 
     return this.db.transaction(async (transaction) => {
-      // Single use: only one concurrent verifier can consume the challenge.
-      const [consumed] = await AuthChallenge.update(
-        { consumedAt: now },
-        { where: { id: challengeId, consumedAt: null }, transaction },
-      );
-      if (consumed === 0) throw new OtpError('OTP_EXPIRED');
-
-      // The verified email is the identity: create or resume, recording the provider subject. An
-      // account whose deletion was confirmed (or that matches a deletion tombstone, e.g. after a
-      // backup restore) is not resumed: the conditional update returns no row (BIB-48), and the
-      // rollback leaves the challenge unconsumed.
-      const [user] = await this.db.query<{
-        id: string;
-        normalized_email: string;
-        display_name: string | null;
-        timezone: string;
-      }>(
-        `INSERT INTO "user" (normalized_email, auth_subject) VALUES ($1, $2)
-         ON CONFLICT (normalized_email) DO UPDATE SET auth_subject = EXCLUDED.auth_subject
-           WHERE "user".deletion_requested_at IS NULL
-             AND NOT EXISTS (SELECT 1 FROM account_deletion d WHERE d.user_id = "user".id)
-         RETURNING id, normalized_email, display_name, timezone`,
-        {
-          bind: [challenge.normalizedEmail, result.subject],
-          type: QueryTypes.SELECT,
-          transaction,
-        },
-      );
-      if (!user) throw new AccountDeletedError();
-
+      const user = await this.redeem(challenge, result.subject, now, transaction);
       if (presentedToken) await this.sessions.revoke(presentedToken, transaction, now);
-      const session = await this.sessions.create(user.id, transaction, now);
-      return {
-        user: {
-          id: user.id,
-          email: user.normalized_email,
-          displayName: user.display_name,
-          timezone: user.timezone,
-        },
-        token: session.token,
-      };
+      const { token } = await this.sessions.create(user.id, transaction, now);
+      return { user, token };
     });
+  }
+
+  /**
+   * Sets a new password for the email `code` was sent to: for an account that forgot its password
+   * or, having signed in with emailed codes, never chose one. Whoever was signed in before may
+   * have known the old password, so every session of the account ends; then a new one starts here.
+   */
+  async resetPassword(
+    challengeId: string,
+    code: string,
+    password: string,
+    presentedToken: string | undefined,
+  ): Promise<{ user: SignedInUser; token: string }> {
+    const now = new Date();
+    const { challenge, result } = await this.checkCode(challengeId, code, now);
+    const passwordHash = await hashPassword(password);
+
+    return this.db.transaction(async (transaction) => {
+      const user = await this.redeem(challenge, result.subject, now, transaction);
+      // Before the sessions are ended: a sign-in with the old password holds this row until its
+      // session is written, so that session is ended too (see `PasswordAuthService.signIn`).
+      await UserPassword.upsert(
+        { userId: user.id, passwordHash, failedAttempts: 0, attemptsSince: now, updatedAt: now },
+        { transaction },
+      );
+      await this.sessions.revokeAll(user.id, transaction, now);
+      if (presentedToken) await this.sessions.revoke(presentedToken, transaction, now);
+      const { token } = await this.sessions.create(user.id, transaction, now);
+      return { user, token };
+    });
+  }
+
+  /**
+   * Consumes a challenge whose code was right, and creates or resumes the account of the email it
+   * was sent to. Only one of several concurrent calls can consume it.
+   */
+  private async redeem(
+    challenge: AuthChallenge,
+    subject: string,
+    now: Date,
+    transaction: Transaction,
+  ): Promise<SignedInUser> {
+    const [consumed] = await AuthChallenge.update(
+      { consumedAt: now },
+      { where: { id: challenge.id, consumedAt: null }, transaction },
+    );
+    if (consumed === 0) throw new OtpError('OTP_EXPIRED');
+
+    // The verified email is the identity: create or resume, recording the provider subject. An
+    // account whose deletion was confirmed (or that matches a deletion tombstone, e.g. after a
+    // backup restore) is not resumed: the conditional update returns no row (BIB-48), and the
+    // rollback leaves the challenge unconsumed.
+    const [user] = await this.db.query<SignedInUser>(
+      `INSERT INTO "user" (normalized_email, auth_subject) VALUES ($1, $2)
+       ON CONFLICT (normalized_email) DO UPDATE SET auth_subject = EXCLUDED.auth_subject
+         WHERE "user".deletion_requested_at IS NULL
+           AND NOT EXISTS (SELECT 1 FROM account_deletion d WHERE d.user_id = "user".id)
+       RETURNING id, normalized_email AS email, display_name AS "displayName", timezone`,
+      { bind: [challenge.normalizedEmail, subject], type: QueryTypes.SELECT, transaction },
+    );
+    if (!user) throw new AccountDeletedError();
+    return user;
   }
 
   /**
