@@ -216,7 +216,7 @@ export function ReadingPane({
 
       {translation ? (
         <>
-          {compact ? null : <div className="card p-4 sm:p-5">{search}</div>}
+          {compact ? null : search}
           {openProblem ? (
             <ProblemAlert error={openProblem.error} copy={OPEN_COPY} onRetry={openProblem.retry} />
           ) : null}

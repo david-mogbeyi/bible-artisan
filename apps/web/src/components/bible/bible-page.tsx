@@ -75,7 +75,7 @@ function BibleWorkspace() {
   useEndSessionOnLeave(studyId, study.data?.lifecycle === 'active');
 
   return (
-    <main className="page !max-w-[52rem]">
+    <main className="page">
       <h1>Bible</h1>
       {studyId ? (
         study.data ? (
