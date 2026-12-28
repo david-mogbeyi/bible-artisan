@@ -156,6 +156,63 @@ describe('StepPanel and StudyPath', () => {
     await expectNoA11yViolations(document.body);
   });
 
+  it('changes the current step’s node into another type, then shows the new node and what became of the old one', async () => {
+    await open();
+    fireEvent.click(await within(panel()).findByRole('button', { name: 'Change to…' }));
+    const dialog = screen.getByRole('dialog', { name: 'Change this observation to…' });
+    fireEvent.click(within(dialog).getByRole('radio', { name: 'Thought' }));
+    replies.push(
+      jsonResponse(201, {
+        id: NEW,
+        studyId: STUDY_ID,
+        type: 'thought',
+        origin: 'user',
+        revision: 1,
+        referenceId: null,
+        createdAt: T,
+        updatedAt: T,
+        lastEventSequence: '5',
+        versionId: null,
+        previousVersionId: null,
+        warnings: [],
+        studyRevision: 5,
+        canonicalNodeId: null,
+        original: { id: O, type: 'observation', revision: 2, deleted: true },
+        removedEdges: [],
+        movedEdgeCount: 1,
+        droppedEdges: [],
+        movedNoteCount: 0,
+        mainQuestionCleared: false,
+        establishmentClearedNodeIds: [],
+      }),
+    );
+    graph = {
+      ...graph,
+      nodes: [byId(Q), { ...byId(O), id: NEW, type: 'thought', observationKind: null }, byId(S)],
+      edges: [],
+    };
+    events = [event(5, 'thought_created', NEW, 'Changed an observation'), ...events];
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Change to thought' }));
+    expect(
+      await within(panel()).findByText(
+        'Changed Observation: Paul appeals to conscience to a thought. 1 relationship moved with it. The observation is in Deleted nodes.',
+      ),
+    ).toBeTruthy();
+    expect(within(panel()).getByText('Changed an observation')).toBeTruthy();
+    expect(document.activeElement).toBe(panel());
+    expect(sent).toStrictEqual([
+      {
+        method: 'POST',
+        path: `/nodes/${O}/convert`,
+        body: {
+          expectedRevision: 1,
+          keepOriginal: false,
+          to: { type: 'thought', text: 'Paul appeals to conscience, and he does it again.' },
+        },
+      },
+    ]);
+  });
+
   it('moves with Back and Next, stopping at each end, and with a choice on the path', async () => {
     await open();
     const back = () =>

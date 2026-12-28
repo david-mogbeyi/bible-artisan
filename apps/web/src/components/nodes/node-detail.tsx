@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type ConvertNodeResponse,
   EXCERPT_KIND_NAMES,
   httpUrlSchema,
   MAX_NODE_TEXT_LENGTH,
@@ -18,6 +19,7 @@ import {
   SOURCE_KIND_NAMES,
   STUDY_ARCHIVED,
   type StudyNodeType,
+  type StudyResponse,
   STUDY_TRASHED,
   type UpdateNodeRequest,
   updateNodeRequestSchema,
@@ -49,6 +51,7 @@ import {
   TextAreaField,
 } from './node-fields';
 import { Branches } from './branches';
+import { ChangeTypeButton } from './change-type';
 import { ConclusionActions, QuestionStatusForm } from './conclusion-actions';
 import { ReasoningPath } from './reasoning-path';
 import {
@@ -118,10 +121,12 @@ export function NodeDetail({
   nodes,
   studyRevision,
   onUnsavedChange,
-  mainQuestionNodeId = null,
+  mainQuestion = null,
+  startingReference = null,
   onAnnounce = () => {},
   onCopied = () => {},
   onDeleted = () => {},
+  onConverted = () => {},
   onReload = () => {},
   hideScriptureCopy = false,
 }: {
@@ -133,14 +138,18 @@ export function NodeDetail({
   /** After a save; `text` replaces the default "Saved" announcement. */
   onSaved: (text?: string) => void;
   onLocked: () => void;
-  /** The study's main question, for the delete dialog's impact (BIB-31). */
-  mainQuestionNodeId?: string | null;
+  /** The study's main question, for what a delete or type change affects (BIB-31). */
+  mainQuestion?: StudyResponse['mainQuestion'];
+  /** Its edition is the one a passage typed in "Change to…" is looked up in. */
+  startingReference?: StudyResponse['startingReference'];
   /** Says something in the section's live region. */
   onAnnounce?: (text: string) => void;
   /** A copy was made (BIB-61): the section selects it and announces it. */
   onCopied?: (id: string, studyRevision: number, announcement: string) => void;
   /** This node was deleted (BIB-31): the section clears the selection and offers Restore. */
   onDeleted?: (result: NodeDeleteResponse, type: StudyNodeType, label: string) => void;
+  /** This node was changed into another type: the section selects the new one and says so. */
+  onConverted?: (result: ConvertNodeResponse, label: string) => void;
   /** Reloads the study after a refused copy on a stale revision. */
   onReload?: () => void;
   /** The revisit status already offers "Add a separate copy" for this passage. */
@@ -257,11 +266,19 @@ export function NodeDetail({
               onLocked={onLocked}
             />
           )}
+          <ChangeTypeButton
+            study={{ id: studyId, mainQuestion, startingReference }}
+            node={data}
+            label={labelOf(data.id) ?? NODE_TYPE_NAMES[data.type]}
+            onConverted={onConverted}
+            onLocked={onLocked}
+            refetch={() => node.refetch()}
+          />
           <DeleteNodeButton
             studyId={studyId}
             node={data}
             label={labelOf(data.id) ?? NODE_TYPE_NAMES[data.type]}
-            mainQuestionNodeId={mainQuestionNodeId}
+            mainQuestionNodeId={mainQuestion?.nodeId ?? null}
             onDeleted={onDeleted}
             onLocked={onLocked}
             refetch={() => node.refetch()}

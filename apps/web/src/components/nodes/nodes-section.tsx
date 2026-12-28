@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  type ConvertNodeResponse,
   type CreateNodeResponse,
   NODE_TYPE_NAMES,
   type NodeRestoreResponse,
@@ -25,6 +26,7 @@ import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { useUnsavedWork } from '@/lib/save-status';
 import { useUndoEvents } from '@/lib/undo';
 import { AddNodeForm } from './add-node-form';
+import { convertedText, useNodeConverted } from './change-type';
 import {
   DeletedNodes,
   deletedText,
@@ -116,6 +118,8 @@ export function NodesSection({
   /** The open detail's edit holds unsaved changes (NodeDetail's `onUnsavedChange`). */
   const [detailUnsaved, setDetailUnsaved] = useState(false);
   const [deletedStatus, setDeletedStatus] = useState<DeletedStatus | null>(null);
+  /** What a type change did, shown while the node it made stays open. */
+  const [changed, setChanged] = useState<{ nodeId: string; text: string } | null>(null);
   const [skipped, setSkipped] = useState<NodeRestoreResponse['skippedEdges']>([]);
   const deletedStatusRef = useRef<HTMLDivElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
@@ -241,6 +245,18 @@ export function NodesSection({
     setAnnouncement(text);
   }
 
+  const refreshConverted = useNodeConverted(study.id);
+  /** This node was changed into another type: open the new one and say what moved. */
+  function converted(result: ConvertNodeResponse, label: string) {
+    const text = convertedText(result, label, items);
+    setRevisit(null);
+    setDeletedStatus(null);
+    select(result.id, true);
+    setChanged({ nodeId: result.id, text });
+    setAnnouncement(text);
+    refreshConverted(result);
+  }
+
   useEffect(() => {
     if (deletedStatus) deletedStatusRef.current?.focus();
   }, [deletedStatus]);
@@ -252,6 +268,7 @@ export function NodesSection({
     useCallback(() => {
       setAnnouncement('');
       setDeletedStatus(null);
+      setChanged(null);
     }, []),
   );
 
@@ -409,6 +426,7 @@ export function NodesSection({
           {NODES_COPY.held}
         </p>
       ) : null}
+      {changed && changed.nodeId === shownId ? <p className="break-words">{changed.text}</p> : null}
       {shownId ? (
         <NodeDetail
           key={shownId}
@@ -428,7 +446,9 @@ export function NodesSection({
           nodes={items}
           studyRevision={study.revision}
           onUnsavedChange={setDetailUnsaved}
-          mainQuestionNodeId={study.mainQuestion?.nodeId ?? null}
+          mainQuestion={study.mainQuestion}
+          startingReference={study.startingReference}
+          onConverted={converted}
           onAnnounce={setAnnouncement}
           onCopied={copied}
           onReload={() => void onReload()}
