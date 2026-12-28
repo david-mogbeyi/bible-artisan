@@ -17,6 +17,7 @@ import {
   ConnectionMode,
   MiniMap,
   type NodeChange,
+  type OnConnectEnd,
   ReactFlow,
   ReactFlowProvider,
   useReactFlow,
@@ -159,6 +160,8 @@ const STATS = [
   { type: 'question', one: 'question', many: 'questions' },
   { type: 'conclusion', one: 'conclusion', many: 'conclusions' },
 ] as const;
+/** How far a connection is dragged, in canvas units, before a drop on empty ground counts. */
+const MIN_DROP_DISTANCE = 40;
 const itemElement = (canvas: HTMLElement | null, nodeId: string) =>
   Array.from(canvas?.querySelectorAll<HTMLElement>('.react-flow__node') ?? []).find(
     (element) => element.dataset.id === nodeId,
@@ -462,7 +465,8 @@ function GraphCanvas({
   );
   const selected = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
   // Handles start a drag-to-connect only where nodes can be moved too (editable and wide).
-  const connectable = movable && !preview && !replay && graph.nodes.length >= 2;
+  // One item alone can still be dragged from: on empty ground that adds the next one.
+  const connectable = movable && !preview && !replay;
   const nodes = useMemo(
     () =>
       toFlowNodes(
@@ -766,6 +770,20 @@ function GraphCanvas({
     focusAfter: () => (canvasRef.current ?? listHeading.current)?.focus(),
   });
   const { open: openAddFrom } = addFrom;
+  /** A connection dropped on empty ground asks what to add there; on an item it is `onConnect`'s. */
+  const onConnectEnd = useCallback<OnConnectEnd>(
+    (event, { from, to, fromNode, toHandle }) => {
+      const node = fromNode && nodesById.get(fromNode.id);
+      if (!node || toHandle || !from || !to) return;
+      // A slip on the handle is not a drag.
+      if (Math.hypot(to.x - from.x, to.y - from.y) < MIN_DROP_DISTANCE) return;
+      const { clientX, clientY } = 'changedTouches' in event ? event.changedTouches[0]! : event;
+      const under = document.elementFromPoint(clientX, clientY);
+      if (!canvasRef.current?.contains(under) || under?.closest('.react-flow__node')) return;
+      openAddFrom(node, itemElement(canvasRef.current, node.id) ?? canvasRef.current);
+    },
+    [nodesById, openAddFrom],
+  );
 
   function toggleSelected(nodeId: string) {
     const current = store.getState().selectedNodeIds;
@@ -1419,6 +1437,7 @@ function GraphCanvas({
                   connectionMode={ConnectionMode.Strict}
                   isValidConnection={isValidConnection}
                   onConnect={onConnect}
+                  onConnectEnd={onConnectEnd}
                   nodesFocusable
                   edgesFocusable
                   elementsSelectable

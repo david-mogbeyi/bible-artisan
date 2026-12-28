@@ -4,7 +4,9 @@ import {
   STUDY_NODE_TYPES,
   type StudyResponse,
 } from '@bible-artisan/contracts';
-import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import type * as Flow from '@xyflow/react';
+import type { FinalConnectionState, ReactFlowProps } from '@xyflow/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ADD_FROM_COPY, linkAllowed, suggestedLink } from '@/components/nodes/add-from-dialog';
 import { EDGE_RULE_COPY } from '@/components/nodes/relationship-controls';
@@ -30,6 +32,17 @@ import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
 import { GRAPH_COPY, GraphSection } from './graph-section';
 
 /** "Add from here…": a new item written and linked to the one it starts from, in one dialog. */
+
+// jsdom cannot drag from a handle, so the props the scene gives React Flow are captured.
+const flow = vi.hoisted(() => ({ props: null as ReactFlowProps | null }));
+vi.mock('@xyflow/react', async (importOriginal) => {
+  const actual = await importOriginal<typeof Flow>();
+  function CapturingReactFlow(props: ReactFlowProps) {
+    Object.assign(flow, { props });
+    return <actual.ReactFlow {...props} />;
+  }
+  return { ...actual, ReactFlow: CapturingReactFlow };
+});
 
 const NEW = '60000000-2222-4333-8444-555555555555';
 const reference = {
@@ -256,6 +269,33 @@ it('is not offered in a study that is read-only, and Delete on it deletes nothin
   await screen.findByRole('group', { name: 'Study graph' });
   fireEvent.click(item(O));
   expect(addButton()).toBeNull();
+});
+
+describe('Dragging from an item to empty ground', () => {
+  function drop(over: () => Element, to: { x: number; y: number }, toHandle: unknown = null) {
+    document.elementFromPoint = over;
+    act(() =>
+      flow.props?.onConnectEnd?.(new MouseEvent('mouseup', { clientX: 5, clientY: 5 }), {
+        from: { x: 0, y: 0 },
+        to,
+        fromNode: { id: O },
+        toHandle,
+      } as FinalConnectionState),
+    );
+  }
+
+  it('asks what to add there, but not for a slip, another item or a finished connection', async () => {
+    await openFrom(O);
+    fireEvent.click(inDialog().getByRole('button', { name: 'Cancel' }));
+    const ground = () => canvas().querySelector('.react-flow__pane') as Element;
+    drop(ground, { x: 5, y: 5 });
+    drop(() => item(Q), { x: 200, y: 0 });
+    drop(ground, { x: 200, y: 0 }, { id: null });
+    drop(() => document.body, { x: 200, y: 0 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    drop(ground, { x: 200, y: 0 });
+    expect(textOf(dialog())).toContain('Observation: Paul appeals to conscience');
+  });
 });
 
 describe('The suggested relationship', () => {
