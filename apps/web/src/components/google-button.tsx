@@ -25,15 +25,29 @@ export function googleProblem(problem: string | null): string | null {
     : null;
 }
 
-/** "Continue with Google", when the server has it set up. A link: the browser itself goes there. */
-export function GoogleButton({ next }: { next: string }) {
+/** When asking fails, the password form still works, so nothing is said. */
+function useGoogleOffered(): boolean {
   const options = useQuery({
     queryKey: SIGN_IN_OPTIONS_QUERY_KEY,
     queryFn: fetchSignInOptions,
     staleTime: Infinity,
   });
-  // When asking fails, the password form still works, so nothing is said.
-  if (!options.data?.google) return null;
+  return options.data?.google === true;
+}
+
+/** Beside a new password: pressing "Continue with Google" afterwards would open a new account. */
+export function GoogleResetNote() {
+  if (!useGoogleOffered()) return null;
+  return (
+    <p className="text-sm text-muted">
+      This also disconnects Google, if you use it to sign in. You can connect it again in Settings.
+    </p>
+  );
+}
+
+/** "Continue with Google", when the server has it set up. A link: the browser itself goes there. */
+export function GoogleButton({ next }: { next: string }) {
+  if (!useGoogleOffered()) return null;
   return (
     <div className="flex flex-col gap-4">
       <p className="flex items-center gap-3 text-sm text-muted before:h-px before:flex-1 before:bg-line after:h-px after:flex-1 after:bg-line">

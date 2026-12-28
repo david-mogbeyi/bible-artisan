@@ -21,7 +21,7 @@ const RESULTS: Record<GoogleProblem | 'connected', string> = {
   failed: FAILED,
   existing: FAILED,
   unverified: FAILED,
-  'two-step': FAILED,
+  'two-step': "Google can't be connected while two-step sign-in is on.",
   deleted: FAILED,
 };
 
@@ -54,9 +54,11 @@ export function GoogleSetting({ security, open, disabled, onOpen, onCancel, onDo
   const { google, hasPassword, twoStep } = security;
   const { connected } = google;
   const value = connected
-    ? twoStep.enabled
-      ? 'Connected, but while two-step sign-in is on you sign in with your password.'
-      : 'Connected. You can sign in with Google.'
+    ? !google.available
+      ? 'Connected, but signing in with Google is turned off at the moment.'
+      : twoStep.enabled
+        ? 'Connected, but while two-step sign-in is on you sign in with your password.'
+        : 'Connected. You can sign in with Google.'
     : twoStep.enabled
       ? "Not connected. It can't be used while two-step sign-in is on."
       : 'Not connected.';
@@ -79,7 +81,7 @@ export function GoogleSetting({ security, open, disabled, onOpen, onCancel, onDo
           submit={{ idle: 'Disconnect', busy: 'Disconnecting…' }}
           send={async (body) => {
             await disconnectGoogle(body);
-            onDone('Google is disconnected.');
+            onDone('Google is disconnected. Your other devices are signed out.');
           }}
           onCancel={onCancel}
         />

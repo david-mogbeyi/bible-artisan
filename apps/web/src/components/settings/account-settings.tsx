@@ -152,7 +152,13 @@ export function AccountSettings({ me }: { me: MeResponse }) {
           <ForgotPassword
             email={me.email}
             onCancel={cancel}
-            onDone={() => done('Your password is saved. Your other devices are signed out.')}
+            onDone={() =>
+              done(
+                hasPassword && security.data?.google.connected
+                  ? 'Your password is saved. Your other devices are signed out and Google is disconnected.'
+                  : 'Your password is saved. Your other devices are signed out.',
+              )
+            }
           />
         ) : null}
       </Setting>

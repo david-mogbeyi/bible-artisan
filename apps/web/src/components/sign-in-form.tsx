@@ -9,7 +9,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
-import { GoogleButton, googleProblem } from '@/components/google-button';
+import { GoogleButton, googleProblem, GoogleResetNote } from '@/components/google-button';
 import { PasswordField } from '@/components/password-field';
 import { StillBlock } from '@/components/scene/block';
 import { ApiError } from '@/lib/api-client';
@@ -324,6 +324,7 @@ export function SignInForm() {
             />
           )}
 
+          {mode === 'reset' ? <GoogleResetNote /> : null}
           {mode === 'forgot' ? countdown : null}
           <button
             type="submit"
