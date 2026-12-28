@@ -10,6 +10,7 @@ import { OperationalRequestMetric } from './models/operational-request-metric.mo
 import { StudyAiSetting } from './models/study-ai-setting.model';
 import { AuthChallenge } from './models/auth-challenge.model';
 import { AuthSession } from './models/auth-session.model';
+import { UserPassword } from './models/user-password.model';
 import { BibleBook } from './models/bible-book.model';
 import { BibleEdition } from './models/bible-edition.model';
 import { BibleSuperscription } from './models/bible-superscription.model';
@@ -92,6 +93,7 @@ export function createDatabase(
       StudyTag,
       AuthChallenge,
       AuthSession,
+      UserPassword,
       MutationReceipt,
       BibleEdition,
       BibleBook,

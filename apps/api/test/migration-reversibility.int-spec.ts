@@ -84,6 +84,8 @@ const OPS_METRICS_MIGRATION = '20261115170000_create_operational_request_metric.
 const PICTURES_MIGRATION = '20261228120000_add_node_pictures.ts';
 const PICTURES_REFUSED =
   'node picture drop refused: pictures are stored (set ALLOW_STUDY_DATA_DROP=1)';
+/** The password sign-in migration: a password can be chosen again, so its `down` needs no opt-in. */
+const PASSWORD_MIGRATION = '20261228160000_create_user_password.ts';
 
 const DOMAIN_TABLES = [
   'account_deletion',
@@ -120,6 +122,7 @@ const DOMAIN_TABLES = [
   'study_view_state',
   'tag',
   'user',
+  'user_password',
 ];
 
 async function publicTables(db: Database, names: string[]): Promise<string[]> {
@@ -291,12 +294,12 @@ describe('migration reversibility', () => {
         { bind: [userId], type: QueryTypes.SELECT },
       );
     try {
-      // No picture is stored here and BIB-50's metrics table holds no user data, so both `down`s
-      // run without the opt-in; take them down first so the newest remaining step is the first
-      // destructive one.
+      // Passwords can be chosen again, no picture is stored here and BIB-50's metrics table holds no
+      // user data, so all three `down`s run without the opt-in; take them down first so the newest
+      // remaining step is the first destructive one.
       await migrator.down({ to: OPS_METRICS_MIGRATION });
       const before = await recordedMigrations(db);
-      expect(before).toStrictEqual(shippedMigrationNames().slice(0, -2));
+      expect(before).toStrictEqual(shippedMigrationNames().slice(0, -3));
       const tablesBefore = await publicTables(db, DOMAIN_TABLES);
       const columnsBefore = await columns([
         'study',
@@ -378,7 +381,8 @@ describe('migration reversibility', () => {
         { type: QueryTypes.SELECT },
       );
     try {
-      // The newer node pictures step goes down first; none is stored, so it needs no opt-in.
+      // The newer password and node pictures steps go down first; with no picture stored, neither
+      // needs the opt-in.
       await migrator.down({ to: PICTURES_MIGRATION });
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(OPS_METRICS_MIGRATION);
@@ -393,7 +397,11 @@ describe('migration reversibility', () => {
       await migrator.down();
       expect(await publicTables(db, ['operational_request_metric'])).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([...before, PICTURES_MIGRATION]);
+      expect(await recordedMigrations(db)).toStrictEqual([
+        ...before,
+        PICTURES_MIGRATION,
+        PASSWORD_MIGRATION,
+      ]);
       expect(await publicTables(db, ['operational_request_metric'])).toStrictEqual([
         'operational_request_metric',
       ]);
@@ -411,8 +419,8 @@ describe('migration reversibility', () => {
         ['ai_suggestion.accepted_node_id'].includes(column),
       );
     try {
-      // The newer node pictures and operational metrics (BIB-50) steps go down first; neither
-      // needs the opt-in here.
+      // The newer password, node pictures and operational metrics (BIB-50) steps go down first;
+      // none needs the opt-in here.
       await migrator.down({ to: OPS_METRICS_MIGRATION });
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(INSIGHTS_MIGRATION);
@@ -431,6 +439,7 @@ describe('migration reversibility', () => {
         ...before,
         OPS_METRICS_MIGRATION,
         PICTURES_MIGRATION,
+        PASSWORD_MIGRATION,
       ]);
       expect(await publicTables(db, ['study_summary', 'study_summary_schedule'])).toStrictEqual([
         'study_summary',
@@ -818,6 +827,7 @@ describe('migration reversibility', () => {
         INSIGHTS_MIGRATION,
         OPS_METRICS_MIGRATION,
         PICTURES_MIGRATION,
+        PASSWORD_MIGRATION,
       ]);
       expect(await columns(['study_edge'])).toContain('study_edge.deleted_with_node_id');
     } finally {
@@ -865,6 +875,7 @@ describe('migration reversibility', () => {
         INSIGHTS_MIGRATION,
         OPS_METRICS_MIGRATION,
         PICTURES_MIGRATION,
+        PASSWORD_MIGRATION,
       ]);
       expect(await derivedSchema()).toStrictEqual(schemaBefore);
     } finally {
@@ -892,6 +903,8 @@ describe('migration reversibility', () => {
     ];
     try {
       expect(await pictureSchema()).toStrictEqual(names);
+      await migrator.down({ to: PASSWORD_MIGRATION });
+      expect(await publicTables(db, ['user_password'])).toStrictEqual([]);
       const before = await recordedMigrations(db);
       expect(before.at(-1)).toBe(PICTURES_MIGRATION);
       await db.query(
@@ -908,12 +921,13 @@ describe('migration reversibility', () => {
       await withStudyDataDropAllowed(() => migrator.down());
       expect(await publicTables(db, ['study_node_picture'])).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual(before);
+      expect(await recordedMigrations(db)).toStrictEqual([...before, PASSWORD_MIGRATION]);
+      expect(await publicTables(db, ['user_password'])).toStrictEqual(['user_password']);
       expect(await pictureSchema()).toStrictEqual(names);
       // With nothing stored, no opt-in is needed.
-      await migrator.down();
+      await migrator.down({ to: PICTURES_MIGRATION });
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual(before);
+      expect(await recordedMigrations(db)).toStrictEqual([...before, PASSWORD_MIGRATION]);
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
       await migrator.up();
