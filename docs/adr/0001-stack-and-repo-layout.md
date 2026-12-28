@@ -818,7 +818,7 @@ The user asked for an ordinary email and password sign-in. This replaces "Avoid 
 
 **Routes (public, `no-store`).** `POST /v1/auth/password/sign-up`, `/sign-in` and `/reset` each answer with the user and a fresh `ba_session` cookie. `POST /v1/auth/otp/start` still emails the code that `/reset` and `DELETE /v1/me` take. `POST /v1/auth/otp/verify` is gone: a code alone no longer signs anyone in. Session rules (rotation, 7-day idle and 30-day absolute expiry, JSON-only, Origin check) are unchanged.
 
-**Storage.** `user_password` (PK `user_id`, cascading from `user`) holds a salted scrypt hash from `node:crypto` (N=2^16, r=8, p=2, about 64 MB; OWASP's guidance), so there is no new dependency. The cost is stored with each hash, so it can be raised later. It is a table of its own so that no read of `user` can carry a hash. Hashing never runs inside a transaction.
+**Storage.** `user_password` (PK `user_id`, cascading from `user`) holds a salted scrypt hash from `node:crypto` (N=2^16, r=8, p=2, about 64 MB; OWASP's guidance), so there is no new dependency. The cost is stored with each hash, so it can be raised later. It is a table of its own so that no read of `user` can carry a hash. Hashing never runs inside a transaction. Two hashes run at once in a process and 20 wait; more are answered 503, so a flood of sign-ins cannot take the thread pool or the memory from the rest of the API. A password reset always waits its turn, because its code is already spent.
 
 **Rules.**
 

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { hashPassword, verifyPassword } from './password-hash';
+import {
+  hashPassword,
+  MAX_RUNNING_HASHES,
+  MAX_WAITING_HASHES,
+  verifyPassword,
+} from './password-hash';
 
 describe('password hashing', () => {
   it('accepts only the password the hash was made from', async () => {
@@ -35,6 +40,19 @@ describe('password hashing', () => {
     const stored = `scrypt$1024$8$1$${salt.toString('base64url')}$${hash.toString('base64url')}`;
     expect(await verifyPassword('older password', stored)).toBe(true);
     expect(await verifyPassword('newer password', stored)).toBe(false);
+  });
+
+  it('refuses more than a short queue at once, except a caller told to wait, then recovers', async () => {
+    const room = MAX_RUNNING_HASHES + MAX_WAITING_HASHES;
+    const asked = Array.from({ length: room + 3 }, () => verifyPassword('anything', null));
+    const patient = hashPassword('correct horse battery', Infinity);
+    const results = await Promise.allSettled(asked);
+    expect(results.map((result) => result.status)).toStrictEqual([
+      ...Array.from({ length: room }, () => 'fulfilled'),
+      ...Array.from({ length: 3 }, () => 'rejected'),
+    ]);
+    await expect(asked.at(-1)).rejects.toMatchObject({ code: 'DEPENDENCY_UNAVAILABLE' });
+    expect(await verifyPassword('correct horse battery', await patient)).toBe(true);
   });
 
   it('refuses a hash it does not know rather than guessing', async () => {

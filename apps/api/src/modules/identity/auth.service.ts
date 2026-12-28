@@ -130,7 +130,8 @@ export class AuthService {
   ): Promise<{ user: SignedInUser; token: string }> {
     const now = new Date();
     const { challenge, result } = await this.checkCode(challengeId, code, now);
-    const passwordHash = await hashPassword(password);
+    // The code is spent by now, so this waits however busy the server is.
+    const passwordHash = await hashPassword(password, Infinity);
 
     return this.db.transaction(async (transaction) => {
       const user = await this.redeem(challenge, result.subject, now, transaction);
