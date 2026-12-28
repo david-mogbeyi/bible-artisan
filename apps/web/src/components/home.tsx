@@ -1,6 +1,7 @@
 'use client';
 
 import type { StudyNodeType } from '@bible-artisan/contracts';
+import { BookOpen, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { StillBlock } from '@/components/scene/block';
 import { RequireAuth } from '@/components/require-auth';
@@ -16,25 +17,8 @@ export function Home() {
     <RequireAuth>
       {() => (
         <main className="page">
-          <header>
-            <h1>Welcome back</h1>
-            <p className="mt-1 text-muted">Pick up your study exactly where you left it.</p>
-          </header>
+          <Welcome />
           <ContinueStudying />
-          <nav aria-label="Quick actions" className="grid gap-3 sm:grid-cols-2">
-            <QuickAction
-              href="/studies/new"
-              label="New study"
-              about="Start from a passage or a question."
-              block="question"
-            />
-            <QuickAction
-              href="/bible"
-              label="Read the Bible"
-              about="World English Bible, with search."
-              block="scripture"
-            />
-          </nav>
           <RecentStudies />
         </main>
       )}
@@ -42,29 +26,38 @@ export function Home() {
   );
 }
 
-/** A place to go, with the kind of item it starts from. */
-function QuickAction({
-  href,
-  label,
-  about,
-  block,
-}: {
-  href: string;
-  label: string;
-  about: string;
-  block: StudyNodeType;
-}) {
+/** The kinds of item a study moves through, standing either side of the greeting on a wide screen. */
+const AROUND: { type: StudyNodeType; place: string }[] = [
+  { type: 'question', place: 'left-[1%] top-8 w-36' },
+  { type: 'scripture', place: 'left-[17%] bottom-0 w-32' },
+  { type: 'thought', place: 'right-[17%] top-3 w-32' },
+  { type: 'conclusion', place: 'right-[1%] bottom-1 w-36' },
+];
+
+function Welcome() {
   return (
-    <Link
-      href={href}
-      aria-label={label}
-      className="card flex min-w-0 items-center gap-4 px-4 py-3 text-ink no-underline transition-colors hover:border-accent"
-    >
-      <StillBlock type={block} className="w-20" />
-      <span className="flex min-w-0 flex-1 flex-col break-words">
-        <span className="font-display text-[18px] font-bold">{label}</span>
-        <span className="text-muted">{about}</span>
-      </span>
-    </Link>
+    <header className="welcome relative flex flex-col items-center justify-center gap-5 py-10 text-center md:min-h-72">
+      <div aria-hidden="true" className="welcome-ground absolute inset-0 max-md:hidden">
+        {AROUND.map(({ type, place }) => (
+          <StillBlock key={type} type={type} className={`absolute ${place}`} />
+        ))}
+      </div>
+      <div className="relative">
+        <h1 className="!text-[clamp(1.75rem,3vw,2.25rem)] !tracking-[-0.03em]">Welcome back</h1>
+        <p className="mt-2 text-[15px] text-balance text-muted">
+          Pick up your study exactly where you left it.
+        </p>
+      </div>
+      <nav aria-label="Quick actions" className="relative flex flex-wrap justify-center gap-2">
+        <Link href="/studies/new" className="btn no-underline">
+          <Plus aria-hidden="true" className="size-4" />
+          New study
+        </Link>
+        <Link href="/bible" className="btn no-underline">
+          <BookOpen aria-hidden="true" className="size-4" />
+          Read the Bible
+        </Link>
+      </nav>
+    </header>
   );
 }
