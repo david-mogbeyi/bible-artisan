@@ -56,7 +56,8 @@ study). `StillBlock` with `scene-ground` and `still-label` draws an item outside
 hidden from screen readers when the words are there.
 
 Every `select` opens a list in this look (`base-select` in `globals.css`; a browser without it shows its
-own). Give a select whose value changes length a fixed width.
+own). Give a select whose value changes length a fixed width. `select-books`, with `BookOptions`, lays Bible
+books out in columns by testament.
 
 ## The scene
 

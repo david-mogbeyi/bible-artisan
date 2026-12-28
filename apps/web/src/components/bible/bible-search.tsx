@@ -11,6 +11,7 @@ import { type FormEvent, useId, useRef, useState } from 'react';
 import { classifyError, REFERENCE_ERROR_COPY } from '@/lib/api-errors';
 import { type ChapterTarget, resolveReference, searchBible, type SearchRequest } from '@/lib/bible';
 import { Attribution } from './bible-reader';
+import { BookOptions } from './book-options';
 import { codePointRuns } from './code-point-runs';
 import { ProblemAlert } from './problem-alert';
 
@@ -191,14 +192,10 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
               id={bookId}
               value={book}
               onChange={(event) => setBook(event.target.value)}
-              className="min-w-0"
+              className="select-books w-44 min-w-0"
             >
               <option value="">All books</option>
-              {translation.books.map((b) => (
-                <option key={b.code} value={b.code}>
-                  {b.name}
-                </option>
-              ))}
+              <BookOptions books={translation.books} />
             </select>
           </span>
         </div>

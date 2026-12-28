@@ -15,6 +15,7 @@ import { ApiError } from '@/lib/api-client';
 import { captureAnchor } from '@/lib/anchors';
 import { type ChapterTarget, fetchPassage, passageQueryKey } from '@/lib/bible';
 import { AddToStudy } from './add-to-study';
+import { BookOptions } from './book-options';
 import { type CodePointRange, codePointRuns } from './code-point-runs';
 import { ProblemAlert } from './problem-alert';
 import {
@@ -861,13 +862,9 @@ function ChapterPicker({
           id={bookId}
           value={book}
           onChange={(event) => setEdit({ book: event.target.value, chapter: 1 })}
-          className="w-full"
+          className="select-books w-44"
         >
-          {translation.books.map((b) => (
-            <option key={b.code} value={b.code}>
-              {b.name}
-            </option>
-          ))}
+          <BookOptions books={translation.books} />
         </select>
       </div>
       <div className="flex flex-col gap-1">

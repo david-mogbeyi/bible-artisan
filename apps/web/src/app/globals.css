@@ -259,6 +259,31 @@ body {
       font-size: 15px;
       font-weight: 400;
     }
+
+    /* Bible books: each testament in columns, read downwards as in a contents page. */
+    .select-books::picker(select) {
+      inline-size: 34rem;
+      max-inline-size: calc(100vw - 1rem);
+      block-size: fit-content;
+    }
+    .select-books optgroup {
+      columns: 3 9rem;
+      column-gap: 0.25rem;
+      font-size: 0;
+    }
+    /* The browser keeps a group's own label in the first column, out of reach of a selector. That
+       one is shrunk away (a screen reader still says it) and this one runs across the columns. */
+    .select-books optgroup::before {
+      content: attr(label) / '';
+      display: block;
+      column-span: all;
+      padding: 0.5rem 0.625rem 0.25rem;
+      font-size: 13px;
+    }
+    .select-books option {
+      min-block-size: 2rem;
+      break-inside: avoid;
+    }
   }
   input[type='checkbox'],
   input[type='radio'] {
