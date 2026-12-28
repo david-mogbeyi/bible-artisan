@@ -192,6 +192,21 @@ describe('StudyPage', () => {
     expect(screen.getAllByText('What is conscience?')).toHaveLength(2);
   });
 
+  it('opens the add form from the scene, and keeps what was typed when asked again', async () => {
+    studyReplies.push(jsonResponse(200, STUDY));
+    renderWithQuery(<StudyPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Add item' }));
+    expect(screen.getByRole('tab', { name: 'Items' }).getAttribute('aria-selected')).toBe('true');
+    const thought = screen.getByRole('radio', { name: 'Thought' });
+    expect(document.activeElement).toBe(thought);
+    const text = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'Text' });
+    fireEvent.change(text, { target: { value: 'Half a thought' } });
+    fireEvent.click(screen.getByRole('tab', { name: 'Step' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add item' }));
+    expect(document.activeElement).toBe(thought);
+    expect(text.value).toBe('Half a thought');
+  });
+
   const visits = () =>
     fetchMock.mock.calls
       .filter(([url]) => String(url).endsWith('/activity'))

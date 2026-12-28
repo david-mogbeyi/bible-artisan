@@ -199,6 +199,12 @@ function StudyDetails({
   useUnsavedWork(unsavedEdits || unsavedNote);
   const panel = { idBase, selected: tab };
   const openItems = useCallback(() => setOpenedTab('items'), []);
+  // "Add item" over the scene opens the Items tab on its form (a new number per press).
+  const [addRequest, setAddRequest] = useState(0);
+  const openAddItem = useCallback(() => {
+    setOpenedTab('items');
+    setAddRequest((count) => count + 1);
+  }, []);
   const openStep = useCallback(() => setOpenedTab('step'), []);
   const showStep = useCallback(
     () => setOpenedTab((open) => (READING_TABS.has(open ?? tab) ? 'step' : open)),
@@ -280,6 +286,7 @@ function StudyDetails({
               steps={steps}
               // BIB-63: undo / redo recent graph and content changes, there when the graph is empty
               // or shown as List View too.
+              onAdd={openAddItem}
               tools={<UndoControls studyId={study.id} editable={study.lifecycle === 'active'} />}
             />
             <StudyPath steps={steps} loading={stepsLoading} onChoose={showStep} />
@@ -335,6 +342,7 @@ function StudyDetails({
                     onReload={onReload}
                     initialNodeId={nodeParam}
                     restoredNodeId={restoredNodeId}
+                    addRequest={addRequest}
                   />
                 </div>
               </WorkspacePanel>

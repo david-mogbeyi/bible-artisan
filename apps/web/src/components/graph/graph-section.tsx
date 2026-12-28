@@ -202,6 +202,7 @@ export function GraphSection({
   openedNodeId = null,
   steps = NO_STEPS,
   tools = null,
+  onAdd,
 }: {
   study: StudyResponse;
   /** Re-reads the study (the locked alert's Reload). */
@@ -214,6 +215,8 @@ export function GraphSection({
   steps?: readonly StudyStep[];
   /** Undo and redo: beside the canvas's own tools, and there when the canvas isn't. */
   tools?: ReactNode;
+  /** Opens the form that adds an item (it lives beside the scene, in the Items tab). */
+  onAdd?: () => void;
 }) {
   const headingId = useId();
   const graph = useQuery({
@@ -247,6 +250,12 @@ export function GraphSection({
                 {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
                 <img src="/scene/book.webp" alt="" width={180} height={180} />
                 <p className="font-semibold">{GRAPH_COPY.empty}</p>
+                {onAdd && study.lifecycle === 'active' ? (
+                  <button type="button" onClick={onAdd} className="btn btn-primary mt-2">
+                    <Plus aria-hidden="true" className="size-4" />
+                    Add item
+                  </button>
+                ) : null}
               </div>
             </>
           ) : (
@@ -259,6 +268,7 @@ export function GraphSection({
                 openedNodeId={openedNodeId}
                 steps={steps}
                 tools={tools}
+                onAdd={onAdd}
               />
             </ReactFlowProvider>
           )}
@@ -301,6 +311,7 @@ function GraphCanvas({
   openedNodeId,
   steps,
   tools,
+  onAdd,
 }: {
   study: StudyResponse;
   graph: GraphResponse;
@@ -309,6 +320,7 @@ function GraphCanvas({
   openedNodeId: string | null | undefined;
   steps: readonly StudyStep[];
   tools: ReactNode;
+  onAdd: (() => void) | undefined;
 }) {
   const store = useGraphViewStore();
   const flow = useReactFlow();
@@ -1071,6 +1083,12 @@ function GraphCanvas({
               }}
             />
           </Popover>
+          {editable && onAdd ? (
+            <button type="button" onClick={onAdd} className="btn btn-sm btn-primary">
+              <Plus aria-hidden="true" className="size-4" />
+              Add item
+            </button>
+          ) : null}
         </div>
       </div>
       <p role="status" aria-live="polite" className="sr-only">
