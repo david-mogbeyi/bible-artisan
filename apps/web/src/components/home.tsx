@@ -2,7 +2,6 @@
 
 import type { StudyNodeType } from '@bible-artisan/contracts';
 import Link from 'next/link';
-import { ApiStatus } from '@/components/api-status';
 import { StillBlock } from '@/components/scene/block';
 import { RequireAuth } from '@/components/require-auth';
 import { ContinueStudying } from '@/components/studies/continue-studying';
@@ -37,9 +36,6 @@ export function Home() {
             />
           </nav>
           <RecentStudies />
-          <footer className="mt-4 border-t border-line pt-5 text-sm text-muted">
-            <ApiStatus />
-          </footer>
         </main>
       )}
     </RequireAuth>

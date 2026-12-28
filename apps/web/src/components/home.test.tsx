@@ -78,16 +78,6 @@ beforeEach(() => {
   resumeResponses = [];
   fetchMock = vi.fn((input: string) => {
     if (input.endsWith('/me')) return Promise.resolve(jsonResponse(200, ME));
-    if (input.endsWith('/health')) {
-      return Promise.resolve(
-        jsonResponse(200, {
-          status: 'ok',
-          database: 'up',
-          migrations: 'current',
-          corpus: 'ready',
-        }),
-      );
-    }
     if (input.includes('/studies?')) {
       const next = recentResponses.shift() ?? jsonResponse(200, EMPTY_LIBRARY);
       return next instanceof Error ? Promise.reject(next) : Promise.resolve(next);
@@ -108,7 +98,6 @@ afterEach(() => {
 async function renderSignedIn() {
   const rendered = renderWithQuery(<Home />);
   await screen.findByText('reader@example.test');
-  await screen.findByText('API ok · database up');
   return rendered;
 }
 
