@@ -18,6 +18,12 @@ import { SessionService } from './session.service';
 export const PASSWORD_MAX_ATTEMPTS = 10;
 export const PASSWORD_ATTEMPT_WINDOW_MINUTES = 15;
 
+/** The browser asking to sign in: the session it already has, if any, and what to call it. */
+export interface SignInClient {
+  presentedToken: string | undefined;
+  deviceLabel: string | null;
+}
+
 const WINDOW_SQL = `interval '${PASSWORD_ATTEMPT_WINDOW_MINUTES} minutes'`;
 
 /**
@@ -40,7 +46,7 @@ export class PasswordAuthService {
   async signUp(
     email: string,
     password: string,
-    presentedToken: string | undefined,
+    client: SignInClient,
   ): Promise<{ user: SignedInUser; token: string }> {
     if ((await User.count({ where: { normalizedEmail: email } })) > 0) throw new EmailTakenError();
     const passwordHash = await hashPassword(password);
@@ -54,7 +60,7 @@ export class PasswordAuthService {
       );
       if (!user) throw new EmailTakenError();
       await UserPassword.create({ userId: user.id, passwordHash }, { transaction });
-      return this.openSession(user, presentedToken, transaction);
+      return this.openSession(user, client, transaction);
     });
   }
 
@@ -65,7 +71,7 @@ export class PasswordAuthService {
   async signIn(
     email: string,
     password: string,
-    presentedToken: string | undefined,
+    client: SignInClient,
   ): Promise<{ user: SignedInUser; token: string }> {
     const [account] = await this.db.query<SignedInUser & { passwordHash: string | null }>(
       `SELECT u.id, u.normalized_email AS email, u.display_name AS "displayName", u.timezone,
@@ -74,52 +80,112 @@ export class PasswordAuthService {
         WHERE u.normalized_email = $1`,
       { bind: [email], type: QueryTypes.SELECT },
     );
-    if (account?.passwordHash) await this.countAttempt(account.id);
-    let correct: boolean;
+    const correct = await this.checkPassword(account?.id, password, account?.passwordHash ?? null);
+    if (!account?.passwordHash || !correct) throw new InvalidCredentialsError();
+
+    const { passwordHash, ...user } = account;
+    return this.db.transaction(async (transaction) => {
+      await this.holdPassword(user.id, passwordHash, 'KEY SHARE', transaction);
+      return this.openSession(user, client, transaction);
+    });
+  }
+
+  /**
+   * Replaces the signed-in user's password, given the current one, and signs every other device
+   * out: whoever was signed in there may have known the old password.
+   */
+  async changePassword(
+    userId: string,
+    sessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    const verifiedHash = await this.verifyOwn(userId, currentPassword);
+    const passwordHash = await hashPassword(newPassword);
+    await this.db.transaction(async (transaction) => {
+      await this.holdPassword(userId, verifiedHash, 'KEY SHARE', transaction);
+      await UserPassword.update(
+        { passwordHash, updatedAt: new Date() },
+        { where: { userId }, transaction },
+      );
+      await this.sessions.revokeOthers(userId, sessionId, transaction);
+    });
+  }
+
+  /**
+   * Checks the signed-in user's own password, under the same limit on tries as signing in. Returns
+   * the hash it matched, for `holdPassword` to check again in the transaction that relies on it.
+   */
+  async verifyOwn(userId: string, password: string): Promise<string> {
+    const stored = await UserPassword.findByPk(userId);
+    const correct = await this.checkPassword(userId, password, stored?.passwordHash ?? null);
+    if (!stored || !correct) throw new InvalidCredentialsError();
+    return stored.passwordHash;
+  }
+
+  /**
+   * Inside a transaction: refuses a deleted account and a password replaced since it was checked,
+   * and clears the count of tries. The row lock makes a password change that comes next see, and
+   * revoke, a session opened here.
+   *
+   * The user row is locked before the password row, the order `resetPassword` and a purge take them
+   * in: the other way round, two at once deadlock and a reset loses its emailed code. `lock` is
+   * `UPDATE` for a caller that goes on to change the email, so it never has to raise its lock.
+   */
+  async holdPassword(
+    userId: string,
+    passwordHash: string,
+    lock: 'KEY SHARE' | 'UPDATE',
+    transaction: Transaction,
+  ): Promise<void> {
+    const [active] = await this.db.query(
+      `SELECT 1 FROM "user" u
+        WHERE u.id = $1 AND u.deletion_requested_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM account_deletion d WHERE d.user_id = u.id)
+          FOR ${lock} OF u`,
+      { bind: [userId], type: QueryTypes.SELECT, transaction },
+    );
+    if (!active) throw new AccountDeletedError();
+    const [current] = await UserPassword.update(
+      { failedAttempts: 0 },
+      { where: { userId, passwordHash }, transaction },
+    );
+    if (current === 0) throw new InvalidCredentialsError();
+  }
+
+  /** Counts one try and checks it. With no stored hash it is false, after the same work. */
+  private async checkPassword(
+    userId: string | undefined,
+    password: string,
+    stored: string | null,
+  ): Promise<boolean> {
+    if (userId && stored) await this.countAttempt(userId);
     try {
-      correct = await verifyPassword(password, account?.passwordHash ?? null);
+      return await verifyPassword(password, stored);
     } catch (error) {
       // Too busy to check it: that try told nobody anything, so it does not count.
-      if (account) {
+      if (userId) {
         await UserPassword.update(
           { failedAttempts: literal('failed_attempts - 1') },
-          { where: { userId: account.id, failedAttempts: { [Op.gt]: 0 } } },
+          { where: { userId, failedAttempts: { [Op.gt]: 0 } } },
         );
       }
       throw error;
     }
-    if (!account || !correct) throw new InvalidCredentialsError();
-
-    const { passwordHash, ...user } = account;
-    return this.db.transaction(async (transaction) => {
-      // The user row is locked before the password row, the order `resetPassword` and a purge take
-      // them in: the other way round, two at once deadlock and a reset loses its emailed code.
-      const [active] = await this.db.query(
-        `SELECT 1 FROM "user" u
-          WHERE u.id = $1 AND u.deletion_requested_at IS NULL
-            AND NOT EXISTS (SELECT 1 FROM account_deletion d WHERE d.user_id = u.id)
-            FOR KEY SHARE OF u`,
-        { bind: [user.id], type: QueryTypes.SELECT, transaction },
-      );
-      if (!active) throw new AccountDeletedError();
-      // Only while that password is still the account's: one replaced since it was read signs
-      // nobody in. The row lock makes a password change that comes next revoke this session too.
-      const [current] = await UserPassword.update(
-        { failedAttempts: 0 },
-        { where: { userId: user.id, passwordHash }, transaction },
-      );
-      if (current === 0) throw new InvalidCredentialsError();
-      return this.openSession(user, presentedToken, transaction);
-    });
   }
 
   private async openSession(
     user: SignedInUser,
-    presentedToken: string | undefined,
+    client: SignInClient,
     transaction: Transaction,
   ): Promise<{ user: SignedInUser; token: string }> {
-    if (presentedToken) await this.sessions.revoke(presentedToken, transaction);
-    const { token } = await this.sessions.create(user.id, transaction);
+    if (client.presentedToken) await this.sessions.revoke(client.presentedToken, transaction);
+    const { token } = await this.sessions.create(
+      user.id,
+      transaction,
+      new Date(),
+      client.deviceLabel,
+    );
     return { user, token };
   }
 

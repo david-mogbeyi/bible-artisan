@@ -102,8 +102,8 @@ export function isSave(method: string, route: string): boolean {
 
 /**
  * The section 22 p95 server-latency target for a route, or null when none applies: unmatched
- * requests, the platform probes and OpenAPI document, sign-in (third-party identity latency is
- * excluded by NFR-PERF-001) and exports (bounded by size, not a latency target).
+ * requests, the platform probes and OpenAPI document, sign-in and the account's password and email
+ * (slow hashing on purpose; third-party identity latency is excluded by NFR-PERF-001) and exports (bounded by size, not a latency target).
  */
 export function latencyTargetMs(route: string): number | null {
   if (
@@ -111,6 +111,8 @@ export function latencyTargetMs(route: string): number | null {
     route.startsWith('/v1/health') ||
     route === '/v1/openapi.json' ||
     route.startsWith('/v1/auth/') ||
+    route === '/v1/me/password' ||
+    route.startsWith('/v1/me/email') ||
     isExportRoute(route)
   ) {
     return null;

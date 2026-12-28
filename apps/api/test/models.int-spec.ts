@@ -1453,6 +1453,7 @@ describe('Sequelize models against the real schema', () => {
       lastSeenAt: expect.any(Date),
       expiresAt,
       revokedAt: null,
+      deviceLabel: null,
     });
     await expect(
       AuthSession.create({ userId: user.id, tokenHash: 'a'.repeat(64), expiresAt }),

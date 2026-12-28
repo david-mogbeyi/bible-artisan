@@ -8,3 +8,10 @@ export const CurrentUserId = createParamDecorator((_: unknown, context: Executio
   if (!userId) throw new UnauthenticatedError();
   return userId;
 });
+
+/** The ID of the session the request came with (set by SessionGuard): this very device. */
+export const CurrentSessionId = createParamDecorator((_: unknown, context: ExecutionContext) => {
+  const sessionId = context.switchToHttp().getRequest<AuthenticatedRequest>().auth?.sessionId;
+  if (!sessionId) throw new UnauthenticatedError();
+  return sessionId;
+});

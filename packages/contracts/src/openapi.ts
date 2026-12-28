@@ -1,11 +1,16 @@
 import { z } from 'zod';
 import {
+  accountSecurityResponseSchema,
+  changeEmailRequestSchema,
+  changePasswordRequestSchema,
+  confirmEmailRequestSchema,
   meResponseSchema,
   otpStartRequestSchema,
   otpStartResponseSchema,
   passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
+  startEmailChangeRequestSchema,
 } from './auth';
 import {
   biblePassageResponseSchema,
@@ -351,6 +356,72 @@ function exportPaths(): Record<string, Record<string, unknown>> {
   };
 }
 
+/** What the routes that ask for the password again share. */
+const PASSWORD_AGAIN =
+  'A wrong password is 422 INVALID_CREDENTIALS and counts towards the same limit as signing in: after 10 tries within 15 minutes, 429 with Retry-After.';
+
+/** The account's own settings: how it signs in, and where. */
+function accountPaths(): Record<string, Record<string, unknown>> {
+  const operation = (
+    description: string,
+    success: Record<string, unknown>,
+    more: Record<string, unknown> = {},
+  ): Record<string, unknown> => ({
+    description,
+    security: sessionCookie,
+    ...more,
+    responses: { ...success, default: errorResponse },
+  });
+  return {
+    '/me/security': {
+      get: operation(
+        "Whether the account's email was ever confirmed with a code, whether it has a password, and the devices it is signed in on, most recently used first.",
+        { 200: jsonResponse('How the account signs in', 'AccountSecurityResponse') },
+      ),
+    },
+    '/me/password': {
+      put: operation(
+        `Changes the password, given the current one, and signs out every other device. ${PASSWORD_AGAIN}`,
+        { 204: { description: 'Password changed' } },
+        { requestBody: jsonBody('ChangePasswordRequest') },
+      ),
+    },
+    '/me/email/start': {
+      post: operation(
+        `Emails a 10-minute code to the address to change to. An email that already has an account is 422 EMAIL_TAKEN. ${PASSWORD_AGAIN}`,
+        { 202: jsonResponse('Code sent', 'OtpStartResponse') },
+        { requestBody: jsonBody('StartEmailChangeRequest') },
+      ),
+    },
+    '/me/email': {
+      put: operation(
+        `Changes the account's email to the one the code was sent to. ${PASSWORD_AGAIN}`,
+        { 200: jsonResponse('The user with the new email', 'MeResponse') },
+        { requestBody: jsonBody('ChangeEmailRequest') },
+      ),
+    },
+    '/me/email/confirm': {
+      post: operation(
+        "Confirms the account's own email with a code from POST /auth/otp/start; a code for any other email is 422 OTP_EXPIRED.",
+        { 204: { description: 'Email confirmed' } },
+        { requestBody: jsonBody('ConfirmEmailRequest') },
+      ),
+    },
+    '/me/devices': {
+      delete: operation('Signs out every device but this one.', {
+        204: { description: 'Signed out' },
+      }),
+    },
+    '/me/devices/{deviceId}': {
+      delete: operation(
+        "Signs out one of the account's own devices. Another user's, an absent and a malformed id are the same 404.",
+        { 204: { description: 'Signed out' } },
+        { parameters: [uuidPathParam('deviceId')] },
+      ),
+    },
+  };
+}
+
 function buildDocument(): OpenApiDocument {
   return {
     openapi: '3.0.0',
@@ -428,7 +499,7 @@ function buildDocument(): OpenApiDocument {
       '/auth/otp/start': {
         post: {
           description:
-            'Emails a 10-minute code, to choose a new password (POST /auth/password/reset) or to confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
+            "Emails a 10-minute code, to choose a new password (POST /auth/password/reset), confirm the account's email (POST /me/email/confirm) or confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).",
           requestBody: jsonBody('OtpStartRequest'),
           responses: {
             202: jsonResponse('Code sent', 'OtpStartResponse'),
@@ -1055,6 +1126,7 @@ function buildDocument(): OpenApiDocument {
           },
         },
       },
+      ...accountPaths(),
       ...exportPaths(),
     },
     components: {
@@ -1071,6 +1143,11 @@ function buildDocument(): OpenApiDocument {
         OtpStartRequest: toSchema(otpStartRequestSchema),
         OtpStartResponse: toSchema(otpStartResponseSchema),
         MeResponse: toSchema(meResponseSchema),
+        AccountSecurityResponse: toSchema(accountSecurityResponseSchema),
+        ChangePasswordRequest: toSchema(changePasswordRequestSchema),
+        StartEmailChangeRequest: toSchema(startEmailChangeRequestSchema),
+        ChangeEmailRequest: toSchema(changeEmailRequestSchema),
+        ConfirmEmailRequest: toSchema(confirmEmailRequestSchema),
         ResolveReferenceRequest: toSchema(resolveReferenceRequestSchema),
         ResolveReferenceResponse: toSchema(resolveReferenceResponseSchema),
         SearchBibleResponse: toSchema(searchBibleResponseSchema),
