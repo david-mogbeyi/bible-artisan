@@ -383,7 +383,7 @@ export function NewStudyForm() {
             event.preventDefault();
             void submit(false);
           }}
-          className="card flex flex-col gap-5 p-4 sm:p-5"
+          className="flex flex-col gap-5"
         >
           <div className="flex flex-col gap-1">
             <label htmlFor={ids.title} className="font-medium">

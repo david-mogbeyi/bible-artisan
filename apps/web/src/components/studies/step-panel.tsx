@@ -111,7 +111,7 @@ export function StepPanel({
         ref={panel}
         tabIndex={-1}
         aria-label="Current step"
-        className="card flex flex-col gap-3.5 p-4 outline-none"
+        className="step-card card flex flex-col gap-3.5 p-4 outline-none"
       >
         <p role="status" className="sr-only">
           {step
@@ -780,7 +780,7 @@ function Questions({
   const headingId = useId();
   const questions = nodes.filter((node) => node.type === 'question');
   return (
-    <section aria-labelledby={headingId} className="card px-4 py-3.5">
+    <section aria-labelledby={headingId} className="step-questions card px-4 py-3.5">
       <h2 id={headingId} className="text-sm !font-bold !tracking-normal">
         Your questions
       </h2>
