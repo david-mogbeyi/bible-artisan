@@ -14,10 +14,13 @@ Version 1.0 (30 September 2026) was the plan. Version 1.1 updates it to match wh
 
 ## **What changed since Version 1.0**
 
-  - Sign-in uses an email address and password. Emailed codes remain for password resets, confirming or changing an email address, and account deletion (sections 21 and 29).
+  - Sign-in uses an email address and password, with optional two-step sign-in. Emailed codes remain for password resets, confirming or changing an email address, and account deletion (sections 21 and 29).
   - The study screen is an illustrated scene with a numbered path and one side panel of tabs. It replaces the docked graph, reader, thread and inspector panes (sections 9, 11 and 12).
   - Every page shares one visual design and one navigation column. The separate Library page is now part of Studies (sections 9 and 11).
-  - Settings covers the password, email address and signed-in devices (sections 11 and 21).
+  - Settings covers the account, two-step sign-in, preferences and account emails (sections 11, 21 and 29).
+
+  - The American Standard Version is a second translation beside the World English Bible (sections 7 and 20).
+  - A node's type can be changed by converting it to a new node (section 12).
   - Anthropic is the chosen AI provider. AI stays off until its retention and processing-region terms are verified (sections 25 and 38).
   - Exports are stored in PostgreSQL, and only conclusions keep node versions (sections 23 and 26).
 
@@ -33,7 +36,7 @@ Version 1.0 (30 September 2026) was the plan. Version 1.1 updates it to match wh
 
 ## **In review**
 
-Three changes are open for review and are not described below as built: quick actions on a node, including delete and Add from here; changing a node's type by converting it to a new node; and personal preferences for name, time zone, translation and Scripture text size.
+Three changes are open for review and are not described below as built: quick actions on a node, including delete and Add from here; signing in with Google; and an About and privacy page.
 
 # **1. Executive Summary**
 
@@ -43,7 +46,7 @@ The graph answers “What is connected to what?” The thread answers “How did
 
 The core value proposition is continuity of thought. AI helps track, connect, retrieve, challenge, and synthesize. Users author or explicitly adopt their conclusions. An AI output never silently becomes an accepted interpretation, an established finding, or an answer to a question.
 
-Ship a single-user responsive web MVP with one public-domain English translation, reference and keyword search, six node types, typed edges, automatic event capture, a readable thread, provenance-aware AI summaries, autosave, and study resumption. Use a TypeScript modular monolith and PostgreSQL. Exclude multiplayer, native mobile, semantic retrieval infrastructure, and integrated scholarly corpora until the core model is validated.
+Ship a single-user responsive web MVP with two public-domain English translations, reference and keyword search, six node types, typed edges, automatic event capture, a readable thread, provenance-aware AI summaries, autosave, and study resumption. Use a TypeScript modular monolith and PostgreSQL. Exclude multiplayer, native mobile, semantic retrieval infrastructure, and integrated scholarly corpora until the core model is validated.
 
 # **2. Product Vision**
 
@@ -102,9 +105,9 @@ Do not assume a denomination, level of theological education, or acceptance of A
 
 Include all sixteen core capabilities requested in the brief: authentication, study creation, reference navigation, keyword search, Scripture nodes, questions, thoughts and observations, conclusions, connections, graph canvas, automatic activity tracking, Study Thread, AI living summary, autosave, resume, and study library. Each is necessary to validate continuity of study.
 
-Additional MVP support includes phrase anchors, highlights, basic rich notes, manual source citations, manual reference-following, question branches, user-marked established findings, conclusion versions, undo for graph mutations, desktop graph/list modes, mobile capture and review, and Markdown plus structured JSON export. Export is included to make the private study portable and reduce data-loss concerns. Version 1.1 adds account settings: change the password or email address, confirm the email address, and sign out other devices.
+Additional MVP support includes phrase anchors, highlights, basic rich notes, manual source citations, manual reference-following, question branches, user-marked established findings, conclusion versions, undo for graph mutations, desktop graph/list modes, mobile capture and review, and Markdown plus structured JSON export. Export is included to make the private study portable and reduce data-loss concerns. Version 1.1 adds account settings: change the password or email address, confirm the email address, and sign out other devices. It also adds two-step sign-in, preferences and emails about the account.
 
-Ship one WEB edition initially. Keep translation selection in the reader, even if only one enabled option exists. The architecture supports more; translation comparison is not a launch requirement.
+Ship the World English Bible (WEB) and the American Standard Version (ASV), with the WEB as the default. Keep translation selection in the reader and in Settings. The architecture supports more; translation comparison is not a launch requirement.
 
 ## **Post MVP**
 
@@ -146,7 +149,7 @@ Global navigation is a column on the left with Home, Studies, Bible and Settings
 
 Routes: / (Home); /studies; /studies/new; /studies/:id; /bible; /settings; /sign-in. Workspace selection and pane state use stable query parameters where useful; private note text and search text never appear in public URLs. Sign-in returns to the requested authorized route.
 
-The study screen has three parts: the scene, the numbered path “In this study”, and one side panel with the tabs Step, Read, Notes, Items (being renamed Nodes), Summary, Thread and Details. The reader opens beside the scene, so the user can read and see the graph together. Panels stay loaded when the user changes tab, so unsaved work is kept. Details holds the title, description, tags, export, archive and delete.
+The study screen has three parts: the scene, the numbered path “In this study”, and one side panel with the tabs Step, Read, Notes, Nodes, Summary, Thread and Details. The reader opens beside the scene, so the user can read and see the graph together. Panels stay loaded when the user changes tab, so unsaved work is kept. Details holds the title, description, tags, export, archive and delete.
 
 Persist the last selected node, active branch and question, reader passage, viewport, and open tab as view state, kept once per study. Persisted content remains independent of the layout library's objects.
 
@@ -170,7 +173,7 @@ Visual design: every screen follows docs/design/design-system.md in the reposito
 
 ## **Sign In**
 
-Purpose and layout: sign in or sign up with an email address and password, with “Forgot password?” to choose a new password using an emailed code. After sign-in the user returns to the page they asked for.
+Purpose and layout: sign in or sign up with an email address and password, with “Forgot password?” to choose a new password using an emailed code. After sign-in the user returns to the page they asked for. With two-step sign-in on, the page also asks for a code from an authenticator app or a recovery code.
 
 ## **Home**
 
@@ -230,13 +233,13 @@ Purpose and layout: entry card or overlay with last meaningful passage/question,
 
 ## **Settings**
 
-Purpose and layout: Account, AI consent, then data export and account deletion. Account shows the email address, the password and the signed-in devices. Primary actions: change the password, change or confirm the email address, and sign out one device or all others. A device has a short label such as “Chrome on Mac”; the browser's full identifier is not stored.
+Purpose and layout: Account, Preferences, AI consent, then data export and account deletion. Account shows the email address, the password and the signed-in devices. Primary actions: change the password, change or confirm the email address, and sign out one device or all others. A device has a short label such as “Chrome on Mac”; the browser's full identifier is not stored. Account also turns two-step sign-in on and off. Preferences holds the name, time zone, Bible translation and Scripture text size, and the email choices once an email service is configured.
 
 # **12. Graph System**
 
 ## **Typed nodes and identity**
 
-Use a StudyNode base entity with typed payload validation and common title, body, origin, created/updated metadata, revision, and soft-deletion timestamp. Scripture has immutable reference, translation, and edition identity; Question has status; Observation has observationKind and establishment marker; Conclusion has its current version; Source points to bibliographic metadata. Changing a type after creation is disallowed; conversion creates a new node with a derived-from link.
+Use a StudyNode base entity with typed payload validation and common title, body, origin, created/updated metadata, revision, and soft-deletion timestamp. Scripture has immutable reference, translation, and edition identity; Question has status; Observation has observationKind and establishment marker; Conclusion has its current version; Source points to bibliographic metadata. Changing a type after creation is disallowed; conversion creates a new node with a derived-from link. “Change to…” does this in one request. By default the new node takes over the original's relationships, notes, branches and place, and the original goes to Deleted Nodes; the user can keep both instead. Status, establishment and earlier conclusion versions do not carry over. A relationship that must point to a question cannot move to another type, and the app names it before and after the change. The change can be undone.
 
 Question statuses: open, partially\_answered, answered, deferred. Every transition requires the user; an answered question may reopen. Answer links do not automatically change status.
 
@@ -288,7 +291,7 @@ Support single verses, chapter-bounded ranges, whole chapters, and cross-chapter
 
 Reference resolution accepts case-insensitive standard English names and aliases, including Romans 9:1 and Rom 9:1, numeric book forms such as 1 Timothy/1 Tim, spaces, and range separators. Ambiguous abbreviations return candidates; invalid input never fabricates a verse. Normalize to a stable book code and ordered start/end verse IDs. A chapter reference expands deterministically using stored boundaries.
 
-Keyword search defaults to all entered terms, case-insensitive, using the selected translation. Quoted text uses contiguous phrase search, so “bearing witness” is different from bearing witness. Normalize punctuation/Unicode for search while displaying original text. Use PostgreSQL full-text indexes, verify literal phrase adjacency for phrase results, and return highlights plus reference. Sort by text relevance with canonical Bible order as tie-breaker. Default 25 results, maximum 100, cursor pagination. No semantic matching or inferred synonym expansion in MVP. Words match as written, without stemming. The PostgreSQL documentation recommends GIN indexes for text search; this is a storage choice, not a promise of measured latency. [PostgreSQL text search indexes](https://www.postgresql.org/docs/current/textsearch-indexes.html)
+Keyword search defaults to all entered terms, case-insensitive, using the selected translation. Quoted text uses contiguous phrase search, so “bearing witness” is different from bearing witness. Normalize punctuation/Unicode for search while displaying original text. Use PostgreSQL full-text indexes, verify literal phrase adjacency for phrase results, and return highlights plus reference. Sort by text relevance with canonical Bible order as tie-breaker. Default 25 results, maximum 100, cursor pagination. No semantic matching or inferred synonym expansion in MVP. Words match as written, without stemming. The letters æ, ï and ü also match ae, i and u. The PostgreSQL documentation recommends GIN indexes for text search; this is a storage choice, not a promise of measured latency. [PostgreSQL text search indexes](https://www.postgresql.org/docs/current/textsearch-indexes.html)
 
 Reference lookup takes precedence only when the parser recognizes a complete reference shape. Otherwise treat input as keywords; a malformed reference shows a correction rather than a misleading keyword result. Study search covers title, tags, and owned note text, with separate result labels.
 
@@ -376,7 +379,7 @@ Initial schema includes owner IDs, canonical Scripture references, typed provena
 
 Recommend the World English Bible Protestant edition as the MVP English corpus, sourced from the publisher and imported as an immutable, checksummed release. The publisher states that its text is public domain and identifies the World English Bible name as a trademark; modified text must not be presented under that name. Preserve Scripture verbatim and display translation/edition attribution. [World English Bible publisher notice](https://ebible.org/study/content/texts/engwebp/about.html)
 
-The initial canon is this edition's 66-book corpus. Model book identities and versification explicitly so additional canons and editions can be added later. Choosing this starting corpus is a scope decision, not a theological ranking. Never silently remap deuterocanonical references or verse numbering.
+The initial canon is this edition's 66-book corpus. Model book identities and versification explicitly so additional canons and editions can be added later. Choosing this starting corpus is a scope decision, not a theological ranking. The American Standard Version (1901) is the second edition. It is also in the public domain and comes from the same publisher. A study keeps the translation it was made in. Never silently remap deuterocanonical references or verse numbering.
 
 Store the permitted corpus locally in PostgreSQL for deterministic reading, lookup, search, and AI citation validation. This avoids a runtime Bible API dependency. Content import checks verse counts, reference boundaries, Unicode, checksums, and sample passages; a bad import never replaces the active release.
 
@@ -403,6 +406,16 @@ The requirements below are atomic release checks. Their interaction, persistence
 **FR-AUTH-007 —** Given a signed-in user, when they change their email address, then the change requires their password and a code sent to the new address.
 
 **FR-AUTH-008 —** Given several signed-in devices, when the user signs out one or all others, then those sessions stop working.
+
+**FR-AUTH-009 —** Given two-step sign-in is on, when the password is right, then sign-in also requires an authenticator or recovery code, and each code works once.
+
+**FR-AUTH-010 —** Given two-step sign-in is on, when the password is reset with an emailed code, then no session opens unless that device was already signed in.
+
+**FR-AUTH-011 —** Given five second-step codes tried on one account within 15 minutes, when another is tried, then it is refused with 429.
+
+**FR-AUTH-012 —** Given a confirmed email address and a configured email service, when the password, email address or two-step setting changes, then the user is emailed without any study content.
+
+**FR-PREF-001 —** Given saved preferences, when a page opens, then it uses the chosen name, time zone, translation and Scripture text size.
 
 **FR-STUDY-001 —** Given valid initial inputs, when Create Study succeeds, then the study, initial nodes, branch, and creation event exist atomically.
 
@@ -471,6 +484,8 @@ The requirements below are atomic release checks. Their interaction, persistence
 **FR-GRAPH-014 —** Given a study with recorded changes, when the user plays it, then its steps appear in recorded order and no step is inferred.
 
 **FR-GRAPH-015 —** Given a Tidy Up preview, when it is cancelled, then no position changes; when it is applied, then it can be undone.
+
+**FR-GRAPH-016 —** Given a node of one type, when the user changes its type, then a new node is created with a derived-from link and the original is kept or recoverable.
 
 **FR-QUESTION-001 —** Given an open question, when the user marks it answered, then its status changes and a question\_status\_changed event is stored.
 
@@ -598,7 +613,7 @@ Use UUID primary IDs, timestamptz timestamps, explicit enum/check validation, an
 
 ## **Core relational schema**
 
-User — id; normalized\_email unique; auth\_subject unique; display\_name nullable; timezone; default\_translation\_id; ai\_consent\_version and consent timestamp; ai\_enabled; analytics\_opt\_in; created\_at; deletion\_requested\_at. Password hashes live in a separate UserPassword table. AuthChallenge records emailed codes, and AuthSession records signed-in devices with a short device label. Index normalized\_email and auth\_subject. User → many Studies.
+User — id; normalized\_email unique; auth\_subject unique; display\_name nullable; timezone; default\_translation\_id; ai\_consent\_version and consent timestamp; ai\_enabled; analytics\_opt\_in; created\_at; deletion\_requested\_at. Password hashes live in a separate UserPassword table. AuthChallenge records emailed codes, and AuthSession records signed-in devices with a short device label. UserTwoStep holds the encrypted authenticator secret, UserRecoveryCode holds hashed recovery codes, and NotificationEmail queues account emails. Preferences are columns on User with their own revision. Index normalized\_email and auth\_subject. User → many Studies.
 
 Study — id; owner\_id; title; description; starting\_reference\_id nullable; original\_question\_node\_id nullable; main\_question\_node\_id nullable; last\_activity\_at; lifecycle active/archived/trashed; archived\_at; deleted\_at; content\_revision; revision; created\_at; updated\_at. Composite owner/id key supports child FKs. Index owner/lifecycle/last\_activity/id and title search. Original question is retained; changing main question does not rewrite it. The current summary is the study's latest published StudySummary, so Study holds no pointer to it.
 
@@ -650,13 +665,13 @@ Study trash retains data for 30 days before physical purge. Historical reference
 
 Use REST JSON under /v1, generated OpenAPI, authenticated secure sessions, validated DTOs, and owner-scope authorization. IDs below are illustrative aliases; live requests use UUIDs. Date/time values use ISO timestamps. Mutation endpoints accept Idempotency-Key and entity expectedRevision; missing required revision returns 428. GET supports ETag where useful.
 
-Identity operations: POST /auth/password/sign-up, /sign-in and /reset; POST /auth/otp/start; POST /auth/logout; GET /me; GET /me/security; PUT /me/password; POST /me/email/start and /me/email/confirm; PUT /me/email; DELETE /me/devices and /me/devices/:deviceId.
+Identity operations: POST /auth/password/sign-up, /sign-in and /reset; POST /auth/otp/start; POST /auth/logout; GET /me; GET /me/security; PUT /me/password; POST /me/email/start and /me/email/confirm; PUT /me/email; DELETE /me/devices and /me/devices/:deviceId; GET/PUT /me/preferences; POST /me/two-step/start; PUT/DELETE /me/two-step; POST /me/two-step/recovery-codes.
 
 Study operations: GET /studies?state=active\&tag=\&q=\&sort=recent\&cursor=\&limit=50; POST /studies; GET/PATCH /studies/:id; POST /studies/:id/archive and /unarchive; DELETE /studies/:id (trash); POST /studies/:id/restore; GET /studies/:id/resume; PATCH /studies/:id/view-state. Tag and pin changes are validated study mutations.
 
 Bible operations: GET /bible/translations; POST /bible/resolve with input and editionId; GET /bible/passages?referenceId=\&editionId=; GET /bible/search?q=\&mode=terms|phrase\&editionId=\&book=\&cursor=\&limit=25. Resolve response is normalized or returns ambiguous candidates; text comes only from licensed corpus/provider adapters.
 
-Graph operations: GET /studies/:id/graph returns compact live-node/edge metadata plus positions, contentRevision, viewRevision, and cursor if needed; GET /studies/:id/nodes/:nodeId loads full content and versions; POST /studies/:id/nodes; PATCH/DELETE node; POST node/restore; POST node/duplicate; POST /studies/:id/edges; PATCH/DELETE edge; PATCH /studies/:id/positions batch max 100; PUT /studies/:id/nodes/:nodeId/picture; POST /studies/:id/branches and PATCH branch/members. Graph content DTOs are library-independent.
+Graph operations: GET /studies/:id/graph returns compact live-node/edge metadata plus positions, contentRevision, viewRevision, and cursor if needed; GET /studies/:id/nodes/:nodeId loads full content and versions; POST /studies/:id/nodes; PATCH/DELETE node; POST node/restore; POST node/duplicate; POST node/convert; POST /studies/:id/edges; PATCH/DELETE edge; PATCH /studies/:id/positions batch max 100; PUT /studies/:id/nodes/:nodeId/picture; POST /studies/:id/branches and PATCH branch/members. Graph content DTOs are library-independent.
 
 Navigation and thread: POST /studies/:id/activity accepts a bounded verified visit/selection/search payload, sessionId, clientMutationId, origin/branch and parentVisitEventId; GET /studies/:id/events?cursor=\&limit=50\&filter=\&order=desc; GET /studies/:id/events/:eventId; GET node/reasoning returns deterministic links and historical version references. Never accept user-supplied arbitrary owner IDs or server sequence values.
 
@@ -800,9 +815,9 @@ AI consent revoked during generation: mark jobs cancelled, abort provider calls 
 
 ## **Authentication and authorization**
 
-Users sign in with an email address and password. Passwords are 8 to 128 characters with no composition rule and are stored as salted scrypt hashes in their own table. Allow ten sign-in attempts per account in 15 minutes. A managed email provider sends codes for password resets, email confirmation, email changes and account deletion; each lasts ten minutes, works once, allows at most five attempts, and can be resent after 60 seconds. A password reset ends every session, and a password change ends every other session. Sign-up does not prove that the user owns the address, and it says when an address already has an account; both are accepted while the app is private. Add social login later if research shows meaningful demand. Session cookies are Secure, HttpOnly, SameSite=Lax; rotate on authentication, use seven-day inactivity and 30-day absolute expiry, and require an emailed code for deletion, and the password plus an emailed code for email changes.
+Users sign in with an email address and password. Passwords are 8 to 128 characters with no composition rule and are stored as salted scrypt hashes in their own table. Allow ten sign-in attempts per account in 15 minutes. A managed email provider sends codes for password resets, email confirmation, email changes and account deletion; each lasts ten minutes, works once, allows at most five attempts, and can be resent after 60 seconds. A password reset ends every session, and a password change ends every other session. Sign-up does not prove that the user owns the address, and it says when an address already has an account; both are accepted while the app is private. Two-step sign-in is optional, needs a confirmed email address, and is offered in production only when TWO\_STEP\_KEY is set. Its secret is encrypted, and turning it on signs out every other device. A user who loses both the phone and the recovery codes is locked out. Account emails never contain study titles or content, and none are queued until an email service is configured. Add social login later if research shows meaningful demand. Session cookies are Secure, HttpOnly, SameSite=Lax; rotate on authentication, use seven-day inactivity and 30-day absolute expiry, and require an emailed code for deletion, and the password plus an emailed code for email changes.
 
-Owner checks apply to every study, node, note, event, export, suggestion, and job. IDs do not grant access. Query children through owner/study constraints. CSRF protection covers cookie-authenticated mutations; restrict CORS; parameterize SQL; validate all DTOs; require size limits. Rate-limit identity endpoints independently from normal APIs and AI quotas, using the managed provider plus PostgreSQL/in-process controls appropriate to the single API deployment. Before a public launch, add limits per client address and notify the old address when an email address changes.
+Owner checks apply to every study, node, note, event, export, suggestion, and job. IDs do not grant access. Query children through owner/study constraints. CSRF protection covers cookie-authenticated mutations; restrict CORS; parameterize SQL; validate all DTOs; require size limits. Rate-limit identity endpoints independently from normal APIs and AI quotas, using the managed provider plus PostgreSQL/in-process controls appropriate to the single API deployment. Before a public launch, add limits per client address and configure the email service, which tells the old address when an email address changes.
 
 Rich-text rendering uses an allowlist schema; external links accept HTTPS/HTTP only, open with safe rel attributes, and never execute fetched content. MVP performs no server-side arbitrary URL retrieval. Future uploads/web connectors require MIME checks, malware scanning, SSRF protections, sandboxed parsing, and untrusted-source handling before enablement. Prompt injection tests verify that quoted instructions cannot authorize tool actions or cross-user access.
 
@@ -977,7 +992,7 @@ AI provider terms: Anthropic is the chosen provider, on the condition that its t
 
 Launch audience and interpretation review group: product must recruit target deep-study readers and reviewers from more than one theological perspective. Default: an invited English-speaking single-user pilot. Required before validating summary quality and agency comprehension.
 
-Launch territories and future corpus licenses: product/legal must confirm deployment scope and publisher rights records. Default: WEB Protestant edition only, no proprietary additions. Required before public release or adding a translation.
+Launch territories and future corpus licenses: product/legal must confirm deployment scope and publisher rights records. Default: the WEB Protestant edition and the ASV, no proprietary additions. Launch territories are still unconfirmed for both. Required before public release or adding another translation.
 
 Brand name and business model: product must validate naming/trademark availability and whether paid AI limits are needed. Default: descriptive working name and no billing in MVP. Naming must resolve before public branding; pricing follows pilot cost/retention evidence.
 
