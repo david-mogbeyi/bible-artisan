@@ -48,6 +48,12 @@ export function startOtp(email: string): Promise<OtpStartResponse> {
   });
 }
 
+/** The page waits for the answer, so a server that never gives one counts as a failure. */
+const SIGN_OUT_TIMEOUT_MS = 15_000;
+
 export function signOut(): Promise<undefined> {
-  return apiFetch('/auth/logout', z.undefined(), { method: 'POST' });
+  return apiFetch('/auth/logout', z.undefined(), {
+    method: 'POST',
+    signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS),
+  });
 }

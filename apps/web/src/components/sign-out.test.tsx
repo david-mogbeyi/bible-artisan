@@ -61,7 +61,7 @@ describe('SignOut', () => {
         (init as RequestInit).method,
       ]),
     ).toStrictEqual([['/auth/logout', 'POST']]);
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('dialog', { name: 'Sign out?' })).toBeNull();
   });
 
   it.each([
@@ -106,7 +106,7 @@ describe('SignOut', () => {
     expect(fetchMock).not.toHaveBeenCalled();
 
     fireEvent.click(button());
-    await screen.findByRole('dialog');
+    await screen.findByRole('dialog', { name: 'Sign out?' });
     responses.push(jsonResponse(204, null));
     press('Sign out anyway');
     await waitFor(() => expect(replace).toHaveBeenCalledWith('/sign-in'));
@@ -136,6 +136,21 @@ describe('SignOut', () => {
     press('Try again');
     expect(await screen.findByRole('dialog', { name: 'Sign out?' })).toBeTruthy();
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds the page until the answer, so nothing is typed that would be lost', async () => {
+    let answer!: (response: Response) => void;
+    fetchMock.mockReturnValueOnce(new Promise<Response>((resolve) => (answer = resolve)));
+    setup();
+    fireEvent.click(button());
+    const busy = screen.getByRole('dialog', { name: SIGN_OUT_COPY.busy });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    // Escape does not let go of it.
+    expect(fireEvent.keyDown(busy, { key: 'Escape' })).toBe(false);
+    expect(screen.getByRole('dialog', { name: SIGN_OUT_COPY.busy })).toBeTruthy();
+    answer(jsonResponse(503, { code: 'X', message: 'x', retryable: true, correlationId: 'x' }));
+    expect(await screen.findByRole('dialog', { name: SIGN_OUT_COPY.failedTitle })).toBeTruthy();
+    expect(document.activeElement?.textContent).toBe('Stay signed in');
   });
 
   it('asks while a save is on its way', async () => {

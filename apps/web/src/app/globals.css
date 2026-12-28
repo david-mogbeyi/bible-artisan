@@ -936,6 +936,16 @@ body {
     animation: scene-run 1.6s linear 2;
   }
 }
+/* A dialog for a wait that is usually over before it needs to be seen. */
+.dialog-late,
+.dialog-late::backdrop {
+  animation: appear 0.15s ease 0.4s backwards;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
 @keyframes scene-drop {
   from {
     opacity: 0;
