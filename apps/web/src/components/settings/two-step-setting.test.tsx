@@ -89,7 +89,10 @@ describe('Two-step sign-in in Settings', () => {
       await screen.findByRole('img', { name: 'QR code for your authenticator app' }),
     ).toBeTruthy();
     expect(screen.getByText('GEZD GNBV GY3T QOJQ GEZD GNBV GY3T QOJQ')).toBeTruthy();
-    expect(document.activeElement?.textContent).toMatch(/^Scan this with an authenticator app/);
+    // The focus moves just after the step appears.
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toMatch(/^Scan this with an authenticator app/),
+    );
     await expectNoA11yViolations(container);
     type('Code', '111111');
     press('Turn on');
@@ -100,7 +103,7 @@ describe('Two-step sign-in in Settings', () => {
     type('Code', '222222');
     press('Turn on');
     const intro = await screen.findByText(/Save these recovery codes/);
-    expect(document.activeElement?.contains(intro)).toBe(true);
+    await waitFor(() => expect(document.activeElement?.contains(intro)).toBe(true));
     // Said to be on already, with the codes still there to save.
     expect(await screen.findByText('On. 10 recovery codes left.')).toBeTruthy();
     expect(codesShown()).toStrictEqual(CODES);
