@@ -74,12 +74,21 @@ export function UndoControls({ studyId, editable }: { studyId: string; editable:
         alert: false,
       });
       // A node this removed (an add undone, a restore undone) leaves the selection, so its detail
-      // closes instead of refetching and saying it isn't available.
-      const removed = entry.action.op === 'deleteNode' ? [entry.action.nodeId] : [];
+      // closes instead of refetching and saying it isn't available. A type change undone or redone
+      // selects the node that came back in its place.
+      const { action } = entry;
+      const removed =
+        action.op === 'deleteNode'
+          ? [action.nodeId]
+          : action.op === 'restoreInPlace'
+            ? [action.replacedId]
+            : [];
       const { selectedNodeIds, select } = graphView.getState();
       if (selectedNodeIds.some((id) => removed.includes(id))) {
         select(
-          selectedNodeIds.filter((id) => !removed.includes(id)),
+          action.op === 'restoreInPlace'
+            ? selectedNodeIds.map((id) => (id === action.replacedId ? action.nodeId : id))
+            : selectedNodeIds.filter((id) => !removed.includes(id)),
           'list',
         );
       }

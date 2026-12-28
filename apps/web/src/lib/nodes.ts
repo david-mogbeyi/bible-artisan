@@ -1,4 +1,7 @@
 import {
+  type ConvertNodeRequest,
+  type ConvertNodeResponse,
+  convertNodeResponseSchema,
   type CreateNodeRequest,
   type CreateNodeResponse,
   createNodeResponseSchema,
@@ -25,6 +28,7 @@ import {
   type NodeVersionListResponse,
   nodeVersionListResponseSchema,
   OBSERVATION_KIND_NAMES,
+  type RestoreNodeRequest,
   type UpdateNodeRequest,
 } from '@bible-artisan/contracts';
 import type { QueryClient } from '@tanstack/react-query';
@@ -142,6 +146,20 @@ export function duplicateNode(
   });
 }
 
+/** `POST /studies/:id/nodes/:nodeId/convert` ("Change to…"). `expectedRevision` is the node's. */
+export function convertNode(
+  studyId: string,
+  nodeId: string,
+  body: ConvertNodeRequest,
+  idempotencyKey: string,
+): Promise<ConvertNodeResponse> {
+  return apiFetch(`${nodePath(studyId, nodeId)}/convert`, convertNodeResponseSchema, {
+    method: 'POST',
+    headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+    body: JSON.stringify(body),
+  });
+}
+
 /** `DELETE /studies/:id/nodes/:nodeId` (BIB-31). `expectedRevision` is the node's. */
 export function deleteNode(
   studyId: string,
@@ -160,7 +178,7 @@ export function deleteNode(
 export function restoreNode(
   studyId: string,
   nodeId: string,
-  body: NodeStateRequest,
+  body: RestoreNodeRequest,
   idempotencyKey: string,
 ): Promise<NodeRestoreResponse> {
   return apiFetch(`${nodePath(studyId, nodeId)}/restore`, nodeRestoreResponseSchema, {

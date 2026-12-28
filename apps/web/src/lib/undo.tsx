@@ -1,6 +1,8 @@
 'use client';
 
 import {
+  type ConvertNodeResponse,
+  type EdgeRevision,
   type EdgeType,
   NODE_TYPE_NAMES,
   type NodeDeleteResponse,
@@ -39,6 +41,8 @@ export interface EdgeEdit {
 export type UndoAction =
   | { op: 'deleteNode'; nodeId: string }
   | { op: 'restoreNode'; nodeId: string }
+  /** Restores a node in place of the live one a type change made from it (or back again). */
+  | { op: 'restoreInPlace'; nodeId: string; replacedId: string }
   | { op: 'editNode'; nodeId: string; body: NodeEdit; inverse: NodeEdit }
   | { op: 'removeEdge'; edgeId: string }
   | { op: 'restoreEdge'; edgeId: string }
@@ -60,6 +64,8 @@ export function inverseOf(action: UndoAction): UndoAction {
       return { op: 'restoreNode', nodeId: action.nodeId };
     case 'restoreNode':
       return { op: 'deleteNode', nodeId: action.nodeId };
+    case 'restoreInPlace':
+      return { ...action, nodeId: action.replacedId, replacedId: action.nodeId };
     case 'editNode':
       return { ...action, body: action.inverse, inverse: action.body };
     case 'removeEdge':
@@ -82,21 +88,30 @@ export type RevisionUpdates = Record<string, number | null>;
  * or handed on; the response names each one with its new revision, so this tab keeps tracking them
  * (an undo of a relationship change then sends that revision, and a change made elsewhere is a 409).
  */
-export function nodeDeleteRevisions(result: NodeDeleteResponse): RevisionUpdates {
-  return {
-    [nodeKey(result.id)]: result.revision,
-    ...Object.fromEntries(result.removedEdges.map((e) => [edgeKey(e.edgeId), e.revision])),
-  };
+export function nodeDeleteRevisions(
+  result: Pick<NodeDeleteResponse, 'id' | 'revision' | 'removedEdges'>,
+): RevisionUpdates {
+  return { [nodeKey(result.id)]: result.revision, ...edgeRevisions(result.removedEdges) };
 }
 
 export function nodeRestoreRevisions(result: NodeRestoreResponse): RevisionUpdates {
   return {
+    ...(result.replaced ? nodeDeleteRevisions(result.replaced) : {}),
     [nodeKey(result.id)]: result.revision,
-    ...Object.fromEntries(
-      [...result.restoredEdges, ...result.skippedEdges].map((e) => [edgeKey(e.edgeId), e.revision]),
-    ),
+    ...edgeRevisions([...result.restoredEdges, ...result.skippedEdges]),
   };
 }
+
+/** A type change: the new node, and the original with the relationships removed with it. */
+export function nodeConvertRevisions(result: ConvertNodeResponse): RevisionUpdates {
+  return {
+    [nodeKey(result.id)]: result.revision,
+    ...nodeDeleteRevisions({ ...result.original, removedEdges: result.removedEdges }),
+  };
+}
+
+const edgeRevisions = (edges: readonly EdgeRevision[]): RevisionUpdates =>
+  Object.fromEntries(edges.map((e) => [edgeKey(e.edgeId), e.revision]));
 
 export interface UndoState {
   undo: UndoEntry[];
@@ -258,6 +273,24 @@ export async function performUndoAction(
       }
       return nodeRestoreRevisions(
         await restoreNode(studyId, action.nodeId, { expectedRevision }, key),
+      );
+    }
+    case 'restoreInPlace': {
+      const expectedRevision = known(nodeKey(action.nodeId));
+      const replacedRevision = known(nodeKey(action.replacedId));
+      if (expectedRevision === undefined || replacedRevision === undefined) {
+        throw new UndoTargetGoneError();
+      }
+      return nodeRestoreRevisions(
+        await restoreNode(
+          studyId,
+          action.nodeId,
+          {
+            expectedRevision,
+            inPlaceOf: { nodeId: action.replacedId, expectedRevision: replacedRevision },
+          },
+          key,
+        ),
       );
     }
     case 'editNode': {
