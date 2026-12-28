@@ -169,7 +169,39 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   view_state_saved: () => 'Saved the workspace view',
 };
 
+/** What a new node is called after "into": the created events a type change can be recorded as. */
+const CONVERTED: Record<string, (input: DisplayInput) => string> = {
+  scripture_added_to_graph: (i) => passage(i.payload.referenceLabel, i.target),
+  question_created: (i) => `the question ${name(i.target, 'a question')}`,
+  observation_created: (i) => `the observation ${name(i.target, 'an observation')}`,
+  thought_created: (i) => `the thought ${name(i.target, 'a thought')}`,
+  conclusion_created: (i) => `the conclusion ${name(i.target, 'a conclusion')}`,
+  source_created: (i) => `the source ${name(i.target, 'a source')}`,
+};
+
+const TYPE_NOUNS: Record<string, string> = {
+  scripture: 'a passage',
+  question: 'a question',
+  observation: 'an observation',
+  thought: 'a thought',
+  conclusion: 'a conclusion',
+  source: 'a source',
+};
+
+/** "Changed a thought into the conclusion “…”", or null when the event records no type change. */
+function conversionText(input: DisplayInput): string | null {
+  const { convertedFromType: from, originalKept } = input.payload;
+  const into = CONVERTED[input.type];
+  if (!into || typeof from !== 'string') return null;
+  const noun = TYPE_NOUNS[from] ?? 'a node';
+  return originalKept === true
+    ? `Made ${into(input)} from ${noun}`
+    : `Changed ${noun} into ${into(input)}`;
+}
+
 export function displayText(input: DisplayInput): string {
+  const conversion = conversionText(input);
+  if (conversion !== null) return conversion;
   const describe = SIMPLE[input.type];
   if (describe) return describe(input);
   const words = input.type.replace(/_/g, ' ');
