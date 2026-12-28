@@ -133,6 +133,16 @@ describe('changing a node into another type', () => {
     return res.body as ConvertNodeResponse;
   };
 
+  /** Undoes (or redoes) a type change. */
+  async function restoreInPlace(studyId: string, restored: string, replaced: string) {
+    const res = await send(alice, 'post', `${nodePath(studyId, restored)}/restore`, {
+      expectedRevision: (await node(restored)).revision,
+      inPlaceOf: { nodeId: replaced, expectedRevision: (await node(replaced)).revision },
+    });
+    expect([res.status, res.body]).toStrictEqual([200, expect.any(Object)]);
+    return res.body as NodeRestoreResponse;
+  }
+
   async function liveEdges(studyId: string) {
     const rows = await StudyEdge.findAll({ where: { studyId, deletedAt: null } });
     return rows
@@ -349,19 +359,12 @@ describe('changing a node into another type', () => {
     );
 
     // Undo: the original comes back in the new node's place, exactly as it was.
-    const restoreInPlace = async (restored: string, replaced: string) => {
-      const res = await send(alice, 'post', `${nodePath(studyId, restored)}/restore`, {
-        expectedRevision: (await node(restored)).revision,
-        inPlaceOf: { nodeId: replaced, expectedRevision: (await node(replaced)).revision },
-      });
-      expect(res.status).toBe(200);
-      return res.body as NodeRestoreResponse;
-    };
-    const undone = await restoreInPlace(original, id);
+    const undone = await restoreInPlace(studyId, original, id);
     expect(undone.replaced).toStrictEqual({
       id,
       revision: 2,
       removedEdges: Array.from({ length: 4 }, () => ({ edgeId: anyId, revision: 2 })),
+      unmovedEdges: [],
     });
     expect(undone.restoredEdges).toHaveLength(4);
     expect(undone.establishmentClearedNodeIds).toStrictEqual([]);
@@ -371,7 +374,7 @@ describe('changing a node into another type', () => {
     expect((await node(s.conclusion)).establishedAt).not.toBeNull();
 
     // Redo: the same request the other way round.
-    await restoreInPlace(id, original);
+    await restoreInPlace(studyId, id, original);
     expect(await liveEdges(studyId)).toStrictEqual(moved);
     expect((await Note.findByPk(s.noteId, { rejectOnEmpty: true })).targetNodeId).toBe(id);
   });
@@ -409,6 +412,101 @@ describe('changing a node into another type', () => {
       422,
       'EDGE_EXISTS',
     ]);
+  });
+
+  it('undoing keeps what the new node gained since: relationships and branches come back with it, and one the original can’t have is reported and returns on redo', async () => {
+    const studyId = await createStudy();
+    const original = await thought(studyId);
+    const other = await thought(studyId, 'Another');
+    const before = await connect(studyId, other, original, 'supports');
+    const { id } = await convert(studyId, original, { type: 'question', text: 'A witness?' });
+    await connect(studyId, id, other, 'explains');
+    await connect(studyId, id, other, 'related_to');
+    const answers = await connect(studyId, other, id, 'answers');
+    const ai = await aiEdge(studyId, other, id);
+    const rootNodeId = await createNode(studyId, { type: 'question', text: 'Whose witness?' });
+    const branch = await send(alice, 'post', `/v1/studies/${studyId}/branches`, {
+      expectedRevision: await studyRevision(studyId),
+      rootNodeId,
+    });
+    expect(branch.status).toBe(201);
+    const branchId = (branch.body as { id: string }).id;
+    const joined = await send(
+      alice,
+      'patch',
+      `/v1/studies/${studyId}/branches/${branchId}/members`,
+      {
+        expectedRevision: 1,
+        add: [id],
+        remove: [],
+      },
+    );
+    expect(joined.status).toBe(200);
+    const onQuestion = await liveEdges(studyId);
+
+    const undone = await restoreInPlace(studyId, original, id);
+    const byType = (rows: Awaited<ReturnType<typeof liveEdges>>) =>
+      rows.map((row) => row.map(String).join('|')).sort();
+    const onThought = [
+      [original, 'explains', other, 'note on explains', 'user', null],
+      [other, 'explains', original, null, 'ai', ai.suggestionId],
+      [...related(original, other), 'note on related_to', 'user', null],
+      [other, 'supports', original, 'note on supports', 'user', null],
+    ];
+    expect({
+      restored: undone.restoredEdgeIds,
+      unmoved: undone.replaced?.unmovedEdges,
+      live: byType(await liveEdges(studyId)),
+      member: await StudyBranchMember.count({ where: { branchId, nodeId: original } }),
+    }).toStrictEqual({
+      restored: [before],
+      unmoved: [{ edgeId: answers, type: 'answers', otherNodeId: other }],
+      live: byType(onThought),
+      member: 1,
+    });
+    // Back and forth again: nothing is lost, and nothing is there twice.
+    await restoreInPlace(studyId, id, original);
+    expect(byType(await liveEdges(studyId))).toStrictEqual(byType(onQuestion));
+    await restoreInPlace(studyId, original, id);
+    expect(byType(await liveEdges(studyId))).toStrictEqual(
+      byType(onThought),
+    );
+  });
+
+  it('a node deleted before the change connects to whichever node is live when it is restored', async () => {
+    const studyId = await createStudy();
+    const remove = async (nodeId: string) => {
+      const res = await send(alice, 'delete', nodePath(studyId, nodeId), {
+        expectedRevision: (await node(nodeId)).revision,
+      });
+      expect(res.status).toBe(200);
+    };
+    const restore = async (nodeId: string) => {
+      const res = await send(alice, 'post', `${nodePath(studyId, nodeId)}/restore`, {
+        expectedRevision: (await node(nodeId)).revision,
+      });
+      expect(res.status).toBe(200);
+    };
+    const original = await thought(studyId);
+    const evidence = await thought(studyId, 'Evidence');
+    await connect(studyId, evidence, original, 'supports');
+    await remove(evidence);
+    const { id, movedEdgeCount } = await convert(studyId, original, {
+      type: 'conclusion',
+      text: 'It is a witness',
+    });
+    expect(movedEdgeCount).toBe(0);
+    expect(await liveEdges(studyId)).toStrictEqual([]);
+    await restore(evidence);
+    const supports = (target: string) => [
+      [evidence, 'supports', target, 'note on supports', 'user', null],
+    ];
+    expect(await liveEdges(studyId)).toStrictEqual(supports(id));
+    await remove(evidence);
+    await restoreInPlace(studyId, original, id);
+    expect(await liveEdges(studyId)).toStrictEqual([]);
+    await restore(evidence);
+    expect(await liveEdges(studyId)).toStrictEqual(supports(original));
   });
 
   it('drops a relationship that must point to a question, says which, and clears the main question', async () => {

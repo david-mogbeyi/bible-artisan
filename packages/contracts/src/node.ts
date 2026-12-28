@@ -504,6 +504,13 @@ export const restoreNodeRequestSchema = z.strictObject({
 
 export type RestoreNodeRequest = z.input<typeof restoreNodeRequestSchema>;
 
+/** A relationship seen from one of its nodes. */
+const nodeEdgeSchema = z.object({
+  edgeId: z.uuid(),
+  type: z.enum(EDGE_TYPES),
+  otherNodeId: z.uuid(),
+});
+
 /** A relationship a node delete or restore changed, with its new revision (for undo, BIB-63). */
 export const edgeRevisionSchema = z.object({
   edgeId: z.uuid(),
@@ -562,6 +569,8 @@ export const nodeRestoreResponseSchema = nodeMutationResponseSchema.extend({
       id: z.uuid(),
       revision: z.number().int().positive(),
       removedEdges: z.array(edgeRevisionSchema),
+      /** Relationships only it had that the restored node can't have (a question's, or the cap). */
+      unmovedEdges: z.array(nodeEdgeSchema),
     })
     .optional(),
 });
@@ -617,9 +626,7 @@ export const convertNodeResponseSchema = nodeMutationResponseSchema.extend({
   removedEdges: z.array(edgeRevisionSchema),
   movedEdgeCount: z.number().int().nonnegative(),
   /** Removed relationships the new node can't have: they must point to a question. */
-  droppedEdges: z.array(
-    z.object({ edgeId: z.uuid(), type: z.enum(EDGE_TYPES), otherNodeId: z.uuid() }),
-  ),
+  droppedEdges: z.array(nodeEdgeSchema),
   movedNoteCount: z.number().int().nonnegative(),
   mainQuestionCleared: z.boolean(),
   establishmentClearedNodeIds: z.array(z.uuid()),

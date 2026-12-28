@@ -245,7 +245,11 @@ describe('Change to…', () => {
         restoredEdges: [],
         skippedEdges: [],
         establishmentClearedNodeIds: [],
-        replaced: { ...replaced, removedEdges: [] },
+        replaced: {
+          ...replaced,
+          removedEdges: [],
+          unmovedEdges: id === OLD ? [{ edgeId: EDGE, type: 'answers', otherNodeId: OTHER }] : [],
+        },
       });
     replies.push(
       inPlace(OLD, 3, { id: NEW, revision: 2 }),
@@ -254,7 +258,12 @@ describe('Change to…', () => {
     nodes = [thought, nodes[1] as NodeSummary];
     const command = 'Change thought to conclusion';
     fireEvent.click(screen.getByRole('button', { name: `Undo: ${command}` }));
-    expect(await screen.findByText(UNDO_COPY.undid(command))).toBeTruthy();
+    // A relationship the thought can't have is not lost without a word.
+    expect(
+      await screen.findByText(
+        `${UNDO_COPY.undid(command)} 1 relationship could not come with it. Redo brings it back.`,
+      ),
+    ).toBeTruthy();
     // The thought is back and open; nothing still says it was changed.
     expect(await screen.findByRole('region', { name: 'Thought' })).toBeTruthy();
     expect(screen.queryByText(said)).toBeNull();

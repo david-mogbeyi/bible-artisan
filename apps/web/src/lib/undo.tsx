@@ -252,14 +252,16 @@ export class UndoRevisionUnknownError extends Error {
 
 /**
  * Sends one action with the revision this tab acknowledged (never the live one, so a change made
- * elsewhere since is a 409) and returns the revisions it acknowledged.
+ * elsewhere since is a 409) and returns the revisions it acknowledged. `unmoved` counts the
+ * relationships a type change undone or redone had to leave with the node it replaced.
  */
 export async function performUndoAction(
   studyId: string,
   action: UndoAction,
   revisions: Record<string, number>,
   key: string,
-): Promise<RevisionUpdates> {
+): Promise<{ revisions: RevisionUpdates; unmoved: number }> {
+  const done = (updates: RevisionUpdates, unmoved = 0) => ({ revisions: updates, unmoved });
   const known = (k: string) => revisions[k];
   switch (action.op) {
     case 'deleteNode':
@@ -267,12 +269,12 @@ export async function performUndoAction(
       const expectedRevision = known(nodeKey(action.nodeId));
       if (expectedRevision === undefined) throw new UndoTargetGoneError();
       if (action.op === 'deleteNode') {
-        return nodeDeleteRevisions(
-          await deleteNode(studyId, action.nodeId, { expectedRevision }, key),
+        return done(
+          nodeDeleteRevisions(await deleteNode(studyId, action.nodeId, { expectedRevision }, key)),
         );
       }
-      return nodeRestoreRevisions(
-        await restoreNode(studyId, action.nodeId, { expectedRevision }, key),
+      return done(
+        nodeRestoreRevisions(await restoreNode(studyId, action.nodeId, { expectedRevision }, key)),
       );
     }
     case 'restoreInPlace': {
@@ -281,17 +283,16 @@ export async function performUndoAction(
       if (expectedRevision === undefined || replacedRevision === undefined) {
         throw new UndoTargetGoneError();
       }
-      return nodeRestoreRevisions(
-        await restoreNode(
-          studyId,
-          action.nodeId,
-          {
-            expectedRevision,
-            inPlaceOf: { nodeId: action.replacedId, expectedRevision: replacedRevision },
-          },
-          key,
-        ),
+      const result = await restoreNode(
+        studyId,
+        action.nodeId,
+        {
+          expectedRevision,
+          inPlaceOf: { nodeId: action.replacedId, expectedRevision: replacedRevision },
+        },
+        key,
       );
+      return done(nodeRestoreRevisions(result), result.replaced?.unmovedEdges.length ?? 0);
     }
     case 'editNode': {
       const expectedRevision = known(nodeKey(action.nodeId));
@@ -302,13 +303,13 @@ export async function performUndoAction(
         { ...action.body, expectedRevision },
         key,
       );
-      return { [nodeKey(action.nodeId)]: result.revision };
+      return done({ [nodeKey(action.nodeId)]: result.revision });
     }
     case 'restoreEdge': {
       const expectedRevision = known(edgeKey(action.edgeId));
       if (expectedRevision === undefined) throw new UndoTargetGoneError();
       const result = await restoreEdge(studyId, action.edgeId, { expectedRevision }, key);
-      return { [edgeKey(action.edgeId)]: result.revision };
+      return done({ [edgeKey(action.edgeId)]: result.revision });
     }
     case 'removeEdge':
     case 'editEdge': {
@@ -318,7 +319,7 @@ export async function performUndoAction(
         action.op === 'removeEdge'
           ? await deleteEdge(studyId, action.edgeId, { expectedRevision }, key)
           : await updateEdge(studyId, action.edgeId, { ...action.body, expectedRevision }, key);
-      return { [edgeKey(action.edgeId)]: result.revision };
+      return done({ [edgeKey(action.edgeId)]: result.revision });
     }
   }
 }

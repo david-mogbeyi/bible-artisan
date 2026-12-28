@@ -846,7 +846,9 @@ PRD section 12 keeps types fixed: "conversion creates a new node with a derived-
 
 **Events.** One created event, with `convertedFromNodeId`, `convertedFromType` and counts beside its own keys, so the thread says "Changed a thought into…".
 
-**Undo.** `POST …/restore` takes `inPlaceOf: { nodeId, expectedRevision }`: that node is deleted and its notes move to the restored one in the same transaction. It does not set the main question again.
+**Undo.** `POST …/restore` takes `inPlaceOf: { nodeId, expectedRevision }`: that node is deleted, and its notes and the relationships and branches it gained since the change move to the restored one, in the same transaction. A relationship the restored node can't have stays deleted with the other and is named in `replaced.unmovedEdges`. It does not set the main question again.
+
+**Relationships of deleted nodes.** One that was removed with a node deleted earlier gets a copy on the new node, deleted with that same node, so restoring that node connects it to whichever of the two is live.
 
 **Schema.** `study_edge_suggestion_key` counts live edges only, because an accepted AI relationship that moves is a new edge from the same suggestion. `down` is refused once such copies exist, unless `ALLOW_STUDY_DATA_DROP=1`, which removes them.
 

@@ -77,7 +77,7 @@ import {
   supportedConclusionOf,
   writeConclusionVersion,
 } from './conclusions';
-import { connectNodes, hasLiveTwin, moveEdges } from './edges.service';
+import { connectNodes, hasLiveTwin, moveEdges, moveEdgesOfDeleted } from './edges.service';
 
 type CreateNodeBody = z.output<typeof createNodeRequestSchema>;
 type UpdateNodeBody = z.output<typeof updateNodeRequestSchema>;
@@ -638,6 +638,7 @@ export class NodesService {
         const { node, event, versionId } = await this.insertNode(m, values, async (created) => {
           if (removal) {
             moved = await moveEdges(m, removal.removed, original.id, created);
+            await moveEdgesOfDeleted(m, original.id, created);
             movedNoteCount = await this.notes.moveNodeNotes(m, original.id, created.id);
             await movePosition(m, original.id, created.id);
             await m.createChild(StudyEdge, {
@@ -717,8 +718,9 @@ export class NodesService {
    * Never changes a status, a marker (except that clearing), the main question or branches.
    *
    * `inPlaceOf` (undoing or redoing a type change): after the checks above, that live node (404,
-   * then 409 on its own revision) is first deleted as `delete` does and its notes move to the
-   * restored one, all in this transaction, with a `node_deleted` event before `node_restored`.
+   * then 409 on its own revision) is first deleted as `delete` does, and its notes move to the
+   * restored one with the relationships and branches it gained since the change, all in this
+   * transaction, with a `node_deleted` event before `node_restored`.
    */
   async restore(
     ownerId: string,
@@ -758,6 +760,13 @@ export class NodesService {
         });
         const { restoredEdges, skippedEdges } = await restoreEdges(m, current.id);
         const restoredEdgeIds = restoredEdges.map((edge) => edge.edgeId);
+        const gained = replaced
+          ? await moveEdges(m, replaced.removed, replaced.deleted.id, node, { returning: true })
+          : null;
+        if (replaced) {
+          await moveEdgesOfDeleted(m, replaced.deleted.id, node);
+          await joinBranchesOf(m, replaced.deleted.id, node.id);
+        }
         const event = await m.appendEvent({
           eventType: NODE_EVENTS.restored,
           payload: {
@@ -766,6 +775,7 @@ export class NodesService {
             restoredEdgeCount: restoredEdgeIds.length,
             skippedEdgeCount: skippedEdges.length,
             canonicalNodeId,
+            ...(gained ? { movedEdgeCount: gained.movedCount } : {}),
           },
         });
         const released = await releaseConclusionsWithoutSupport(
@@ -794,6 +804,7 @@ export class NodesService {
                   id: replaced.deleted.id,
                   revision: replaced.deleted.revision,
                   removedEdges: edgeRevisions(replaced.removed),
+                  unmovedEdges: gained?.dropped ?? [],
                 },
               }
             : {}),
