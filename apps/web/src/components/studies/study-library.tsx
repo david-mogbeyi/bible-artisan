@@ -21,6 +21,7 @@ import { StudyCard } from './study-card';
 import { RequireAuth } from '@/components/require-auth';
 import { classifyError } from '@/lib/api-errors';
 import { formatPurgeDate, type LibraryRequest, libraryQueryKey, listStudies } from '@/lib/studies';
+import { dateFormat } from '@/lib/dates';
 
 const LOAD_COPY: ProblemCopy = {
   notFound: "Couldn't load your studies.",
@@ -78,7 +79,7 @@ function resultsSummary(
   return `${count} ${count === 1 ? 'study' : 'studies'}${more ? ', more available' : ''}.`;
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit' });
+const timeFormat = dateFormat({ hour: 'numeric', minute: '2-digit' });
 
 /**
  * `/studies` (BIB-21, FR-STUDY-004): the signed-in user's own studies, pinned first, searchable by

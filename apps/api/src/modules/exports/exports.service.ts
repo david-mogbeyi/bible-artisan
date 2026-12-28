@@ -208,6 +208,8 @@ export class ExportsService {
         email: data.user.normalizedEmail,
         displayName: data.user.displayName,
         timezone: data.user.timezone,
+        readingSize: data.user.readingSize,
+        defaultEditionId: data.user.defaultEditionId,
         createdAt: data.user.createdAt.toISOString(),
       },
       studies: data.studies,

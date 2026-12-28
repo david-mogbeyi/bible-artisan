@@ -44,6 +44,7 @@ import {
   updateAnnotationRequestSchema,
 } from './annotation';
 import { errorEnvelopeSchema } from './error-envelope';
+import { preferencesResponseSchema, updatePreferencesRequestSchema } from './preferences';
 import {
   LIMIT_WARNING_RATIO,
   MAX_ACCOUNT_STORAGE_BYTES,
@@ -380,6 +381,20 @@ function accountPaths(): Record<string, Record<string, unknown>> {
       get: operation(
         "Whether the account's email was ever confirmed with a code, whether it has a password, and the devices it is signed in on, most recently used first.",
         { 200: jsonResponse('How the account signs in', 'AccountSecurityResponse') },
+      ),
+    },
+    '/me/preferences': {
+      get: operation(
+        'The display name, time zone (null follows the browser), reading size and default translation, with their revision.',
+        { 200: jsonResponse('The preferences', 'PreferencesResponse') },
+      ),
+      put: operation(
+        'Replaces the preferences. A missing expectedRevision is 428, a stale one 409 with currentRevision. Send an Idempotency-Key: a retry with the same key and body replays the original 200.',
+        { 200: jsonResponse('The preferences', 'PreferencesResponse') },
+        {
+          parameters: [idempotencyKeyHeader],
+          requestBody: jsonBody('UpdatePreferencesRequest'),
+        },
       ),
     },
     '/me/password': {
@@ -1163,6 +1178,8 @@ function buildDocument(): OpenApiDocument {
         StartEmailChangeRequest: toSchema(startEmailChangeRequestSchema),
         ChangeEmailRequest: toSchema(changeEmailRequestSchema),
         ConfirmEmailRequest: toSchema(confirmEmailRequestSchema),
+        PreferencesResponse: toSchema(preferencesResponseSchema),
+        UpdatePreferencesRequest: toSchema(updatePreferencesRequestSchema),
         ResolveReferenceRequest: toSchema(resolveReferenceRequestSchema),
         ResolveReferenceResponse: toSchema(resolveReferenceResponseSchema),
         SearchBibleResponse: toSchema(searchBibleResponseSchema),

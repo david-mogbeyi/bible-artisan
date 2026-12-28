@@ -27,6 +27,7 @@ import {
   startEmailChange,
   startOtp,
 } from '@/lib/auth';
+import { dateFormat } from '@/lib/dates';
 
 const same = (text: string): ProblemCopy => ({ notFound: text, refused: text, unavailable: text });
 const LOAD_COPY = same("Couldn't load how you sign in.");
@@ -542,7 +543,7 @@ function ForgotPassword({ email, onDone, onCancel }: FormProps & { email: string
   );
 }
 
-const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+const timeFormat = dateFormat({ dateStyle: 'medium', timeStyle: 'short' });
 
 function Devices({
   devices,

@@ -133,7 +133,8 @@ export const meResponseSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   displayName: z.string().nullable(),
-  timezone: z.string(),
+  /** Null: the user chose none, and the browser's is used. */
+  timezone: z.string().nullable(),
 });
 
 export type MeResponse = z.infer<typeof meResponseSchema>;
