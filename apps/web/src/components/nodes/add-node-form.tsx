@@ -173,7 +173,7 @@ export function AddNodeForm({
       >
         <fieldset className="flex flex-col gap-2">
           <legend className="font-medium">Type</legend>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fit,minmax(10rem,1fr))] gap-2">
             {STUDY_NODE_TYPES.map((option) => (
               <label key={option} className="pick">
                 <input
