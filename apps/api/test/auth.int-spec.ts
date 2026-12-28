@@ -21,6 +21,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const SESSION_COOKIE =
   /^ba_session=([A-Za-z0-9_-]{43}); Path=\/; Max-Age=2592000; HttpOnly; Secure; SameSite=Lax$/;
+const PASSWORD = 'correct horse battery';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function envelope(code: string, message: string, retryable = false): Record<string, unknown> {
@@ -48,7 +49,7 @@ function sessionTokenFrom(res: Response): string {
 
 const cookie = (token: string): string => `ba_session=${token}`;
 
-describe('email OTP sign-in and sessions', () => {
+describe('emailed codes and sessions', () => {
   let app: INestApplication<Server>;
   let provider: DevOtpProvider;
   const emails: string[] = [];
@@ -79,9 +80,9 @@ describe('email OTP sign-in and sessions', () => {
 
   async function signIn(email: string, presentedToken?: string): Promise<string> {
     const { challengeId, code } = await start(email);
-    const req = http().post('/v1/auth/otp/verify');
+    const req = http().post('/v1/auth/password/reset');
     if (presentedToken) void req.set('Cookie', cookie(presentedToken));
-    const res = await req.send({ challengeId, code }).expect(200);
+    const res = await req.send({ challengeId, code, password: PASSWORD }).expect(200);
     return sessionTokenFrom(res);
   }
 
@@ -99,7 +100,7 @@ describe('email OTP sign-in and sessions', () => {
     await app.close();
   });
 
-  it('signs a new user in: account created, secure session cookie set, /me opens', async () => {
+  it('opens an account for a new email: account created, secure session cookie set, /me opens', async () => {
     const email = newEmail();
     const startRes = await http().post('/v1/auth/otp/start').send({ email }).expect(202);
     expect(startRes.body).toStrictEqual({
@@ -119,8 +120,8 @@ describe('email OTP sign-in and sessions', () => {
 
     const code = provider.latestCodeFor(email) ?? '';
     const verifyRes = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId, code })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code, password: PASSWORD })
       .expect(200);
     const user = await User.findOne({ where: { normalizedEmail: email }, rejectOnEmpty: true });
     expect(verifyRes.body).toStrictEqual({
@@ -147,7 +148,10 @@ describe('email OTP sign-in and sessions', () => {
   it('normalizes the email (trim + lower-case) for the account and the code', async () => {
     const email = newEmail();
     const { challengeId, code } = await start(`  ${email.toUpperCase()} `);
-    const res = await http().post('/v1/auth/otp/verify').send({ challengeId, code }).expect(200);
+    const res = await http()
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code, password: PASSWORD })
+      .expect(200);
     expect((res.body as { email: string }).email).toBe(email);
   });
 
@@ -155,7 +159,10 @@ describe('email OTP sign-in and sessions', () => {
     const email = newEmail();
     const existing = await User.create({ normalizedEmail: email, displayName: 'Reader' });
     const { challengeId, code } = await start(email);
-    const res = await http().post('/v1/auth/otp/verify').send({ challengeId, code }).expect(200);
+    const res = await http()
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code, password: PASSWORD })
+      .expect(200);
     expect(res.body).toStrictEqual({
       id: existing.id,
       email,
@@ -181,12 +188,15 @@ describe('email OTP sign-in and sessions', () => {
     const email = newEmail();
     const { challengeId, code } = await start(email);
     const bad = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId, code: wrong(code) })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code: wrong(code), password: PASSWORD })
       .expect(422);
     expect(bad.body).toStrictEqual(OTP_INVALID);
     expect(setCookie(bad)).toBeUndefined();
-    await http().post('/v1/auth/otp/verify').send({ challengeId, code }).expect(200);
+    await http()
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code, password: PASSWORD })
+      .expect(200);
   });
 
   it('allows five attempts per code, then refuses even the right code', async () => {
@@ -194,18 +204,21 @@ describe('email OTP sign-in and sessions', () => {
     const { challengeId, code } = await start(email);
     for (let attempt = 1; attempt <= 4; attempt++) {
       const res = await http()
-        .post('/v1/auth/otp/verify')
-        .send({ challengeId, code: wrong(code) })
+        .post('/v1/auth/password/reset')
+        .send({ challengeId, code: wrong(code), password: PASSWORD })
         .expect(422);
       expect(res.body).toStrictEqual(OTP_INVALID);
     }
     const fifth = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId, code: wrong(code) })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code: wrong(code), password: PASSWORD })
       .expect(422);
     expect(fifth.body).toStrictEqual(OTP_EXHAUSTED);
 
-    const right = await http().post('/v1/auth/otp/verify').send({ challengeId, code }).expect(422);
+    const right = await http()
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code, password: PASSWORD })
+      .expect(422);
     expect(right.body).toStrictEqual(OTP_EXHAUSTED);
     expect(setCookie(right)).toBeUndefined();
     const challenge = await AuthChallenge.findByPk(challengeId, { rejectOnEmpty: true });
@@ -220,7 +233,10 @@ describe('email OTP sign-in and sessions', () => {
       { expiresAt: new Date(Date.now() - 1000) },
       { where: { id: challengeId } },
     );
-    const res = await http().post('/v1/auth/otp/verify').send({ challengeId, code }).expect(422);
+    const res = await http()
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code, password: PASSWORD })
+      .expect(422);
     expect(res.body).toStrictEqual(OTP_EXPIRED);
     expect(setCookie(res)).toBeUndefined();
   });
@@ -228,15 +244,21 @@ describe('email OTP sign-in and sessions', () => {
   it('refuses a reused code (OTP_EXPIRED)', async () => {
     const email = newEmail();
     const { challengeId, code } = await start(email);
-    await http().post('/v1/auth/otp/verify').send({ challengeId, code }).expect(200);
-    const res = await http().post('/v1/auth/otp/verify').send({ challengeId, code }).expect(422);
+    await http()
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code, password: PASSWORD })
+      .expect(200);
+    const res = await http()
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code, password: PASSWORD })
+      .expect(422);
     expect(res.body).toStrictEqual(OTP_EXPIRED);
   });
 
   it('refuses an unknown challenge (OTP_EXPIRED)', async () => {
     const res = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId: randomUUID(), code: '123456' })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId: randomUUID(), code: '123456', password: PASSWORD })
       .expect(422);
     expect(res.body).toStrictEqual(OTP_EXPIRED);
   });
@@ -261,13 +283,13 @@ describe('email OTP sign-in and sessions', () => {
     expect(second.challengeId).not.toBe(first.challengeId);
 
     const old = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId: first.challengeId, code: first.code })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId: first.challengeId, code: first.code, password: PASSWORD })
       .expect(422);
     expect(old.body).toStrictEqual(OTP_EXPIRED);
     await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId: second.challengeId, code: second.code })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId: second.challengeId, code: second.code, password: PASSWORD })
       .expect(200);
   });
 
@@ -285,8 +307,8 @@ describe('email OTP sign-in and sessions', () => {
     const email = newEmail();
     const { challengeId, code } = await start(email);
     const results = await Promise.all([
-      http().post('/v1/auth/otp/verify').send({ challengeId, code }),
-      http().post('/v1/auth/otp/verify').send({ challengeId, code }),
+      http().post('/v1/auth/password/reset').send({ challengeId, code, password: PASSWORD }),
+      http().post('/v1/auth/password/reset').send({ challengeId, code, password: PASSWORD }),
     ]);
     expect(results.map((r) => r.status).sort()).toStrictEqual([200, 422]);
     const user = await User.findOne({ where: { normalizedEmail: email }, rejectOnEmpty: true });
@@ -304,14 +326,18 @@ describe('email OTP sign-in and sessions', () => {
     });
   });
 
-  it('rejects a malformed verify body with 400 VALIDATION', async () => {
+  it('rejects a malformed reset body with 400 VALIDATION', async () => {
     const res = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId: 'nope', code: '12ab' })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId: 'nope', code: '12ab', password: 'sh0rt' })
       .expect(400);
     expect(res.body).toStrictEqual({
       ...envelope('VALIDATION', 'Invalid request'),
-      fieldErrors: { challengeId: ['Invalid UUID'], code: ['Enter the 6-digit code'] },
+      fieldErrors: {
+        challengeId: ['Invalid UUID'],
+        code: ['Enter the 6-digit code'],
+        password: ['Use a password of at least 8 characters'],
+      },
     });
   });
 
@@ -332,18 +358,18 @@ describe('email OTP sign-in and sessions', () => {
       ['text/plain (a JSON-looking form body)', 'text/plain'],
       ['multipart', 'multipart/form-data; boundary=x'],
     ])(
-      'refuses a %s verify with 415, sets no cookie, and keeps the code usable',
+      'refuses a %s reset with 415, sets no cookie, and keeps the code usable',
       async (_label, contentType) => {
         const email = newEmail();
         const { challengeId, code } = await start(email);
         const body =
           contentType === 'text/plain'
-            ? JSON.stringify({ challengeId, code })
+            ? JSON.stringify({ challengeId, code, password: PASSWORD })
             : contentType.startsWith('multipart')
               ? `--x\r\nContent-Disposition: form-data; name="code"\r\n\r\n${code}\r\n--x--\r\n`
-              : new URLSearchParams({ challengeId, code }).toString();
+              : new URLSearchParams({ challengeId, code, password: PASSWORD }).toString();
         const res = await http()
-          .post('/v1/auth/otp/verify')
+          .post('/v1/auth/password/reset')
           .set('content-type', contentType)
           .send(body)
           .expect(415);
@@ -354,9 +380,9 @@ describe('email OTP sign-in and sessions', () => {
         const challenge = await AuthChallenge.findByPk(challengeId, { rejectOnEmpty: true });
         expect(challenge.attemptCount).toBe(0);
         const ok = await http()
-          .post('/v1/auth/otp/verify')
+          .post('/v1/auth/password/reset')
           .set('content-type', 'application/json; charset=utf-8')
-          .send(JSON.stringify({ challengeId, code }))
+          .send(JSON.stringify({ challengeId, code, password: PASSWORD }))
           .expect(200);
         sessionTokenFrom(ok);
       },
@@ -497,8 +523,8 @@ describe('email OTP sign-in and sessions', () => {
       (await http().post('/v1/auth/otp/start').send({ email })).body,
       (
         await http()
-          .post('/v1/auth/otp/verify')
-          .send({ challengeId, code: wrong(code) })
+          .post('/v1/auth/password/reset')
+          .send({ challengeId, code: wrong(code), password: PASSWORD })
       ).body,
       (
         await http()
@@ -596,8 +622,8 @@ describe('email OTP provider outages', () => {
     provider.verifyResult = { status: 'ok', subject: `scripted|${randomUUID()}` };
     try {
       const res = await http()
-        .post('/v1/auth/otp/verify')
-        .send({ challengeId, code: '123456' })
+        .post('/v1/auth/password/reset')
+        .send({ challengeId, code: '123456', password: PASSWORD })
         .expect(200);
       expect(res.body).toStrictEqual({
         id: expect.stringMatching(UUID),
@@ -620,8 +646,8 @@ describe('email OTP provider outages', () => {
 
     await http().post('/v1/auth/otp/start').send({ email }).expect(202);
     const res = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId, code: '123456' })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code: '123456', password: PASSWORD })
       .expect(422);
     expect(res.body).toStrictEqual(
       envelope('OTP_EXPIRED', 'The code has expired or was already used'),
@@ -636,8 +662,8 @@ describe('email OTP provider outages', () => {
 
     provider.verifyFails = true;
     const res = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId, code: '123456' })
+      .post('/v1/auth/password/reset')
+      .send({ challengeId, code: '123456', password: PASSWORD })
       .expect(503);
     expect(res.body).toStrictEqual(DEPENDENCY);
     provider.verifyFails = false;

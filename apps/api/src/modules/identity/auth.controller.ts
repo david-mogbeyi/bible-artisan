@@ -3,7 +3,6 @@ import {
   type MeResponse,
   otpStartRequestSchema,
   type OtpStartResponse,
-  otpVerifyRequestSchema,
   passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
@@ -95,24 +94,6 @@ export class AuthController {
       expiresAt: result.expiresAt.toISOString(),
       resendAvailableAt: result.resendAvailableAt.toISOString(),
     };
-  }
-
-  @Post('otp/verify')
-  @HttpCode(200)
-  @Header('Cache-Control', 'no-store')
-  async verify(
-    @Body() body: unknown,
-    @Req() req: CookieRequest,
-    @Res({ passthrough: true }) res: HeaderResponse,
-  ): Promise<MeResponse> {
-    const { challengeId, code } = parseBody(otpVerifyRequestSchema, body);
-    const { user, token } = await this.auth.verify(
-      challengeId,
-      code,
-      readSessionToken(req.headers.cookie),
-    );
-    this.setSession(res, token);
-    return user;
   }
 
   @Post('logout')

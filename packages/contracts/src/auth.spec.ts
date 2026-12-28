@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   otpStartRequestSchema,
-  otpVerifyRequestSchema,
+  passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
 } from './auth';
@@ -44,17 +44,24 @@ describe('otpStartRequestSchema', () => {
   });
 });
 
-describe('otpVerifyRequestSchema', () => {
+describe('passwordResetRequestSchema', () => {
   const challengeId = '6f1c2b9e-8a4d-4e3f-9b21-7c5d0e8a1f42';
+  const password = 'correct horse battery';
 
-  it('accepts a 6-digit code (trimmed)', () => {
-    expect(otpVerifyRequestSchema.parse({ challengeId, code: ' 012345 ' })).toStrictEqual({
-      challengeId,
-      code: '012345',
-    });
+  it('accepts a 6-digit code (trimmed) with a new password', () => {
+    expect(
+      passwordResetRequestSchema.parse({ challengeId, code: ' 012345 ', password }),
+    ).toStrictEqual({ challengeId, code: '012345', password });
   });
 
   it.each([['12345'], ['1234567'], ['12a456']])('rejects code %j', (code) => {
-    expect(otpVerifyRequestSchema.safeParse({ challengeId, code }).success).toBe(false);
+    expect(passwordResetRequestSchema.safeParse({ challengeId, code, password }).success).toBe(
+      false,
+    );
+  });
+
+  it('holds the new password to the rule for choosing one', () => {
+    const short = { challengeId, code: '012345', password: 'short' };
+    expect(passwordResetRequestSchema.safeParse(short).success).toBe(false);
   });
 });

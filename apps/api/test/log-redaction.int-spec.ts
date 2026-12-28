@@ -278,7 +278,7 @@ describe('content-redacted operational logs', () => {
     await expectLogged(res, { method: 'GET', route: '/v1/me', status: 200 });
   });
 
-  it('logs an OTP sign-in without the email, code, or new session token', async () => {
+  it('logs choosing a password with a code without the email, code, password, or new session token', async () => {
     const email = track(`sentinel-${randomUUID()}@example.test`);
     otpEmails.push(email);
     const started = await withPrivateChannels(http().post(`/v1/auth/otp/start${query()}`)).send({
@@ -288,14 +288,47 @@ describe('content-redacted operational logs', () => {
 
     const code = track(otp.latestCodeFor(email) ?? 'missing-code');
     const { challengeId } = started.body as { challengeId: string };
-    const verified = await withPrivateChannels(http().post('/v1/auth/otp/verify')).send({
+    const verified = await withPrivateChannels(http().post('/v1/auth/password/reset')).send({
       challengeId: track(challengeId),
       code,
+      password: secret('new-password'),
     });
     for (const header of [verified.headers['set-cookie'] ?? []].flat()) {
       track(/^ba_session=([^;]+)/.exec(header)?.[1] ?? 'no-session-cookie');
     }
-    await expectLogged(verified, { method: 'POST', route: '/v1/auth/otp/verify', status: 200 });
+    await expectLogged(verified, { method: 'POST', route: '/v1/auth/password/reset', status: 200 });
+  });
+
+  it('logs sign-up and sign-in without the email or password, right or wrong', async () => {
+    const email = track(`sentinel-${randomUUID()}@example.test`);
+    otpEmails.push(email);
+    const password = secret('password');
+    for (const [action, status, typed] of [
+      ['sign-up', 201, password],
+      ['sign-in', 200, password],
+      ['sign-in', 422, secret('wrong-password')],
+    ] as const) {
+      const route = `/v1/auth/password/${action}`;
+      const res = await withPrivateChannels(http().post(route)).send({ email, password: typed });
+      for (const header of [res.headers['set-cookie'] ?? []].flat()) {
+        track(/^ba_session=([^;]+)/.exec(header)?.[1] ?? 'no-session-cookie');
+      }
+      await expectLogged(
+        res,
+        { method: 'POST', route, status },
+        ...(status === 422
+          ? [
+              {
+                errorType: 'InvalidCredentialsError',
+                body: envelope({
+                  code: 'INVALID_CREDENTIALS',
+                  message: 'The email or password is not correct',
+                }),
+              },
+            ]
+          : []),
+      );
+    }
   });
 
   it('logs OTP validation failures without the submitted values', async () => {
@@ -315,13 +348,14 @@ describe('content-redacted operational logs', () => {
       },
     );
 
-    const badCode = await withPrivateChannels(http().post('/v1/auth/otp/verify')).send({
+    const badCode = await withPrivateChannels(http().post('/v1/auth/password/reset')).send({
       challengeId: secret('challenge'),
       code: secret('otp-code'),
+      password: secret('new-password'),
     });
     await expectLogged(
       badCode,
-      { method: 'POST', route: '/v1/auth/otp/verify', status: 400 },
+      { method: 'POST', route: '/v1/auth/password/reset', status: 400 },
       {
         errorType: 'ValidationError',
         body: envelope({

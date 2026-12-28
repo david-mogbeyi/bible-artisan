@@ -56,18 +56,13 @@ export const otpStartResponseSchema = z.object({
 
 export type OtpStartResponse = z.infer<typeof otpStartResponseSchema>;
 
-export const otpVerifyRequestSchema = z.object({
+/** A new password, chosen with a code emailed by `POST /auth/otp/start`. */
+export const passwordResetRequestSchema = z.object({
   challengeId: z.uuid(),
   code: z
     .string()
     .trim()
     .regex(/^\d{6}$/, { message: 'Enter the 6-digit code' }),
-});
-
-export type OtpVerifyRequest = z.infer<typeof otpVerifyRequestSchema>;
-
-/** A new password, chosen with a code emailed by `POST /auth/otp/start`. */
-export const passwordResetRequestSchema = otpVerifyRequestSchema.extend({
   password: newPasswordSchema,
 });
 

@@ -33,9 +33,10 @@ export interface SignedInUser {
 }
 
 /**
- * Email OTP sign-in (FR-AUTH-001/002, PRD §29). Codes are sent and checked by the managed
- * provider; this service enforces the PRD's limits in PostgreSQL (`auth_challenge`), creates or
- * resumes the user, and issues a fresh session. Provider calls never run inside a transaction.
+ * Everything an emailed code is asked for (PRD §29): choosing a new password and confirming an
+ * account deletion. Signing in is `PasswordAuthService`. Codes are sent and checked by the managed
+ * provider; this service enforces the PRD's limits in PostgreSQL (`auth_challenge`). Provider calls
+ * never run inside a transaction.
  */
 @Injectable()
 export class AuthService {
@@ -114,26 +115,6 @@ export class AuthService {
       expiresAt: challenge.expiresAt,
       resendAvailableAt: new Date(now.getTime() + OTP_RESEND_INTERVAL_MS),
     };
-  }
-
-  /**
-   * Verifies `code` for the challenge. On success creates or resumes the user, revokes the
-   * presented session (if any), and returns a new session token (rotation on authentication).
-   */
-  async verify(
-    challengeId: string,
-    code: string,
-    presentedToken: string | undefined,
-  ): Promise<{ user: SignedInUser; token: string }> {
-    const now = new Date();
-    const { challenge, result } = await this.checkCode(challengeId, code, now);
-
-    return this.db.transaction(async (transaction) => {
-      const user = await this.redeem(challenge, result.subject, now, transaction);
-      if (presentedToken) await this.sessions.revoke(presentedToken, transaction, now);
-      const { token } = await this.sessions.create(user.id, transaction, now);
-      return { user, token };
-    });
   }
 
   /**

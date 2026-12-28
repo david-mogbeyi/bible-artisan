@@ -269,7 +269,7 @@ describe('buildOpenApiDocument', () => {
         '/auth/otp/start': {
           post: {
             description:
-              'Sends a 10-minute email sign-in code. Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
+              'Emails a 10-minute code, to choose a new password (POST /auth/password/reset) or to confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
             requestBody: {
               required: true,
               content: { 'application/json': { schema: ref('OtpStartRequest') } },
@@ -278,23 +278,6 @@ describe('buildOpenApiDocument', () => {
               202: {
                 description: 'Code sent',
                 content: { 'application/json': { schema: ref('OtpStartResponse') } },
-              },
-              default: errorResponse,
-            },
-          },
-        },
-        '/auth/otp/verify': {
-          post: {
-            description:
-              'Verifies a sign-in code (max 5 attempts, single use), creates or resumes the account, and sets the session cookie.',
-            requestBody: {
-              required: true,
-              content: { 'application/json': { schema: ref('OtpVerifyRequest') } },
-            },
-            responses: {
-              200: {
-                description: 'Signed in; Set-Cookie carries the session',
-                content: { 'application/json': { schema: ref('MeResponse') } },
               },
               default: errorResponse,
             },
@@ -1171,7 +1154,6 @@ describe('buildOpenApiDocument', () => {
       'PasswordResetRequest',
       'OtpStartRequest',
       'OtpStartResponse',
-      'OtpVerifyRequest',
       'MeResponse',
       'ResolveReferenceRequest',
       'ResolveReferenceResponse',

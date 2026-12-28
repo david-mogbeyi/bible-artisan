@@ -25,6 +25,7 @@ import { envelope, UNAUTHENTICATED } from './support/envelopes';
 
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const SESSION_COOKIE = /^ba_session=([A-Za-z0-9_-]{43});/;
+const PASSWORD = 'correct horse battery';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const ACCOUNT_DELETED = envelope({
@@ -72,9 +73,13 @@ describe('account deletion and purge (BIB-48)', () => {
     return { challengeId: (res.body as { challengeId: string }).challengeId, code };
   }
 
+  /** Signs in with the password, creating the account the first time an email is used. */
   async function signIn(email: string): Promise<{ cookie: string; userId: string }> {
-    const { challengeId, code } = await start(email);
-    const res = await http().post('/v1/auth/otp/verify').send({ challengeId, code }).expect(200);
+    const isNew = (await User.count({ where: { normalizedEmail: email } })) === 0;
+    const res = await http()
+      .post(`/v1/auth/password/${isNew ? 'sign-up' : 'sign-in'}`)
+      .send({ email, password: PASSWORD })
+      .expect(isNew ? 201 : 200);
     const header = (res.headers['set-cookie'] as unknown as string[])[0] ?? '';
     const token = SESSION_COOKIE.exec(header)?.[1];
     if (!token) throw new Error('no session cookie');
@@ -186,8 +191,8 @@ describe('account deletion and purge (BIB-48)', () => {
     }
     const again = await start(email);
     const refused = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId: again.challengeId, code: again.code });
+      .post('/v1/auth/password/reset')
+      .send({ challengeId: again.challengeId, code: again.code, password: PASSWORD });
     expect([refused.status, refused.body]).toStrictEqual([422, ACCOUNT_DELETED]);
     expect(await AccountDeletion.findByPk(alice.userId)).toMatchObject({
       userId: alice.userId,
@@ -273,8 +278,8 @@ describe('account deletion and purge (BIB-48)', () => {
     expect([served.status, served.body]).toStrictEqual([401, UNAUTHENTICATED]);
     const signInAgain = await start(email);
     const refused = await http()
-      .post('/v1/auth/otp/verify')
-      .send({ challengeId: signInAgain.challengeId, code: signInAgain.code });
+      .post('/v1/auth/password/reset')
+      .send({ challengeId: signInAgain.challengeId, code: signInAgain.code, password: PASSWORD });
     expect([refused.status, refused.body]).toStrictEqual([422, ACCOUNT_DELETED]);
 
     expect(await new AccountPurgeService(db).purgeDeleted()).toBeGreaterThanOrEqual(1);

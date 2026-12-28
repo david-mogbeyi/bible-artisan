@@ -3,7 +3,6 @@ import {
   meResponseSchema,
   otpStartRequestSchema,
   otpStartResponseSchema,
-  otpVerifyRequestSchema,
   passwordResetRequestSchema,
   passwordSignInRequestSchema,
   passwordSignUpRequestSchema,
@@ -429,21 +428,10 @@ function buildDocument(): OpenApiDocument {
       '/auth/otp/start': {
         post: {
           description:
-            'Sends a 10-minute email sign-in code. Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
+            'Emails a 10-minute code, to choose a new password (POST /auth/password/reset) or to confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
           requestBody: jsonBody('OtpStartRequest'),
           responses: {
             202: jsonResponse('Code sent', 'OtpStartResponse'),
-            default: errorResponse,
-          },
-        },
-      },
-      '/auth/otp/verify': {
-        post: {
-          description:
-            'Verifies a sign-in code (max 5 attempts, single use), creates or resumes the account, and sets the session cookie.',
-          requestBody: jsonBody('OtpVerifyRequest'),
-          responses: {
-            200: jsonResponse('Signed in; Set-Cookie carries the session', 'MeResponse'),
             default: errorResponse,
           },
         },
@@ -1082,7 +1070,6 @@ function buildDocument(): OpenApiDocument {
         PasswordResetRequest: toSchema(passwordResetRequestSchema),
         OtpStartRequest: toSchema(otpStartRequestSchema),
         OtpStartResponse: toSchema(otpStartResponseSchema),
-        OtpVerifyRequest: toSchema(otpVerifyRequestSchema),
         MeResponse: toSchema(meResponseSchema),
         ResolveReferenceRequest: toSchema(resolveReferenceRequestSchema),
         ResolveReferenceResponse: toSchema(resolveReferenceResponseSchema),
