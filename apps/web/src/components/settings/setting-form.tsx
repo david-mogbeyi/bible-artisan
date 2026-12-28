@@ -49,7 +49,7 @@ export function Setting({
   children?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-3 border-t border-line pt-4">
+    <div className="flex flex-col gap-3 border-t border-line pt-5 first-of-type:border-t-0 first-of-type:pt-0">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <h3 className="text-base font-semibold">{title}</h3>

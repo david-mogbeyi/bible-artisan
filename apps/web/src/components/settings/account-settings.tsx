@@ -67,111 +67,109 @@ export function AccountSettings({ me }: { me: MeResponse }) {
   const hasPassword = security.data?.hasPassword !== false;
 
   return (
-    <section aria-labelledby={`${id}-heading`} className="card flex flex-col gap-5 p-5">
-      <div className="flex flex-col gap-2">
-        <h2 id={`${id}-heading`} className="text-xl">
-          Account
-        </h2>
+    <section aria-labelledby={`${id}-heading`} className="settings-section">
+      <h2 id={`${id}-heading`}>Account</h2>
+      <div className="flex w-full flex-col gap-5">
         {/* Takes no room while empty, but stays there for a screen reader to announce from. */}
         <p ref={noticeRef} role="status" tabIndex={-1} className="empty:sr-only">
           {notice}
         </p>
-      </div>
 
-      <Setting
-        title="Email"
-        value={me.email}
-        action={
-          open === 'email'
-            ? null
-            : { label: 'Change email', onClick: () => show('email'), disabled: held }
-        }
-      >
-        {unconfirmed && open !== 'confirm' && open !== 'email' ? (
-          <div className="panel flex flex-wrap items-center justify-between gap-3 px-3 py-2">
-            <p>
-              <strong>Email not confirmed.</strong> You need it to reset your password or delete
-              your account, so check that it&apos;s right.
-            </p>
-            <button type="button" className="btn btn-sm" onClick={() => show('confirm')}>
-              Confirm email
-            </button>
-          </div>
-        ) : null}
-        {open === 'confirm' ? (
-          <ConfirmEmail
-            email={me.email}
-            onCancel={cancel}
-            onDone={() => done('Your email is confirmed.')}
-          />
-        ) : null}
-        {open === 'email' ? (
-          hasPassword ? (
-            <ChangeEmail
+        <Setting
+          title="Email"
+          value={me.email}
+          action={
+            open === 'email'
+              ? null
+              : { label: 'Change email', onClick: () => show('email'), disabled: held }
+          }
+        >
+          {unconfirmed && open !== 'confirm' && open !== 'email' ? (
+            <div className="panel flex flex-wrap items-center justify-between gap-3 px-3 py-2">
+              <p>
+                <strong>Email not confirmed.</strong> You need it to reset your password or delete
+                your account, so check that it&apos;s right.
+              </p>
+              <button type="button" className="btn btn-sm" onClick={() => show('confirm')}>
+                Confirm email
+              </button>
+            </div>
+          ) : null}
+          {open === 'confirm' ? (
+            <ConfirmEmail
+              email={me.email}
               onCancel={cancel}
-              onDone={(changed) => {
-                queryClient.setQueryData(ME_QUERY_KEY, changed);
-                done(`Your email is now ${changed.email}.`);
-              }}
+              onDone={() => done('Your email is confirmed.')}
             />
-          ) : (
-            <NeedsPassword onChoose={() => show('forgot')} />
-          )
-        ) : null}
-      </Setting>
+          ) : null}
+          {open === 'email' ? (
+            hasPassword ? (
+              <ChangeEmail
+                onCancel={cancel}
+                onDone={(changed) => {
+                  queryClient.setQueryData(ME_QUERY_KEY, changed);
+                  done(`Your email is now ${changed.email}.`);
+                }}
+              />
+            ) : (
+              <NeedsPassword onChoose={() => show('forgot')} />
+            )
+          ) : null}
+        </Setting>
 
-      <Setting
-        title="Password"
-        value={
-          hasPassword ? 'Changing it signs out your other devices.' : 'You have no password yet.'
-        }
-        action={
-          open === 'password' || open === 'forgot'
-            ? null
-            : {
-                label: hasPassword ? 'Change password' : 'Choose a password',
-                onClick: () => show(hasPassword ? 'password' : 'forgot'),
-                disabled: held,
-              }
-        }
-      >
-        {open === 'password' ? (
-          <ChangePassword
+        <Setting
+          title="Password"
+          value={
+            hasPassword ? 'Changing it signs out your other devices.' : 'You have no password yet.'
+          }
+          action={
+            open === 'password' || open === 'forgot'
+              ? null
+              : {
+                  label: hasPassword ? 'Change password' : 'Choose a password',
+                  onClick: () => show(hasPassword ? 'password' : 'forgot'),
+                  disabled: held,
+                }
+          }
+        >
+          {open === 'password' ? (
+            <ChangePassword
+              onCancel={cancel}
+              onForgot={() => show('forgot')}
+              onDone={() => done('Your password is changed. Your other devices are signed out.')}
+            />
+          ) : null}
+          {open === 'forgot' ? (
+            <ForgotPassword
+              email={me.email}
+              onCancel={cancel}
+              onDone={() => done('Your password is saved. Your other devices are signed out.')}
+            />
+          ) : null}
+        </Setting>
+
+        {security.data?.twoStep.available || security.data?.twoStep.enabled ? (
+          <TwoStepSetting
+            status={security.data.twoStep}
+            hasPassword={hasPassword}
+            emailConfirmed={!unconfirmed}
+            open={open === 'two-step'}
+            onOpen={() => show('two-step')}
+            onHold={setHeld}
             onCancel={cancel}
-            onForgot={() => show('forgot')}
-            onDone={() => done('Your password is changed. Your other devices are signed out.')}
+            onDone={done}
           />
         ) : null}
-        {open === 'forgot' ? (
-          <ForgotPassword
-            email={me.email}
-            onCancel={cancel}
-            onDone={() => done('Your password is saved. Your other devices are signed out.')}
+
+        {security.isError ? (
+          <ProblemAlert
+            error={security.error}
+            copy={LOAD_COPY}
+            onRetry={() => void security.refetch()}
           />
         ) : null}
-      </Setting>
-
-      {security.data?.twoStep.available || security.data?.twoStep.enabled ? (
-        <TwoStepSetting
-          status={security.data.twoStep}
-          hasPassword={hasPassword}
-          emailConfirmed={!unconfirmed}
-          open={open === 'two-step'}
-          onOpen={() => show('two-step')}
-          onHold={setHeld}
-          onCancel={cancel}
-          onDone={done}
-        />
-      ) : null}
-
-      {security.isError ? (
-        <ProblemAlert
-          error={security.error}
-          copy={LOAD_COPY}
-          onRetry={() => void security.refetch()}
-        />
-      ) : null}
-      {security.data ? <Devices devices={security.data.devices} onDone={done} /> : null}
+        {security.data ? <Devices devices={security.data.devices} onDone={done} /> : null}
+      </div>
     </section>
   );
 }
@@ -398,11 +396,7 @@ function ChangePassword({ onDone, onCancel, onForgot }: FormProps & { onForgot: 
         onChange={setCurrent}
       />
       <PasswordField isNew label="New password" value={newPassword} onChange={setNew} />
-      <button
-        type="button"
-        onClick={onForgot}
-        className="min-h-8 self-start rounded text-link underline"
-      >
+      <button type="button" onClick={onForgot} className="link min-h-8 self-start">
         Forgot your current password?
       </button>
     </SettingForm>
