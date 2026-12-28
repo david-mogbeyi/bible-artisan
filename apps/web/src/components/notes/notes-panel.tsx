@@ -290,7 +290,7 @@ export function NotesPanel({
 
   return (
     <section aria-labelledby={`${ids.target}-heading`} className="flex flex-col gap-4">
-      <h2 id={`${ids.target}-heading`} className="text-2xl">
+      <h2 id={`${ids.target}-heading`} className="text-xl">
         Notes
       </h2>
       {!editable ? <p className="text-muted">{NOTES_COPY.readOnly}</p> : null}
@@ -392,7 +392,7 @@ export function NotesPanel({
               onReloadStudy={() => void onReload()}
             />
           ) : (
-            <div className="flex flex-col gap-2 rounded border border-line p-3">
+            <div className="flex flex-col gap-2 rounded-card border border-line bg-surface p-3">
               <NoteContent
                 doc={open.data.content}
                 label="Note"
