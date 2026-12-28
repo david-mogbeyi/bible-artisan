@@ -6,6 +6,7 @@ import {
   NODE_TYPE_NAMES,
   type NodeSummary,
 } from '@bible-artisan/contracts';
+import { NODE_TYPE_STYLE, NodeTypeIcon } from '@/components/nodes/node-type-style';
 import { type Ref, useId, useMemo } from 'react';
 import { DUPLICATE_BADGE } from '@/components/nodes/nodes-section';
 import { otherEnd, sentenceFrom } from '@/lib/edges';
@@ -90,7 +91,7 @@ export function GraphListView({
             const related = touching.get(node.id) ?? [];
             const relatedId = `${headingId}-${node.id}`;
             return (
-              <li key={node.id} className="flex flex-col gap-2 rounded border border-muted p-3">
+              <li key={node.id} className="flex flex-col gap-2 rounded border border-line p-3">
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="flex items-center gap-2">
                     <input
@@ -104,20 +105,21 @@ export function GraphListView({
                     type="button"
                     aria-pressed={single === node.id}
                     onClick={() => onOpen(node.id)}
-                    className="flex min-w-0 grow basis-40 flex-col items-start rounded border border-muted px-3 py-2 text-left aria-pressed:border-2 aria-pressed:border-accent aria-pressed:font-semibold"
+                    className={`btn flex min-w-0 grow basis-40 flex-col !items-start gap-1 border-l-4 !py-2 text-left !font-normal ${NODE_TYPE_STYLE[node.type].accentBorder}`}
                   >
-                    <span className="text-sm">
+                    <span className="flex flex-wrap items-center gap-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                      <NodeTypeIcon type={node.type} />
                       <span className="sr-only">Open</span> {NODE_TYPE_NAMES[node.type]} ·{' '}
                       {NODE_ORIGIN_NAMES[node.origin]}
                       {state ? ` · ${state}` : ''}
                       {node.canonicalNodeId ? (
                         <>
                           {' · '}
-                          <span className="rounded border border-ink px-1">{DUPLICATE_BADGE}</span>
+                          <span className="chip">{DUPLICATE_BADGE}</span>
                         </>
                       ) : null}
                     </span>{' '}
-                    <span className="break-words">{node.label}</span>
+                    <span className="break-words text-[14px] text-ink">{node.label}</span>
                   </button>
                   {canConnect ? (
                     <>
@@ -128,7 +130,7 @@ export function GraphListView({
                         disabled={alone}
                         aria-describedby={alone ? loneId : undefined}
                         onClick={(event) => onConnect(node.id, event.currentTarget)}
-                        className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+                        className="btn btn-sm"
                       >
                         Connect…
                       </button>

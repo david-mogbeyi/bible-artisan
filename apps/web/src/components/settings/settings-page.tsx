@@ -12,7 +12,7 @@ export function SettingsPage() {
       {(me) => (
         <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-16">
           <nav aria-label="Breadcrumb">
-            <Link href="/" className="text-accent underline">
+            <Link href="/" className="text-link underline">
               Home
             </Link>
           </nav>

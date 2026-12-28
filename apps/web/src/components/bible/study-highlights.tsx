@@ -224,7 +224,7 @@ function StudyConflict({ thing, onRetry }: { thing: 'highlight' | 'note'; onRetr
       <button
         type="button"
         onClick={onRetry}
-        className="rounded border border-accent px-3 py-1 text-accent"
+        className="btn btn-sm"
       >
         Retry
       </button>
@@ -272,7 +272,7 @@ function HighlightFields({
           value={label}
           onChange={(event) => onLabel(event.target.value)}
           aria-describedby={`${id}-count`}
-          className="rounded border border-muted bg-canvas px-2 py-1"
+          className="w-full"
         />
         <p
           id={`${id}-count`}
@@ -444,7 +444,7 @@ export function CapturedActions({
           ref={toggleRef}
           aria-expanded={open}
           onClick={() => (open ? close() : setOpen(true))}
-          className="rounded border border-accent px-3 py-1 text-accent"
+          className="btn btn-sm"
         >
           Highlight
         </button>
@@ -452,7 +452,7 @@ export function CapturedActions({
           type="button"
           aria-disabled={pending ? true : undefined}
           onClick={() => void addNote()}
-          className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           Add note
         </button>
@@ -463,7 +463,7 @@ export function CapturedActions({
           aria-label="Highlight this selection"
           onSubmit={(event) => void save(event)}
           onKeyDown={onKeyDown}
-          className="flex flex-col gap-3 rounded border border-muted px-3 py-2"
+          className="flex flex-col gap-3 rounded border border-line px-3 py-2"
         >
           <div ref={firstRadio}>
             <HighlightFields color={color} label={label} onColor={setColor} onLabel={setLabel} />
@@ -482,11 +482,11 @@ export function CapturedActions({
             <button
               type="submit"
               aria-disabled={pending || tooLong ? true : undefined}
-              className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+              className="btn btn-sm"
             >
               {pending ? 'Saving…' : 'Save highlight'}
             </button>
-            <button type="button" onClick={close} className="rounded border border-muted px-3 py-1">
+            <button type="button" onClick={close} className="btn btn-sm">
               Cancel
             </button>
           </div>
@@ -495,7 +495,7 @@ export function CapturedActions({
       {noted ? (
         <p>
           Note added on {captured.reference.label}.{' '}
-          <Link href={`/studies/${study.id}`} className="text-accent underline">
+          <Link href={`/studies/${study.id}`} className="text-link underline">
             Open study notes
           </Link>
         </p>
@@ -629,7 +629,7 @@ function HighlightItem({
   return (
     <li
       className={`flex flex-col gap-2 rounded border px-3 py-2 ${
-        resolution.outcome === 'resolved' ? 'border-muted' : 'border-accent'
+        resolution.outcome === 'resolved' ? 'border-line' : 'border-accent'
       }`}
     >
       <p>
@@ -651,7 +651,7 @@ function HighlightItem({
           {reference ? (
             <Link
               href={bibleHref(reference.id, study.id)}
-              className="self-start text-accent underline"
+              className="self-start text-link underline"
             >
               Reselect <span className="sr-only">{reference.label}</span>
             </Link>
@@ -670,7 +670,7 @@ function HighlightItem({
               setProblem(null);
               setEditing((value) => !value);
             }}
-            className="rounded border border-muted px-2 py-1 text-sm"
+            className="text-sm"
           >
             Edit <span className="sr-only">{highlightName(item)}</span>
           </button>
@@ -678,7 +678,7 @@ function HighlightItem({
             type="button"
             ref={deleteRef}
             onClick={openDialog}
-            className="rounded border border-muted px-2 py-1 text-sm"
+            className="btn btn-sm text-sm"
           >
             Delete <span className="sr-only">{highlightName(item)}</span>
           </button>
@@ -706,7 +706,7 @@ function HighlightItem({
             <button
               type="submit"
               aria-disabled={pending || tooLong ? true : undefined}
-              className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+              className="btn btn-sm"
             >
               {pending ? 'Saving…' : 'Save changes'}
             </button>
@@ -716,7 +716,7 @@ function HighlightItem({
                 setEditing(false);
                 editRef.current?.focus();
               }}
-              className="rounded border border-muted px-3 py-1"
+              className="btn btn-sm"
             >
               Cancel
             </button>
@@ -733,7 +733,7 @@ function HighlightItem({
                 setProblem(null);
                 onReload();
               }}
-              className="self-start text-accent underline"
+              className="self-start text-link underline"
             >
               Reload highlights
             </button>
@@ -748,7 +748,7 @@ function HighlightItem({
           event.preventDefault();
           closeDialog();
         }}
-        className="rounded border border-muted bg-canvas p-4 text-ink"
+        className="panel text-ink"
       >
         <h3 id={ids.title} className="font-semibold">
           Delete this highlight?
@@ -762,7 +762,7 @@ function HighlightItem({
             type="button"
             ref={cancelRef}
             onClick={closeDialog}
-            className="rounded border border-muted px-3 py-1"
+            className="btn btn-sm"
           >
             Cancel
           </button>
@@ -770,7 +770,7 @@ function HighlightItem({
             type="button"
             aria-disabled={pending ? true : undefined}
             onClick={() => void confirmDelete()}
-            className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+            className="btn btn-sm"
           >
             Delete highlight
           </button>

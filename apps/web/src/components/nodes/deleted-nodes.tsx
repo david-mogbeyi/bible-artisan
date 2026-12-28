@@ -214,7 +214,7 @@ export function DeletedNodes({
           type="button"
           aria-expanded={open}
           onClick={() => setOpen(!open)}
-          className="rounded border border-muted px-3 py-1"
+          className="btn btn-sm"
         >
           {DELETED_NODES_COPY.disclosure}
         </button>
@@ -248,7 +248,7 @@ export function DeletedNodes({
                       aria-label={`Restore ${name}`}
                       aria-disabled={restore.pending ? true : undefined}
                       onClick={() => restore.restore(node.id, node.revision, node.label)}
-                      className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+                      className="btn btn-sm"
                     >
                       Restore
                     </button>
@@ -386,7 +386,7 @@ function SkippedRelationship({
             aria-label={`Restore relationship: ${sentence}`}
             aria-disabled={request.pending ? true : undefined}
             onClick={() => void settle(request.send({ expectedRevision: edge.revision }))}
-            className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+            className="btn btn-sm"
           >
             Restore
           </button>

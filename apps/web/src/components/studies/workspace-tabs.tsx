@@ -102,7 +102,7 @@ export function WorkspaceTabList({
       role="tablist"
       aria-label="Study workspace"
       onKeyDown={onKeyDown}
-      className={`${sticky ? 'sticky top-0 z-10 ' : ''}-mx-4 flex flex-wrap gap-2 border-b border-muted bg-canvas px-4 py-2`}
+      className={`${sticky ? 'sticky top-0 z-10 ' : ''}-mx-4 flex flex-wrap gap-2 border-b border-line bg-canvas px-4 py-2`}
     >
       {WORKSPACE_TABS.map((tab) => {
         const isSelected = tab === selected;
@@ -120,7 +120,7 @@ export function WorkspaceTabList({
             aria-selected={isSelected}
             tabIndex={isSelected ? 0 : -1}
             onClick={() => onSelect(tab)}
-            className="rounded border border-muted px-3 py-2 text-sm aria-selected:border-2 aria-selected:border-accent aria-selected:font-semibold aria-selected:underline aria-selected:underline-offset-4"
+            className="btn btn-sm"
           >
             {WORKSPACE_TAB_LABELS[tab]}
             {unsaved.has(tab) ? <span> (unsaved)</span> : null}

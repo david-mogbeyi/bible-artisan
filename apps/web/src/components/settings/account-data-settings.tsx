@@ -80,7 +80,7 @@ function DeleteAccount({ me }: { me: MeResponse }) {
 
   const codeError =
     remove.error instanceof ApiError ? CODE_ERRORS[remove.error.code ?? ''] : undefined;
-  const buttonClass = 'rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60';
+  const buttonClass = 'btn btn-sm';
 
   return (
     <section aria-labelledby={`${codeId}-heading`} className="flex flex-col gap-3">
@@ -127,7 +127,7 @@ function DeleteAccount({ me }: { me: MeResponse }) {
             onChange={(event) => setCode(event.target.value)}
             aria-invalid={codeError ? true : undefined}
             aria-describedby={codeError ? `${codeId}-error` : undefined}
-            className="w-40 rounded border border-muted px-2 py-1"
+            className="w-40 rounded border border-line px-2 py-1"
           />
           {codeError ? (
             <p id={`${codeId}-error`} role="alert">
@@ -140,7 +140,7 @@ function DeleteAccount({ me }: { me: MeResponse }) {
             <button
               type="submit"
               aria-disabled={remove.isPending ? true : undefined}
-              className="rounded bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+              className="btn btn-primary btn-sm"
             >
               Permanently delete my account
             </button>

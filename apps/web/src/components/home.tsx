@@ -1,6 +1,7 @@
 'use client';
 
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { BookOpen, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
@@ -52,21 +53,38 @@ export function Home() {
   return (
     <RequireAuth>
       {(me) => (
-        <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-16">
-          <h1 className="font-serif text-4xl">Bible Artisan</h1>
-          <p className="text-muted">Pick up your study exactly where you left it.</p>
-          <nav aria-label="Main" className="flex flex-wrap gap-4">
-            <Link href="/studies/new" className="text-accent underline">
-              New study
+        <main className="mx-auto flex max-w-5xl flex-col gap-8 px-5 py-8 sm:px-8 lg:py-12">
+          <header className="flex flex-col gap-1">
+            <p className="section-label">Bible Artisan</p>
+            <h1 className="font-serif text-3xl sm:text-4xl">Welcome back</h1>
+            <p className="text-muted">Pick up your study exactly where you left it.</p>
+          </header>
+          <nav aria-label="Quick actions" className="grid gap-3 sm:grid-cols-2">
+            <Link
+              href="/studies/new"
+              aria-label="New study"
+              className="card group flex items-start gap-3 p-4 text-ink no-underline transition-colors hover:border-line-strong"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-accent text-white">
+                <Plus aria-hidden="true" className="size-4" />
+              </span>
+              <span className="flex flex-col">
+                <span className="font-semibold">New study</span>
+                <span className="text-sm text-muted">Start from a passage or a question.</span>
+              </span>
             </Link>
-            <Link href="/studies" className="text-accent underline">
-              Your studies
-            </Link>
-            <Link href="/bible" className="text-accent underline">
-              Read the Bible
-            </Link>
-            <Link href="/settings" className="text-accent underline">
-              Settings
+            <Link
+              href="/bible"
+              aria-label="Read the Bible"
+              className="card group flex items-start gap-3 p-4 text-ink no-underline transition-colors hover:border-line-strong"
+            >
+              <span className="grid size-9 shrink-0 place-items-center rounded-md bg-subtle text-accent">
+                <BookOpen aria-hidden="true" className="size-4" />
+              </span>
+              <span className="flex flex-col">
+                <span className="font-semibold">Read the Bible</span>
+                <span className="text-sm text-muted">World English Bible, with search.</span>
+              </span>
             </Link>
           </nav>
           <ContinueStudying />
@@ -76,11 +94,12 @@ export function Home() {
               ref={errorRef}
               role="alert"
               tabIndex={-1}
-              className="rounded border border-accent px-3 py-2 text-ink"
+              className="panel px-3 py-2 text-ink"
             >
               {SIGN_OUT_ERROR}
             </div>
           ) : null}
+          <footer className="mt-4 flex flex-col gap-3 border-t border-line pt-5 text-sm text-muted">
           <div className="flex flex-wrap items-center gap-3">
             <p>Signed in as {me.email}</p>
             <button
@@ -92,7 +111,7 @@ export function Home() {
                 });
               }}
               disabled={logout.isPending}
-              className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+              className="btn btn-sm"
             >
               {logout.isPending ? 'Signing out…' : 'Sign out'}
             </button>
@@ -100,14 +119,14 @@ export function Home() {
           {unsynced ? (
             <section
               aria-label="Unsynced edits"
-              className="flex flex-col gap-2 rounded border border-accent p-3"
+              className="panel flex flex-col gap-2 p-3"
             >
               <p role="alert">{SIGN_OUT_UNSYNCED(unsynced.length)}</p>
               <div className="flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={() => downloadDrafts(entryDrafts(unsynced))}
-                  className="text-accent underline"
+                  className="text-link underline"
                 >
                   Download unsynced drafts
                 </button>
@@ -115,14 +134,14 @@ export function Home() {
                   type="button"
                   onClick={() => logout.mutate()}
                   disabled={logout.isPending}
-                  className="text-accent underline"
+                  className="text-link underline"
                 >
                   Sign out anyway
                 </button>
                 <button
                   type="button"
                   onClick={() => setUnsynced(null)}
-                  className="text-accent underline"
+                  className="text-link underline"
                 >
                   Stay signed in
                 </button>
@@ -130,6 +149,7 @@ export function Home() {
             </section>
           ) : null}
           <ApiStatus />
+          </footer>
         </main>
       )}
     </RequireAuth>

@@ -251,7 +251,7 @@ export function ConnectDialog({
         cancel();
       }}
       onClose={closedNatively}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded border border-muted bg-canvas p-6 text-ink backdrop:bg-black/40"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
     >
       <h2 id={titleId} className="font-serif text-2xl">
         {CONNECT_COPY.title}
@@ -263,7 +263,7 @@ export function ConnectDialog({
             <button
               type="button"
               onClick={cancel}
-              className="rounded border border-muted px-3 py-1"
+              className="btn btn-sm"
             >
               Cancel
             </button>
@@ -320,7 +320,7 @@ export function ConnectDialog({
                   setFromId(to);
                   setToId(from);
                 }}
-                className="rounded border border-muted px-3 py-1"
+                className="btn btn-sm"
               >
                 Swap direction
               </button>
@@ -345,7 +345,7 @@ export function ConnectDialog({
               onClick={(event) => {
                 if (request.pending) event.preventDefault();
               }}
-              className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+              className="btn btn-primary btn-sm"
             >
               {request.pending ? 'Connecting…' : 'Connect'}
             </button>
@@ -353,7 +353,7 @@ export function ConnectDialog({
               type="button"
               aria-disabled={request.pending ? true : undefined}
               onClick={cancel}
-              className="rounded border border-muted px-3 py-1 aria-disabled:opacity-60"
+              className="btn btn-sm"
             >
               Cancel
             </button>
@@ -393,7 +393,7 @@ function NodeSelect({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? `${id}-error` : undefined}
-        className="w-full rounded border border-muted bg-canvas px-2 py-1"
+        className="w-full rounded border border-line bg-canvas px-2 py-1"
       >
         <option value="">{CONNECT_COPY.chooseNode}</option>
         {nodes.map((node) => (

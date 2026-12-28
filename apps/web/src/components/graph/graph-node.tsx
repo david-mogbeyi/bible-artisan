@@ -1,20 +1,11 @@
 'use client';
 
-import { NODE_ORIGIN_NAMES, NODE_TYPE_NAMES, type StudyNodeType } from '@bible-artisan/contracts';
+import { NODE_ORIGIN_NAMES, NODE_TYPE_NAMES } from '@bible-artisan/contracts';
 import { Handle, type NodeProps, Position, useStore } from '@xyflow/react';
 import { memo } from 'react';
 import type { GraphFlowNode } from '@/lib/graph-view';
 import { nodeStateText } from '@/lib/nodes';
-
-/** A decorative glyph per type; the type's name is always written next to it. */
-const TYPE_ICONS: Record<StudyNodeType, string> = {
-  scripture: '¶',
-  question: '?',
-  observation: '◉',
-  thought: '~',
-  conclusion: '✓',
-  source: '§',
-};
+import { NODE_TYPE_STYLE } from '@/components/nodes/node-type-style';
 
 /** Visible (and a pointer target) only while the node is connectable. */
 const handleClass = (connectable: boolean) =>
@@ -37,10 +28,12 @@ function GraphNodeComponent({ data, selected, isConnectable }: NodeProps<GraphFl
   const compact = useStore(compactSelector);
   const { summary, branchRoot, hiddenCount } = data;
   const state = nodeStateText(summary);
+  const style = NODE_TYPE_STYLE[summary.type];
+  const Icon = style.icon;
   return (
     <div
-      className={`flex h-full w-full flex-col gap-1 overflow-hidden rounded border bg-canvas px-2 py-1 text-left text-xs ${
-        selected ? 'border-2 border-accent' : 'border-ink'
+      className={`flex h-full w-full flex-col gap-1 overflow-hidden rounded-lg border border-l-4 bg-surface px-2.5 py-1.5 text-left text-[11px] leading-snug shadow-[0_1px_2px_rgb(28_25_23/0.06)] ${style.accentBorder} ${
+        selected ? 'border-accent ring-2 ring-accent/70' : 'border-line-strong/50'
       }`}
     >
       <Handle
@@ -49,24 +42,24 @@ function GraphNodeComponent({ data, selected, isConnectable }: NodeProps<GraphFl
         isConnectable={isConnectable}
         className={handleClass(isConnectable)}
       />
-      <p className="flex flex-wrap items-center gap-1 font-medium">
-        <span aria-hidden="true">{TYPE_ICONS[summary.type]}</span>
+      <p className="flex flex-wrap items-center gap-1 text-[10px] font-semibold tracking-wide text-muted uppercase">
+        <Icon aria-hidden="true" className="size-3" strokeWidth={2.25} />
         <span>{NODE_TYPE_NAMES[summary.type]}</span>
         {!compact ? (
-          <span className="text-muted">· {NODE_ORIGIN_NAMES[summary.origin]}</span>
+          <span className="font-medium normal-case tracking-normal">
+            · {NODE_ORIGIN_NAMES[summary.origin]}
+          </span>
         ) : null}
-        {state ? <span>· {state}</span> : null}
+        {state ? <span className="font-medium normal-case tracking-normal">· {state}</span> : null}
       </p>
-      <p className="line-clamp-2 break-words">{summary.label}</p>
+      <p className="line-clamp-2 break-words text-[12px] font-medium text-ink">{summary.label}</p>
       <p className="flex flex-wrap gap-1">
-        {!compact && summary.canonicalNodeId ? (
-          <span className="rounded border px-1">Duplicate</span>
-        ) : null}
-        {!compact && branchRoot ? <span className="rounded border px-1">Branch root</span> : null}
+        {!compact && summary.canonicalNodeId ? <span className="chip !px-1.5 !text-[10px]">Duplicate</span> : null}
+        {!compact && branchRoot ? <span className="chip !px-1.5 !text-[10px]">Branch root</span> : null}
         {hiddenCount > 0 ? (
-          <span className="rounded border px-1">+{hiddenCount.toLocaleString('en-US')} hidden</span>
+          <span className="chip !px-1.5 !text-[10px]">+{hiddenCount.toLocaleString('en-US')} hidden</span>
         ) : null}
-        {selected ? <span className="rounded border border-accent px-1">Selected</span> : null}
+        {selected ? <span className="chip !border-accent !px-1.5 !text-[10px] !text-accent">Selected</span> : null}
       </p>
       <Handle
         type="source"

@@ -234,7 +234,7 @@ export function Relationships({
               setAnnouncement('');
               setConnecting(true);
             }}
-            className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+            className="btn btn-sm"
           >
             Connect
           </button>
@@ -330,7 +330,7 @@ function RelationshipItem({
   };
 
   return (
-    <li ref={itemRef} tabIndex={-1} className="flex flex-col gap-2 rounded border border-muted p-3">
+    <li ref={itemRef} tabIndex={-1} className="flex flex-col gap-2 rounded border border-line p-3">
       <p className="break-words">{sentence(edge.type, otherId, reversed)}</p>
       <p className="text-sm text-muted">
         {EDGE_TYPE_NAMES[edge.type]} · {ORIGIN_TEXT[edge.origin]}
@@ -351,7 +351,7 @@ function RelationshipItem({
               type="button"
               ref={editButton}
               onClick={() => setMode('edit')}
-              className="rounded border border-accent px-3 py-1 text-accent"
+              className="btn btn-sm"
             >
               Edit <span className="sr-only">relationship with {otherLabel}</span>
             </button>
@@ -359,7 +359,7 @@ function RelationshipItem({
               type="button"
               ref={removeButton}
               onClick={() => setMode('remove')}
-              className="rounded border border-muted px-3 py-1"
+              className="btn btn-sm"
             >
               Remove <span className="sr-only">relationship with {otherLabel}</span>
             </button>
@@ -532,11 +532,11 @@ function EditRelationship({
           onClick={(event) => {
             if (request.pending) event.preventDefault();
           }}
-          className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+          className="btn btn-primary btn-sm"
         >
           {request.pending ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded border border-muted px-3 py-1">
+        <button type="button" onClick={onCancel} className="btn btn-sm">
           Cancel
         </button>
       </div>
@@ -621,11 +621,11 @@ function RemoveRelationship({
           ref={confirmButton}
           aria-disabled={request.pending ? true : undefined}
           onClick={() => void remove()}
-          className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+          className="btn btn-primary btn-sm"
         >
           {request.pending ? 'Removing…' : 'Remove'}
         </button>
-        <button type="button" onClick={onCancel} className="rounded border border-muted px-3 py-1">
+        <button type="button" onClick={onCancel} className="btn btn-sm">
           Cancel
         </button>
       </div>

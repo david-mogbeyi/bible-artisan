@@ -129,7 +129,7 @@ export function TypeSelect({
         onChange={(event) => onChange(event.target.value as EdgeType | '')}
         aria-invalid={error ? true : undefined}
         aria-describedby={described || undefined}
-        className="w-full rounded border border-muted bg-canvas px-2 py-1"
+        className="w-full rounded border border-line bg-canvas px-2 py-1"
       >
         {placeholder ? <option value="">{placeholder}</option> : null}
         {types ? (

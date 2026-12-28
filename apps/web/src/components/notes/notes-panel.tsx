@@ -303,7 +303,7 @@ export function NotesPanel({
               id={ids.target}
               value={attachTo}
               onChange={(event) => setTarget(event.target.value)}
-              className="rounded border border-muted bg-canvas px-2 py-1"
+              className="w-full"
             >
               <option value="study">This study</option>
               {(nodes.data?.items ?? []).map((node) => (
@@ -318,7 +318,7 @@ export function NotesPanel({
             type="button"
             aria-disabled={creating}
             onClick={() => void create()}
-            className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+            className="btn btn-sm"
           >
             {creating ? 'Creating…' : 'New note'}
           </button>
@@ -392,7 +392,7 @@ export function NotesPanel({
               onReloadStudy={() => void onReload()}
             />
           ) : (
-            <div className="flex flex-col gap-2 rounded border border-muted p-3">
+            <div className="flex flex-col gap-2 rounded border border-line p-3">
               <NoteContent
                 doc={open.data.content}
                 label="Note"
@@ -418,7 +418,7 @@ export function NotesPanel({
           aria-expanded={showTrash}
           aria-controls={ids.trash}
           onClick={() => setShowTrash((value) => !value)}
-          className="self-start text-accent underline"
+          className="self-start text-link underline"
         >
           Note trash
         </button>

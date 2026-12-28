@@ -169,9 +169,9 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
             aria-describedby={inputError ? errorId : undefined}
             autoComplete="off"
             maxLength={200}
-            className="min-w-0 flex-1 rounded border border-muted bg-canvas px-3 py-2"
+            className="min-w-0 flex-1 rounded border border-line bg-canvas px-3 py-2"
           />
-          <button type="submit" className="rounded border border-accent px-4 py-2 text-accent">
+          <button type="submit" className="btn">
             Go
           </button>
         </div>
@@ -191,7 +191,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
               id={bookId}
               value={book}
               onChange={(event) => setBook(event.target.value)}
-              className="min-w-0 rounded border border-muted bg-canvas px-2 py-1"
+              className="min-w-0 rounded border border-line bg-canvas px-2 py-1"
             >
               <option value="">All books</option>
               {translation.books.map((b) => (
@@ -240,7 +240,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
             <button
               type="button"
               onClick={() => setSearch(null)}
-              className="text-sm text-accent underline"
+              className="text-sm text-link underline"
             >
               Clear search
             </button>
@@ -275,7 +275,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
                           verse: result.reference.verse,
                         })
                       }
-                      className="font-semibold text-accent underline"
+                      className="font-semibold text-link underline"
                     >
                       {result.reference.label}
                     </button>
@@ -290,7 +290,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
                   type="button"
                   onClick={() => void results.fetchNextPage()}
                   disabled={results.isFetchingNextPage}
-                  className="self-start rounded border border-accent px-3 py-2 text-accent disabled:opacity-60"
+                  className="btn self-start"
                 >
                   {results.isFetchingNextPage ? 'Loading more…' : 'Load more results'}
                 </button>
@@ -321,7 +321,7 @@ function Suggestion({
         <button
           type="button"
           onClick={() => onOpen(suggestion.reference.id)}
-          className="rounded border border-accent px-3 py-1 text-accent"
+          className="btn btn-sm"
         >
           Open {suggestion.reference.label}
         </button>
@@ -350,7 +350,7 @@ function Candidates({
             <button
               type="button"
               onClick={() => onPick(candidate)}
-              className="rounded border border-accent px-3 py-1 text-accent"
+              className="btn btn-sm"
             >
               {candidate.bookName}
             </button>

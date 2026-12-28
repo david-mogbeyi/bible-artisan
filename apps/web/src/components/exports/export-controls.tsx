@@ -40,7 +40,7 @@ export function ExportControls({
     onSuccess: (created) => downloadExport(created),
   });
   const busy = exporting.isPending;
-  const buttonClass = 'rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60';
+  const buttonClass = 'btn btn-sm';
 
   return (
     <section aria-label={label} className="flex flex-col gap-2">

@@ -139,7 +139,7 @@ export function AddToStudy({
         aria-disabled={pending ? true : undefined}
         aria-describedby={phrase ? hintId : undefined}
         onClick={() => void add()}
-        className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+        className="btn btn-sm"
       >
         {ADD_TO_STUDY_COPY.button}
       </button>
@@ -159,12 +159,12 @@ export function AddToStudy({
                   type="button"
                   aria-disabled={pending ? true : undefined}
                   onClick={() => void add('explicit_duplicate')}
-                  className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+                  className="btn btn-sm"
                 >
                   {NODE_ADD_COPY.separateCopy}
                 </button>
               ) : null}
-              <Link href={studyNodeHref(study.id, result.id)} className="text-accent underline">
+              <Link href={studyNodeHref(study.id, result.id)} className="text-link underline">
                 {ADD_TO_STUDY_COPY.show}
               </Link>
             </div>

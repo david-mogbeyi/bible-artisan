@@ -7,6 +7,7 @@ import {
   type NodeRestoreResponse,
   type StudyResponse,
 } from '@bible-artisan/contracts';
+import { NODE_TYPE_STYLE, NodeTypeIcon } from './node-type-style';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
@@ -309,7 +310,7 @@ export function NodesSection({
               setRevisit(null);
               setAdding(true);
             }}
-            className="rounded border border-accent px-3 py-1 text-accent"
+            className="btn btn-sm"
           >
             Add node
           </button>
@@ -353,19 +354,20 @@ export function NodesSection({
                   type="button"
                   aria-pressed={shownId === node.id}
                   onClick={() => select(node.id, false)}
-                  className="flex w-full flex-col items-start rounded border border-muted px-3 py-2 text-left aria-pressed:border-2 aria-pressed:border-accent aria-pressed:font-semibold"
+                  className={`btn flex w-full flex-col !items-start gap-1 border-l-4 !py-2 text-left !font-normal ${NODE_TYPE_STYLE[node.type].accentBorder}`}
                 >
-                  <span className="text-sm">
+                  <span className="flex flex-wrap items-center gap-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
+                    <NodeTypeIcon type={node.type} />
                     {NODE_TYPE_NAMES[node.type]} · {NODE_ORIGIN_NAMES[node.origin]}
                     {state ? ` · ${state}` : ''}
                     {node.canonicalNodeId ? (
                       <>
                         {' · '}
-                        <span className="rounded border border-ink px-1">{DUPLICATE_BADGE}</span>
+                        <span className="chip">{DUPLICATE_BADGE}</span>
                       </>
                     ) : null}
                   </span>{' '}
-                  <span className="break-words">{node.label}</span>
+                  <span className="break-words text-[14px] text-ink">{node.label}</span>
                 </button>
               </li>
             );
@@ -405,7 +407,7 @@ export function NodesSection({
               onClick={() =>
                 restore.restore(deletedStatus.nodeId, deletedStatus.revision, deletedStatus.label)
               }
-              className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+              className="btn btn-sm"
             >
               Restore
             </button>
@@ -524,7 +526,7 @@ function RevisitStatus({
           type="button"
           aria-disabled={add.pending ? true : undefined}
           onClick={() => void addCopy()}
-          className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           {NODE_ADD_COPY.separateCopy}
         </button>

@@ -114,7 +114,7 @@ export function UndoControls({ studyId, editable }: { studyId: string; editable:
           type="button"
           aria-disabled={!nextUndo || busy}
           onClick={() => void step('undo')}
-          className="rounded border border-muted px-2 py-1 aria-disabled:opacity-50"
+          className="btn btn-sm"
         >
           {nextUndo ? `Undo: ${nextUndo.label}` : 'Undo'}
         </button>
@@ -122,7 +122,7 @@ export function UndoControls({ studyId, editable }: { studyId: string; editable:
           type="button"
           aria-disabled={!nextRedo || busy}
           onClick={() => void step('redo')}
-          className="rounded border border-muted px-2 py-1 aria-disabled:opacity-50"
+          className="btn btn-sm"
         >
           {nextRedo ? `Redo: ${nextRedo.label}` : 'Redo'}
         </button>

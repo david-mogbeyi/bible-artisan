@@ -33,20 +33,28 @@ export function RecentStudies() {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="font-serif text-2xl">
-        Recent studies
-      </h2>
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 id={headingId} className="font-serif text-xl">
+          Recent studies
+        </h2>
+        <Link href="/studies" className="text-sm text-link underline">
+          All studies
+        </Link>
+      </div>
       {recent.data ? (
         items.length === 0 ? (
-          <p className="text-muted">No studies yet.</p>
+          <p className="well text-muted">No studies yet.</p>
         ) : (
-          <ul className="flex flex-col gap-2">
+          <ul className="grid gap-3 sm:grid-cols-3">
             {items.map((item) => (
-              <li key={item.id}>
-                <Link href={studyHref(item.id)} className="break-words text-accent underline">
+              <li key={item.id} className="card flex flex-col gap-1 p-4">
+                <Link
+                  href={studyHref(item.id)}
+                  className="break-words font-semibold text-ink no-underline hover:underline"
+                >
                   {item.title}
                 </Link>
-                {item.pinned ? <span className="text-muted"> · Pinned</span> : null}
+                {item.pinned ? <span className="text-sm text-muted">Pinned</span> : null}
               </li>
             ))}
           </ul>
@@ -58,9 +66,6 @@ export function RecentStudies() {
           Loading recent studies…
         </p>
       )}
-      <Link href="/studies" className="self-start text-accent underline">
-        All studies
-      </Link>
     </section>
   );
 }

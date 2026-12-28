@@ -60,7 +60,7 @@ export function StudyLimitsNotice({ studyId }: { studyId: string }) {
   return (
     <section
       aria-labelledby="study-limits-heading"
-      className="flex flex-col gap-2 rounded border border-accent px-4 py-3"
+      className="panel flex flex-col gap-2 px-4 py-3"
     >
       <h2 id="study-limits-heading" className="font-medium">
         {anyReached ? 'Study limit reached' : 'Approaching a study limit'}

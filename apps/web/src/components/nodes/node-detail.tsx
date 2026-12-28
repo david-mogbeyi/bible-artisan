@@ -195,7 +195,7 @@ export function NodeDetail({
   return (
     <section
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded border border-muted p-4"
+      className="flex flex-col gap-3 rounded border border-line p-4"
     >
       <h3 id={headingId} ref={heading} tabIndex={-1} className="font-serif text-xl">
         {NODE_TYPE_NAMES[data.type]}
@@ -349,13 +349,13 @@ function DuplicateOf({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p>
-        <span className="rounded border border-ink px-1">Duplicate</span> of{' '}
+        <span className="chip">Duplicate</span> of{' '}
         {label ?? 'another node in this study'}
       </p>
       <button
         type="button"
         onClick={() => onShow(canonicalNodeId)}
-        className="rounded border border-accent px-3 py-1 text-accent"
+        className="btn btn-sm"
       >
         Show the original
       </button>
@@ -405,7 +405,7 @@ function ScriptureContent({
       <Row label="Passage">
         {reference.label}
         <span className="block">
-          <Link href={bibleHref(reference.id, studyId)} className="text-accent underline">
+          <Link href={bibleHref(reference.id, studyId)} className="text-link underline">
             Open in reader <span className="sr-only">{reference.label}</span>
           </Link>
         </span>
@@ -423,7 +423,7 @@ function SourceUrl({ url }: { url: string }) {
       href={url}
       target="_blank"
       rel="noopener noreferrer nofollow"
-      className="text-accent underline"
+      className="text-link underline"
     >
       {url} <span className="sr-only">(opens in a new tab)</span>
     </a>
@@ -629,7 +629,7 @@ function EditNode({
           type="button"
           ref={editButton}
           onClick={open}
-          className="rounded border border-accent px-3 py-1 text-accent"
+          className="btn btn-sm"
         >
           Edit
         </button>
@@ -713,11 +713,11 @@ function EditNode({
           onClick={(event) => {
             if (pending) event.preventDefault();
           }}
-          className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+          className="btn btn-primary btn-sm"
         >
           {pending ? 'Saving…' : 'Save'}
         </button>
-        <button type="button" onClick={close} className="rounded border border-muted px-3 py-1">
+        <button type="button" onClick={close} className="btn btn-sm">
           Cancel
         </button>
       </div>

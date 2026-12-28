@@ -146,7 +146,7 @@ export function MakeNodeForm({
   return (
     <section
       aria-labelledby={`${id}-heading`}
-      className="flex flex-col gap-3 rounded border border-muted p-3"
+      className="flex flex-col gap-3 rounded border border-line p-3"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -226,14 +226,14 @@ export function MakeNodeForm({
             onClick={(event) => {
               if (add.pending) event.preventDefault();
             }}
-            className="rounded border border-accent bg-accent px-3 py-1 text-canvas aria-disabled:opacity-60"
+            className="btn btn-primary btn-sm"
           >
             {add.pending ? 'Creating…' : 'Create node'}
           </button>
           <button
             type="button"
             onClick={onCancel}
-            className="rounded border border-muted px-3 py-1"
+            className="btn btn-sm"
           >
             Cancel
           </button>

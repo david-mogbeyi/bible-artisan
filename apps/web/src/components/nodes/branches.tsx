@@ -233,7 +233,7 @@ export function Branches({
             type="button"
             aria-disabled={pending ? true : undefined}
             onClick={() => void start()}
-            className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+            className="btn btn-sm"
           >
             Start a branch here
           </button>

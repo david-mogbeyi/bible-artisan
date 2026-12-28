@@ -73,7 +73,7 @@ export function ProblemAlert({
   return (
     <div
       role="alert"
-      className="flex flex-wrap items-center gap-3 rounded border border-accent px-3 py-2"
+      className="panel flex flex-wrap items-center gap-3 px-3 py-2"
     >
       <p>
         {message}
@@ -86,7 +86,7 @@ export function ProblemAlert({
           onClick={() => {
             if (!waiting) onRetry();
           }}
-          className="rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60"
+          className="btn btn-sm"
         >
           Retry
         </button>

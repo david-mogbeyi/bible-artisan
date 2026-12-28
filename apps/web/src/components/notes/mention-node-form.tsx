@@ -64,7 +64,7 @@ export function MentionNodeForm({
           onCancel();
         }
       }}
-      className="flex flex-col gap-2 rounded border border-muted p-3 sm:flex-row sm:flex-wrap sm:items-end"
+      className="flex flex-col gap-2 rounded border border-line p-3 sm:flex-row sm:flex-wrap sm:items-end"
     >
       {nodes.isPending ? (
         <p role="status">{MENTION_COPY.loading}</p>
@@ -85,7 +85,7 @@ export function MentionNodeForm({
             }}
             aria-invalid={problem ? true : undefined}
             aria-describedby={problem ? `${id}-problem` : undefined}
-            className="max-w-full rounded border border-muted bg-canvas px-2 py-1"
+            className="max-w-full rounded border border-line bg-canvas px-2 py-1"
           >
             <option value="">Choose a node</option>
             {items.map((item) => (
@@ -96,13 +96,13 @@ export function MentionNodeForm({
           </select>
         </label>
       )}
-      <button type="submit" className="rounded border border-muted px-2 py-1 text-sm">
+      <button type="submit" className="btn btn-sm text-sm">
         Insert mention
       </button>
       <button
         type="button"
         onClick={onCancel}
-        className="rounded border border-muted px-2 py-1 text-sm"
+        className="btn btn-sm text-sm"
       >
         Cancel
       </button>

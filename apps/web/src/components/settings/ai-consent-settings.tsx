@@ -71,7 +71,7 @@ export function AiConsentSettings() {
           <button
             type="button"
             onClick={() => void consent.refetch()}
-            className="self-start rounded border border-accent px-3 py-1 text-accent"
+            className="btn btn-sm self-start"
           >
             Try again
           </button>
@@ -134,7 +134,7 @@ function ConsentBody({
         type="button"
         disabled={saving}
         onClick={() => onChange(!state.enabled)}
-        className="self-start rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+        className="btn btn-sm self-start"
       >
         {saving
           ? 'Saving…'

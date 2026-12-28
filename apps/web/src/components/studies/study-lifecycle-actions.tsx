@@ -231,7 +231,7 @@ export function StudyLifecycleActions({
     send('trash');
   }
 
-  const buttonClass = 'rounded border border-accent px-3 py-1 text-accent aria-disabled:opacity-60';
+  const buttonClass = 'btn btn-sm';
   const busy = pending ? true : undefined;
   const leaving = {
     'aria-disabled': pending || blocked ? true : undefined,
@@ -241,10 +241,10 @@ export function StudyLifecycleActions({
   return (
     <section aria-label="Study status" className="flex flex-col gap-3">
       {study.lifecycle === 'archived' ? (
-        <p className="rounded border border-accent px-3 py-2">{ARCHIVED_BANNER}</p>
+        <p className="panel px-3 py-2">{ARCHIVED_BANNER}</p>
       ) : null}
       {study.lifecycle === 'trashed' && study.purgeAt !== null ? (
-        <p className="rounded border border-accent px-3 py-2">
+        <p className="panel px-3 py-2">
           In trash. It will be permanently deleted on {formatPurgeDate(study.purgeAt)}.
         </p>
       ) : null}
@@ -305,7 +305,7 @@ export function StudyLifecycleActions({
         {stale ? (
           <div
             role="alert"
-            className="flex flex-wrap items-center gap-3 rounded border border-accent px-3 py-2"
+            className="panel flex flex-wrap items-center gap-3 px-3 py-2"
           >
             <p>{stale}</p>
             <button
@@ -344,7 +344,7 @@ export function StudyLifecycleActions({
           event.preventDefault();
           closeTrashDialog();
         }}
-        className="m-auto max-w-md rounded border border-muted bg-canvas p-6 text-ink backdrop:bg-black/40"
+        className="m-auto max-w-md rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
       >
         <h2 id={dialogTitleId} className="font-serif text-2xl">
           Move this study to trash?
@@ -360,7 +360,7 @@ export function StudyLifecycleActions({
           <button
             type="button"
             onClick={confirmTrash}
-            className="rounded bg-accent px-3 py-1 text-canvas"
+            className="btn btn-primary btn-sm"
           >
             Move to trash
           </button>

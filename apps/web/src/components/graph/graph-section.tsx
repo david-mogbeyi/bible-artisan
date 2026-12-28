@@ -164,7 +164,7 @@ export function GraphSection({
   });
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="font-serif text-2xl">
+      <h2 id={headingId} className="sr-only">
         Graph
       </h2>
       {graph.data ? (
@@ -196,7 +196,7 @@ export function GraphSection({
       ) : (
         <div
           role="status"
-          className="flex h-[min(70vh,720px)] min-h-[420px] items-center justify-center rounded border border-muted text-muted"
+          className="flex h-[var(--canvas-h,min(70vh,720px))] min-h-[420px] items-center justify-center rounded border border-line text-muted"
         >
           {GRAPH_COPY.loading}
         </div>
@@ -621,7 +621,7 @@ function GraphCanvas({
             type="button"
             aria-pressed={viewMode === mode}
             onClick={() => switchView(mode)}
-            className="rounded border border-muted px-2 py-1 aria-pressed:border-2 aria-pressed:border-accent aria-pressed:font-semibold"
+            className="btn btn-sm"
           >
             {mode === 'graph' ? 'Graph' : 'List'}
           </button>
@@ -633,8 +633,8 @@ function GraphCanvas({
       <div role="toolbar" aria-label="Graph tools" className="flex flex-wrap items-center gap-2">
         {viewMode === 'graph' ? <ZoomControls onFitAll={fitShown} /> : null}
         <details className="relative">
-          <summary className="cursor-pointer rounded border border-muted px-2 py-1">Filter</summary>
-          <fieldset className="mt-2 flex flex-col gap-1 rounded border border-muted bg-canvas p-2">
+          <summary className="btn btn-sm list-none">Filter</summary>
+          <fieldset className="mt-2 flex flex-col gap-1 rounded border border-line bg-canvas p-2">
             <legend className="sr-only">Node types shown</legend>
             {STUDY_NODE_TYPES.map((type) => (
               <label key={type} className="flex items-center gap-2">
@@ -652,7 +652,7 @@ function GraphCanvas({
           type="button"
           aria-pressed={!hiddenTypes.has('source')}
           onClick={() => store.getState().toggleType('source')}
-          className="rounded border border-muted px-2 py-1 aria-pressed:border-2 aria-pressed:border-accent aria-pressed:font-semibold"
+          className="btn btn-sm"
         >
           Sources
         </button>
@@ -661,7 +661,7 @@ function GraphCanvas({
             <button
               type="button"
               onClick={() => store.getState().setFocus({ ...focus, depth: focus.depth + 1 })}
-              className="rounded border border-muted px-2 py-1"
+              className="btn btn-sm"
             >
               Expand
             </button>
@@ -671,7 +671,7 @@ function GraphCanvas({
                 store.getState().setFocus(null);
                 setLargeNotice(false);
               }}
-              className="rounded border border-muted px-2 py-1"
+              className="btn btn-sm"
             >
               Exit focus
             </button>
@@ -683,7 +683,7 @@ function GraphCanvas({
             onClick={() =>
               primary && store.getState().setFocus({ nodeId: primary, depth: FOCUS_DEPTH })
             }
-            className="rounded border border-muted px-2 py-1 disabled:opacity-50"
+            className="btn btn-sm"
           >
             Focus
           </button>
@@ -693,7 +693,7 @@ function GraphCanvas({
           aria-label="Back to previously selected node"
           disabled={!canGoBack}
           onClick={() => goHistory(-1)}
-          className="rounded border border-muted px-2 py-1 disabled:opacity-50"
+          className="btn btn-sm"
         >
           Back
         </button>
@@ -702,7 +702,7 @@ function GraphCanvas({
           aria-label="Forward to next selected node"
           disabled={!canGoForward}
           onClick={() => goHistory(1)}
-          className="rounded border border-muted px-2 py-1 disabled:opacity-50"
+          className="btn btn-sm"
         >
           Forward
         </button>
@@ -719,7 +719,7 @@ function GraphCanvas({
                   event.currentTarget,
                 )
               }
-              className="rounded border border-accent px-2 py-1 text-accent disabled:opacity-50"
+              className="btn btn-sm"
             >
               Connect…
             </button>
@@ -739,7 +739,7 @@ function GraphCanvas({
             }
             aria-describedby={viewMode === 'list' ? arrangeReasonId : undefined}
             onClick={startArrange}
-            className="rounded border border-muted px-2 py-1 disabled:opacity-50"
+            className="btn btn-sm"
           >
             Arrange selection
           </button>
@@ -837,11 +837,11 @@ function GraphCanvas({
             type="button"
             ref={applyButton}
             onClick={applyArrange}
-            className="rounded border border-accent px-2 py-1 text-accent"
+            className="btn btn-sm"
           >
             Apply
           </button>
-          <button type="button" onClick={cancelArrange} className="rounded border px-2 py-1">
+          <button type="button" onClick={cancelArrange} className="btn btn-sm">
             Cancel
           </button>
         </div>
@@ -872,7 +872,7 @@ function GraphCanvas({
           <button
             type="button"
             onClick={() => afterCanvas.current?.focus()}
-            className="sr-only self-start rounded border border-accent px-2 py-1 text-accent focus:not-sr-only"
+            className="btn btn-sm sr-only self-start focus:not-sr-only"
           >
             {GRAPH_COPY.skipCanvas}
           </button>
@@ -885,7 +885,7 @@ function GraphCanvas({
               tabIndex={-1}
               // Read-only: the reason (archived, trashed or narrow) is part of the description.
               aria-describedby={movable ? instructionsId : `${instructionsId} ${readOnlyId}`}
-              className="h-[min(70vh,720px)] min-h-[420px] w-full rounded border border-muted"
+              className="h-[var(--canvas-h,min(70vh,720px))] min-h-[420px] w-full rounded border border-line"
             >
               <ReactFlow
                 nodes={nodes}
@@ -972,13 +972,13 @@ class CanvasErrorBoundary extends Component<
     return (
       <div
         role="alert"
-        className="flex flex-wrap items-center gap-3 rounded border border-muted p-4"
+        className="flex flex-wrap items-center gap-3 rounded border border-line p-4"
       >
         <p>{GRAPH_COPY.drawFailed}</p>
         <button
           type="button"
           onClick={this.props.onOpenList}
-          className="rounded border border-accent px-3 py-1 text-accent"
+          className="btn btn-sm"
         >
           Open List View
         </button>
@@ -1004,7 +1004,7 @@ function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
       <button
         type="button"
         onClick={() => moved(flow.zoomOut())}
-        className="rounded border border-muted px-2 py-1"
+        className="btn btn-sm"
       >
         Zoom out
       </button>
@@ -1014,14 +1014,14 @@ function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
       <button
         type="button"
         onClick={() => moved(flow.zoomIn())}
-        className="rounded border border-muted px-2 py-1"
+        className="btn btn-sm"
       >
         Zoom in
       </button>
       <button
         type="button"
         onClick={() => moved(onFitAll())}
-        className="rounded border border-muted px-2 py-1"
+        className="btn btn-sm"
       >
         Fit all
       </button>
@@ -1029,7 +1029,7 @@ function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
         type="button"
         disabled={selectedIds.length === 0}
         onClick={() => moved(flow.fitView({ nodes: selectedIds.map((id) => ({ id })) }))}
-        className="rounded border border-muted px-2 py-1 disabled:opacity-50"
+        className="btn btn-sm"
       >
         Fit selection
       </button>

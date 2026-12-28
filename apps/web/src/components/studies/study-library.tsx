@@ -258,10 +258,10 @@ function StudyLibrary() {
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h1 className="font-serif text-4xl">Your studies</h1>
         <nav aria-label="Library" className="flex flex-wrap gap-4">
-          <Link href="/studies/new" className="text-accent underline">
+          <Link href="/studies/new" className="text-link underline">
             New study
           </Link>
-          <Link href="/" className="text-accent underline">
+          <Link href="/" className="text-link underline">
             Home
           </Link>
         </nav>
@@ -281,9 +281,9 @@ function StudyLibrary() {
               aria-describedby={inputError ? errorId : undefined}
               autoComplete="off"
               maxLength={MAX_LIBRARY_QUERY_LENGTH}
-              className="min-w-0 flex-1 rounded border border-muted bg-canvas px-3 py-2"
+              className="min-w-0 flex-1 rounded border border-line bg-canvas px-3 py-2"
             />
-            <button type="submit" className="rounded border border-accent px-4 py-2 text-accent">
+            <button type="submit" className="btn">
               Search
             </button>
           </div>
@@ -305,7 +305,7 @@ function StudyLibrary() {
               setFilters((current) => ({ ...current, state }));
               announceResults(SHOWING[state]);
             }}
-            className="rounded border border-muted bg-canvas px-2 py-1"
+            className="w-full"
           >
             {(Object.keys(STATE_LABELS) as LibraryState[]).map((state) => (
               <option key={state} value={state}>
@@ -322,7 +322,7 @@ function StudyLibrary() {
               setFilters((current) => ({ ...current, sort }));
               announceResults(`Sorted by ${SORT_LABELS[sort]}`);
             }}
-            className="rounded border border-muted bg-canvas px-2 py-1"
+            className="w-full"
           >
             {(Object.keys(SORT_LABELS) as StudySort[]).map((sort) => (
               <option key={sort} value={sort}>
@@ -341,14 +341,14 @@ function StudyLibrary() {
                   // The button goes away with the filter: keep focus in the search controls.
                   searchRef.current?.focus();
                 }}
-                className="rounded border border-accent px-2 py-0.5 text-accent"
+                className="btn btn-sm"
               >
                 Clear tag filter
               </button>
             </p>
           ) : null}
           {filtered ? (
-            <button type="button" onClick={clearFilters} className="text-accent underline">
+            <button type="button" onClick={clearFilters} className="text-link underline">
               Clear filters
             </button>
           ) : null}
@@ -362,7 +362,7 @@ function StudyLibrary() {
       {list.isError && list.isRefetchError && list.data ? (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-3 rounded border border-accent px-3 py-2"
+          className="panel flex flex-wrap items-center gap-3 px-3 py-2"
         >
           <p>
             Couldn&apos;t refresh. Showing results from {timeFormat.format(list.dataUpdatedAt)}.
@@ -370,7 +370,7 @@ function StudyLibrary() {
           <button
             type="button"
             onClick={() => void list.refetch()}
-            className="rounded border border-accent px-3 py-1 text-accent"
+            className="btn btn-sm"
           >
             Retry
           </button>
@@ -389,14 +389,14 @@ function StudyLibrary() {
             filtered ? (
               <div className="flex flex-col items-start gap-2">
                 <p>No studies match.</p>
-                <button type="button" onClick={clearFilters} className="text-accent underline">
+                <button type="button" onClick={clearFilters} className="text-link underline">
                   Clear filters
                 </button>
               </div>
             ) : filters.state === 'active' ? (
               <div className="flex flex-col items-start gap-2">
                 <p>{EMPTY_COPY.active}</p>
-                <Link href="/studies/new" className="text-accent underline">
+                <Link href="/studies/new" className="text-link underline">
                   Start a new study
                 </Link>
               </div>
@@ -430,7 +430,7 @@ function StudyLibrary() {
               onClick={() => {
                 if (!list.isFetchingNextPage) void loadMore();
               }}
-              className="self-start rounded border border-accent px-4 py-2 text-accent aria-disabled:opacity-60"
+              className="btn self-start"
             >
               {list.isFetchingNextPage ? 'Loading more…' : 'Load more'}
             </button>
@@ -445,7 +445,7 @@ function StudyLibrary() {
             <div
               key={n}
               aria-hidden="true"
-              className="h-16 rounded border border-muted opacity-40"
+              className="h-16 rounded border border-line opacity-40"
             />
           ))}
         </div>
@@ -471,11 +471,11 @@ function StudyGroup({
       </h2>
       <ul className="flex flex-col gap-3">
         {items.map((item) => (
-          <li key={item.id} className="flex flex-col gap-1 rounded border border-muted px-4 py-3">
+          <li key={item.id} className="flex flex-col gap-1 rounded border border-line px-4 py-3">
             <Link
               href={studyHref(item.id)}
               data-study-id={item.id}
-              className="break-words text-lg text-accent underline"
+              className="break-words text-lg text-link underline"
             >
               {item.title}
             </Link>
@@ -497,7 +497,7 @@ function StudyGroup({
                       type="button"
                       aria-label={`Filter by tag ${tag.name}`}
                       onClick={() => onTag(tag)}
-                      className="rounded-full border border-muted px-2 py-0.5 text-sm"
+                      className="rounded-full border border-line px-2 py-0.5 text-sm"
                     >
                       {tag.name}
                     </button>

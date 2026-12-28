@@ -83,7 +83,7 @@ export function RelationshipSuggestions({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="self-start rounded border border-muted px-3 py-1"
+        className="self-start rounded border border-line px-3 py-1"
       >
         {open ? SUGGESTIONS_COPY.close : SUGGESTIONS_COPY.open}
       </button>
@@ -169,7 +169,7 @@ function SuggestionsPanel({
     <section
       id={id}
       aria-labelledby={headingId}
-      className="flex flex-col gap-3 rounded border border-dashed border-muted p-3"
+      className="flex flex-col gap-3 rounded border border-dashed border-line p-3"
     >
       <h5 id={headingId} className="font-medium">
         {SUGGESTIONS_COPY.heading}
@@ -186,7 +186,7 @@ function SuggestionsPanel({
               id={pickId}
               value={otherId}
               onChange={(event) => setOtherId(event.target.value)}
-              className="rounded border border-muted px-2 py-1"
+              className="btn btn-sm"
             >
               {others.map((other) => (
                 <option key={other.id} value={other.id}>
@@ -199,7 +199,7 @@ function SuggestionsPanel({
             type="button"
             disabled={view === 'asking' || otherId === ''}
             onClick={() => ask.mutate(false)}
-            className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+            className="btn btn-sm"
           >
             {SUGGESTIONS_COPY.request}
           </button>
@@ -328,7 +328,7 @@ function SuggestionItem({
   );
 
   return (
-    <li className="flex flex-col gap-2 rounded border border-dashed border-accent p-3">
+    <li className="well flex flex-col gap-2 p-3">
       <p>
         <span className="mr-2 rounded bg-muted/20 px-1 text-sm font-medium">
           {SUGGESTIONS_COPY.badge}
@@ -361,7 +361,7 @@ function SuggestionItem({
               id={typeId}
               value={type}
               onChange={(event) => setType(event.target.value as EdgeType)}
-              className="rounded border border-muted px-2 py-1"
+              className="btn btn-sm"
             >
               {EDGE_TYPES.map((option) => (
                 <option key={option} value={option}>
@@ -374,7 +374,7 @@ function SuggestionItem({
             type="button"
             disabled={busy}
             onClick={() => accept.mutate(type)}
-            className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+            className="btn btn-sm"
           >
             {SUGGESTIONS_COPY.acceptEdited}
           </button>
@@ -390,7 +390,7 @@ function SuggestionItem({
               type="button"
               disabled={busy}
               onClick={() => accept.mutate(suggestion.type)}
-              className="rounded border border-accent px-3 py-1 text-accent disabled:opacity-60"
+              className="btn btn-sm"
             >
               {SUGGESTIONS_COPY.accept} <span className="sr-only">{sentence}</span>
             </button>
