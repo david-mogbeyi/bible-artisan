@@ -915,6 +915,17 @@ Optional. With it on, signing in takes the password and a code from an authentic
 - **Losing both** the phone and the recovery codes locks the owner out, on purpose. An operator who is sure who is asking can delete their `user_two_step` row.
 - Turning it on or off is emailed, like a changed password.
 
+## Addendum (2026-12-28): Google sign-in
+
+Optional, beside the email and password. **It is off until `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` are set**, with `API_PUBLIC_URL` and `WEB_APP_URL` as public https addresses in production. The Google client's redirect URI is `<API_PUBLIC_URL>/v1/auth/google/callback`. Only `openid email` is asked for, and no Google token is kept.
+
+- **Flow.** OpenID Connect's server flow, written against `fetch`; a library would add little to one redirect and one request. The ID token comes straight from Google over TLS, so its claims are checked (issuer, audience, expiry, nonce) but not its signature, as OpenID Connect Core §3.1.3.7 allows.
+- **The trip to Google** is remembered in a sealed, HttpOnly, 10-minute cookie, not in a table. The callback needs that cookie and the matching `state`, so nobody can finish a sign-in in someone else's browser.
+- **Accounts are found by Google's id (`user.google_subject`), never by email.** An existing account with the same email is not signed in to or connected: whoever opened it may not own the address. The user signs in with a password, or sets one with an emailed code, and connects Google in Settings.
+- **Connecting and disconnecting need the password**, so an account always keeps a way in. A callback changes only the account that started it, and only while the browser is still signed in to it. Connecting is emailed.
+- **Choosing a new password with an emailed code disconnects Google**, unless that device was already signed in. Otherwise a stranger who opened the account first would keep a way in.
+- **Two-step sign-in turns it off for that account.** Google does not say whether it asked for a second step, so the user signs in with the password and a code.
+
 ## Notes
 
 - **TypeScript is pinned to 6.0.x, not 7.x.** TypeScript 7 is the native (Go) compiler, and `typescript-eslint` 8.x supports `<6.1`. Revisit when type-aware lint supports 7.

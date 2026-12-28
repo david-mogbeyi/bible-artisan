@@ -164,7 +164,7 @@ describe('loadEnv: email OTP and session settings', () => {
       STYTCH_PROJECT_ID: 'p',
       STYTCH_SECRET: 's',
     };
-    expect(() => loadEnv(production)).toThrow(/WEB_APP_URL: must be the https address/);
+    expect(() => loadEnv(production)).toThrow(/WEB_APP_URL: must be its public https address/);
   });
 
   it('has a two-step key in production only when one is set, and then of 32 bytes', () => {
@@ -182,6 +182,28 @@ describe('loadEnv: email OTP and session settings', () => {
       twoStepKey(loadEnv({ ...production, TWO_STEP_KEY: key.toString('base64') })),
     ).toStrictEqual(key);
     expect(() => loadEnv({ ...base, TWO_STEP_KEY: 'c2hvcnQ=' })).toThrow(/TWO_STEP_KEY/);
+  });
+
+  it('takes both Google credentials or neither, and public addresses with them in production', () => {
+    expect(() => loadEnv({ ...base, GOOGLE_CLIENT_ID: 'c' })).toThrow(/GOOGLE_CLIENT_SECRET/);
+    expect(() => loadEnv({ ...base, GOOGLE_CLIENT_SECRET: 's' })).toThrow(/GOOGLE_CLIENT_ID/);
+    const google = { ...base, GOOGLE_CLIENT_ID: 'c', GOOGLE_CLIENT_SECRET: 's' };
+    expect(loadEnv(google).API_PUBLIC_URL).toBe('http://localhost:4000');
+    const production = {
+      ...google,
+      NODE_ENV: 'production',
+      OTP_PROVIDER: 'stytch',
+      STYTCH_PROJECT_ID: 'p',
+      STYTCH_SECRET: 's',
+    };
+    expect(() => loadEnv(production)).toThrow(/WEB_APP_URL.*API_PUBLIC_URL/s);
+    expect(
+      loadEnv({
+        ...production,
+        WEB_APP_URL: 'https://app.example.test',
+        API_PUBLIC_URL: 'https://api.example.test/',
+      }).API_PUBLIC_URL,
+    ).toBe('https://api.example.test');
   });
 
   it('allows non-Secure cookies only outside production', () => {

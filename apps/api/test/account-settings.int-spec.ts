@@ -282,6 +282,7 @@ describe('account settings', () => {
       emailConfirmed: false,
       hasPassword: true,
       twoStep: { available: true, enabled: false, recoveryCodesLeft: 0 },
+      google: { available: false, connected: false },
       devices: [
         device('Firefox on Windows', false),
         device('Firefox on Windows', true),
@@ -321,6 +322,7 @@ describe('account settings', () => {
     expect((await call('get', '/v1/me/security', cookie)).body).toMatchObject({
       hasPassword: false,
       twoStep: { available: true, enabled: false, recoveryCodesLeft: 0 },
+      google: { available: false, connected: false },
     });
     const res = await call('put', '/v1/me/password', cookie, {
       currentPassword: PASSWORD,

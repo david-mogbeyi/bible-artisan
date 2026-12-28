@@ -32,6 +32,7 @@ import { User } from '../../database/models/user.model';
 import { UserPassword } from '../../database/models/user-password.model';
 import { AuthService } from './auth.service';
 import { CurrentSessionId, CurrentUserId } from './current-user.decorator';
+import { GOOGLE_CLIENT, type GoogleClient } from './google/google-client';
 import { PasswordAuthService } from './password-auth.service';
 import { clearSessionCookie } from './session-cookie';
 import { SessionService } from './session.service';
@@ -51,6 +52,7 @@ export class MeController {
     private readonly passwords: PasswordAuthService,
     private readonly sessions: SessionService,
     private readonly twoStep: TwoStepService,
+    @Inject(GOOGLE_CLIENT) private readonly google: GoogleClient | null,
     @Inject(ENV) private readonly env: Env,
   ) {}
 
@@ -85,6 +87,7 @@ export class MeController {
       emailConfirmed: user.authSubject !== null,
       hasPassword: passwords > 0,
       twoStep,
+      google: { available: this.google !== null, connected: user.googleSubject !== null },
       devices: sessions.map((session) => ({
         id: session.id,
         label: session.deviceLabel,

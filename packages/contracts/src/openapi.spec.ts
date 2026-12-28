@@ -199,6 +199,25 @@ describe('buildOpenApiDocument', () => {
           body('TwoStepProofRequest'),
         ),
       },
+      '/me/google/start': {
+        post: account(
+          ['/settings\\?google=connected', '404', ...PASSWORD_AGAIN],
+          {
+            200: {
+              description: 'Where to send the browser',
+              content: json('StartGoogleResponse'),
+            },
+          },
+          body('ConnectGoogleRequest'),
+        ),
+      },
+      '/me/google': {
+        delete: account(
+          PASSWORD_AGAIN,
+          { 204: { description: 'Disconnected' } },
+          body('DisconnectGoogleRequest'),
+        ),
+      },
       '/me/devices': {
         delete: account(['every device but this one'], { 204: { description: 'Signed out' } }),
       },
@@ -337,6 +356,39 @@ describe('buildOpenApiDocument', () => {
               },
               default: errorResponse,
             },
+          },
+        },
+        '/auth/options': {
+          get: {
+            description: 'Which ways to sign in there are besides an email and password.',
+            responses: {
+              200: {
+                description: 'The other ways to sign in',
+                content: { 'application/json': { schema: ref('SignInOptionsResponse') } },
+              },
+              default: errorResponse,
+            },
+          },
+        },
+        '/auth/google/start': {
+          get: {
+            description: expect.stringMatching(/redirects to Google. 404 when/),
+            parameters: [
+              { name: 'next', in: 'query', required: false, schema: { type: 'string' } },
+            ],
+            responses: { 302: { description: 'To Google' }, default: errorResponse },
+          },
+        },
+        '/auth/google/callback': {
+          get: {
+            description: expect.stringMatching(/only shares the email is never signed in to/),
+            parameters: ['state', 'code', 'error'].map((name) => ({
+              name,
+              in: 'query',
+              required: false,
+              schema: { type: 'string' },
+            })),
+            responses: { 302: { description: 'To the web app' }, default: errorResponse },
           },
         },
         '/auth/password/sign-in': {
@@ -1286,6 +1338,10 @@ describe('buildOpenApiDocument', () => {
       'EnableTwoStepRequest',
       'TwoStepProofRequest',
       'RecoveryCodesResponse',
+      'SignInOptionsResponse',
+      'ConnectGoogleRequest',
+      'StartGoogleResponse',
+      'DisconnectGoogleRequest',
       'PreferencesResponse',
       'UpdatePreferencesRequest',
       'ResolveReferenceRequest',

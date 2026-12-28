@@ -36,7 +36,13 @@ beforeEach(() => {
       const route = `${init?.method ?? 'GET'} ${input.slice(input.indexOf('/v1') + 3)}`;
       if (route === 'GET /me/security') {
         return Promise.resolve(
-          jsonResponse(200, { emailConfirmed, hasPassword, twoStep, devices: [] }),
+          jsonResponse(200, {
+            emailConfirmed,
+            hasPassword,
+            twoStep,
+            google: { available: false, connected: false },
+            devices: [],
+          }),
         );
       }
       sent.push([route, JSON.parse(init?.body as string) as unknown]);

@@ -42,6 +42,10 @@ export class User extends Model {
   @Column({ field: 'default_edition_id', type: DataType.UUID, allowNull: true })
   declare defaultEditionId: string | null;
 
+  /** Google's id for the Google account this user signs in with. */
+  @Column({ field: 'google_subject', type: DataType.TEXT, allowNull: true, unique: true })
+  declare googleSubject: string | null;
+
   /** Emails about a sign-in on a new device. */
   @Column({
     field: 'sign_in_emails',

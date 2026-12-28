@@ -4,6 +4,8 @@ import {
   changeEmailRequestSchema,
   changePasswordRequestSchema,
   confirmEmailRequestSchema,
+  connectGoogleRequestSchema,
+  disconnectGoogleRequestSchema,
   enableTwoStepRequestSchema,
   meResponseSchema,
   otpStartRequestSchema,
@@ -13,6 +15,8 @@ import {
   passwordSignUpRequestSchema,
   recoveryCodesResponseSchema,
   startEmailChangeRequestSchema,
+  signInOptionsResponseSchema,
+  startGoogleResponseSchema,
   startTwoStepRequestSchema,
   startTwoStepResponseSchema,
   twoStepProofRequestSchema,
@@ -388,7 +392,7 @@ function accountPaths(): Record<string, Record<string, unknown>> {
   return {
     '/me/security': {
       get: operation(
-        "Whether the account's email was ever confirmed with a code, whether it has a password, whether two-step sign-in is on, and the devices it is signed in on, most recently used first.",
+        "Whether the account's email was ever confirmed with a code, whether it has a password, whether two-step sign-in is on, whether a Google account is connected, and the devices it is signed in on, most recently used first.",
         { 200: jsonResponse('How the account signs in', 'AccountSecurityResponse') },
       ),
     },
@@ -458,6 +462,20 @@ function accountPaths(): Record<string, Record<string, unknown>> {
         `Replaces the recovery codes, given the password and a code; the old ones stop working. ${CODE_LIMIT} ${PASSWORD_AGAIN}`,
         { 200: jsonResponse('The new recovery codes', 'RecoveryCodesResponse') },
         { requestBody: jsonBody('TwoStepProofRequest') },
+      ),
+    },
+    '/me/google/start': {
+      post: operation(
+        `Starts connecting a Google account, and sets the cookie that ties the trip to this browser. Google sends the browser back to /settings?google=connected, or to a problem there. 404 when Google sign-in is not set up. ${PASSWORD_AGAIN}`,
+        { 200: jsonResponse('Where to send the browser', 'StartGoogleResponse') },
+        { requestBody: jsonBody('ConnectGoogleRequest') },
+      ),
+    },
+    '/me/google': {
+      delete: operation(
+        `Disconnects the Google account. The password is needed, so there is always a way in. ${PASSWORD_AGAIN}`,
+        { 204: { description: 'Disconnected' } },
+        { requestBody: jsonBody('DisconnectGoogleRequest') },
       ),
     },
     '/me/devices': {
@@ -559,6 +577,35 @@ function buildDocument(): OpenApiDocument {
             202: jsonResponse('Code sent', 'OtpStartResponse'),
             default: errorResponse,
           },
+        },
+      },
+      '/auth/options': {
+        get: {
+          description: 'Which ways to sign in there are besides an email and password.',
+          responses: {
+            200: jsonResponse('The other ways to sign in', 'SignInOptionsResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/auth/google/start': {
+        get: {
+          description:
+            'The browser visits this to sign in with Google. Sets a 10-minute cookie that ties the trip to this browser and redirects to Google. 404 when Google sign-in is not set up.',
+          parameters: [queryParam('next', false, { type: 'string' })],
+          responses: { 302: { description: 'To Google' }, default: errorResponse },
+        },
+      },
+      '/auth/google/callback': {
+        get: {
+          description:
+            'Google sends the browser back here. Signs in to the connected account, or makes one for a verified email that has none, sets the session cookie and redirects to the page asked for. Anything else redirects to /sign-in?problem= with the reason. An account that only shares the email is never signed in to.',
+          parameters: [
+            queryParam('state', false, { type: 'string' }),
+            queryParam('code', false, { type: 'string' }),
+            queryParam('error', false, { type: 'string' }),
+          ],
+          responses: { 302: { description: 'To the web app' }, default: errorResponse },
         },
       },
       '/auth/logout': {
@@ -1219,6 +1266,10 @@ function buildDocument(): OpenApiDocument {
         EnableTwoStepRequest: toSchema(enableTwoStepRequestSchema),
         TwoStepProofRequest: toSchema(twoStepProofRequestSchema),
         RecoveryCodesResponse: toSchema(recoveryCodesResponseSchema),
+        SignInOptionsResponse: toSchema(signInOptionsResponseSchema),
+        ConnectGoogleRequest: toSchema(connectGoogleRequestSchema),
+        StartGoogleResponse: toSchema(startGoogleResponseSchema),
+        DisconnectGoogleRequest: toSchema(disconnectGoogleRequestSchema),
         PreferencesResponse: toSchema(preferencesResponseSchema),
         UpdatePreferencesRequest: toSchema(updatePreferencesRequestSchema),
         ResolveReferenceRequest: toSchema(resolveReferenceRequestSchema),

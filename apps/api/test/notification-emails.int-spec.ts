@@ -19,6 +19,7 @@ import {
 } from '../src/modules/identity/email/email-sender';
 import { NotificationEmailDispatcher } from '../src/modules/identity/email/notification-email.dispatcher';
 import { NotificationEmailService } from '../src/modules/identity/email/notification-email.service';
+import { GoogleAuthService } from '../src/modules/identity/google/google-auth.service';
 import { StudyReminderService } from '../src/modules/study/reminders/study-reminder.service';
 import { createTestApp } from './app';
 import { codeAt, fromBase32 } from './support/authenticator';
@@ -196,6 +197,15 @@ describe('notification emails', () => {
       'Two-step sign-in is on',
     ]);
     expect(JSON.stringify(sent)).not.toContain(recoveryCodes[1]);
+  });
+
+  it('tells when a Google account was connected', async () => {
+    const alice = await account();
+    const identity = { subject: randomUUID(), email: newEmail(), emailVerified: true };
+    await app.get(GoogleAuthService).connect(alice.id, identity);
+    const sent = await delivered(alice.email);
+    expect(sent.map((m) => m.subject)).toStrictEqual(['Google sign-in was connected']);
+    expect(JSON.stringify(sent)).not.toContain(identity.email);
   });
 
   it('keeps an email that was refused for a later try, under the same key, for a day', async () => {

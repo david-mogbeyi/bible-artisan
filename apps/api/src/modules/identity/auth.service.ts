@@ -129,9 +129,13 @@ export class AuthService {
    * or, having signed in with emailed codes, never chose one. Whoever was signed in before may
    * have known the old password, so every session of the account ends; then a new one starts here.
    *
+   * A Google account someone else may have connected is disconnected too. The user can connect
+   * theirs again in Settings.
+   *
    * With two-step sign-in on, the emailed code alone must not sign anyone in: the token is null and
-   * the user signs in with the new password and a code. A device of the account that is still signed
-   * in went through that already, so it stays.
+   * the user signs in with the new password and a code.
+   *
+   * On a device still signed in to the account neither applies: its user got in already.
    */
   async resetPassword(
     challengeId: string,
@@ -160,8 +164,9 @@ export class AuthService {
       if (client.presentedToken) {
         await this.sessions.revoke(client.presentedToken, transaction, now);
       }
-      if (signedIn?.userId !== user.id && (await this.twoStep.isOn(user.id, transaction))) {
-        return { user, token: null };
+      if (signedIn?.userId !== user.id) {
+        await User.update({ googleSubject: null }, { where: { id: user.id }, transaction });
+        if (await this.twoStep.isOn(user.id, transaction)) return { user, token: null };
       }
       const { token } = await this.sessions.create(user.id, transaction, now, client.deviceLabel);
       return { user, token };

@@ -54,6 +54,15 @@ export function notificationText(
           `If you didn't, change your password now at ${webUrl}/settings.${help}`,
         ),
       };
+    case 'google_connected':
+      return {
+        subject: 'Google sign-in was connected',
+        text: paragraphs(
+          'A Google account can now sign in to your Bible Artisan account.',
+          "If you connected it, there's nothing to do.",
+          `If you didn't, choose a new password now with "Forgot password?" at ${webUrl}/sign-in. That disconnects it too.${help}`,
+        ),
+      };
     case 'new_sign_in':
       return {
         subject: 'New sign-in to Bible Artisan',
