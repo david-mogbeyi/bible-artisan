@@ -26,7 +26,7 @@ PRD section 26 fixes the architecture: a TypeScript modular monolith (NestJS) wi
 ## Deferred to tickets
 
 - OpenAPI generation, the error envelope, the idempotency/revision utilities, and the first domain migration: **BIB-9 / BIB-12**
-- Managed email OTP provider and session cookies: **BIB-10** (decided, see "Addendum: email OTP provider" below)
+- Managed email OTP provider and session cookies: **BIB-10** (decided, see "Addendum: email OTP provider" below; signing in moved to passwords, see "email and password sign-in")
 - Content-redacted structured logging and correlation IDs: **BIB-13**
 - The job runner in the worker: **BIB-39**
 - Bible corpus source, import, and immutability: **BIB-14** (decided, see its addendum below)
@@ -811,6 +811,26 @@ Branches become editable (PRD sections 8, 10, 12, 23, 24; FR-GRAPH-008/009). A b
 **Ownership and the BIB-33 seam.** Study keeps `ensureInitialBranch` (the only creator of the initial branch, unchanged) and `listBranches`. Graph starts every other branch and owns `study_branch_member`. `changeBranchMembers(m, branch, { add, remove }) → { addedNodeIds, removedNodeIds }` in `graph/branches.service.ts` is the single membership writer, callable inside any study mutation: every id must be a live node of the study (else 404), adding the root or a member and removing a non-member are no-ops, then one insert and one delete. It checks no revision and appends no event; the members route wraps it with the branch revision check, the event, and 422 `BRANCH_UNCHANGED` when the net change is empty. BIB-33's automatic membership calls the same function and decides for itself what an empty change means. Consequence of one-branch-per-root, accepted: a study whose first branch was started manually at a passage gets no automatic initial branch when its first question arrives; the user can start one there.
 
 **Web.** View options stay client-only in the BIB-28 store (`soloBranchId`, `collapsedBranchIds`) and in the one `visibility()`, so List View follows show-only and collapse automatically. Collapse hides a branch's members that belong to no other non-collapsed branch (roots always stay; a collapsed root says "+N hidden"); show-only intersects with type filters and focus. Arrange a branch reuses BIB-28's `arrange` with the root as anchor. Node detail's Branches group (checkboxes and "Start a branch here") is the keyboard path for membership.
+
+## Addendum (2026-12-28): email and password sign-in
+
+The user asked for an ordinary email and password sign-in. This replaces "Avoid building credential storage" and the emailed-code sign-in of PRD section 29 (FR-AUTH-001/002). Emailed codes stay for two things: choosing a new password and confirming an account deletion.
+
+**Routes (public, `no-store`).** `POST /v1/auth/password/sign-up`, `/sign-in` and `/reset` each answer with the user and a fresh `ba_session` cookie. `POST /v1/auth/otp/start` still emails the code that `/reset` and `DELETE /v1/me` take. `POST /v1/auth/otp/verify` is gone: a code alone no longer signs anyone in. Session rules (rotation, 7-day idle and 30-day absolute expiry, JSON-only, Origin check) are unchanged.
+
+**Storage.** `user_password` (PK `user_id`, cascading from `user`) holds a salted scrypt hash from `node:crypto` (N=2^16, r=8, p=2, about 64 MB; OWASP's guidance), so there is no new dependency. The cost is stored with each hash, so it can be raised later. It is a table of its own so that no read of `user` can carry a hash. Hashing never runs inside a transaction.
+
+**Rules.**
+
+- 8 to 128 characters, no other composition rule, never trimmed, NFKC-normalized before hashing.
+- A wrong password, an unknown email and an account without a password are one 422 `INVALID_CREDENTIALS`, after the same work. 422 like the code errors, because a 401 tells the web app that its session ended.
+- At most 10 tries per account in 15 minutes, counted in PostgreSQL before the password is checked, then 429 with `Retry-After`. Signing in or choosing a new password clears the count. Someone who knows the email can cause that wait on purpose; "Forgot password?" is the way past it.
+- Sign-up answers 422 `EMAIL_TAKEN` for any existing account, so it does reveal that an email is registered. Accepted for a private app, for a message the user can act on.
+- Sign-up does not prove the email is the user's. Choosing a new password does, and it ends every session of the account, so the owner of an email can always take back an account someone else opened with it.
+
+**Accounts from before.** They have no `user_password` row. Sign-up refuses them (otherwise knowing the email would be enough to take the account) and sign-in says to use "Forgot password?", which sets their first password and keeps the account and its studies.
+
+**Before a public launch:** limit sign-ups and codes per client address, which needs the hosting decision; there is no such limit today.
 
 ## Notes
 
