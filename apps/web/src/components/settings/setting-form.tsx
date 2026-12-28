@@ -19,6 +19,10 @@ const REFUSALS: Record<string, string> = {
   EMAIL_TAKEN: "There's already an account with that email.",
   TWO_STEP_INVALID:
     "That code isn't right, or was already used. Wait for the app to show a new one, then try again.",
+  TWO_STEP_ALREADY_ON:
+    'Two-step sign-in is already on. Cancel, then choose “Change two-step sign-in” to get new recovery codes.',
+  TWO_STEP_NOT_STARTED: 'This setup is out of date. Cancel, then start again.',
+  EMAIL_NOT_CONFIRMED: 'Confirm your email first.',
   OTP_INVALID: "That code isn't right. Check the latest email and try again.",
   OTP_EXPIRED: 'That code has expired or was already used. Send a new code.',
   OTP_ATTEMPTS_EXHAUSTED: 'Too many attempts for this code. Send a new code.',
@@ -41,7 +45,7 @@ export function Setting({
 }: {
   title: string;
   value: string;
-  action: { label: string; onClick: () => void } | null;
+  action: { label: string; onClick: () => void; disabled?: boolean } | null;
   children?: ReactNode;
 }) {
   return (
@@ -52,7 +56,14 @@ export function Setting({
           <p className="break-words text-muted">{value}</p>
         </div>
         {action ? (
-          <button type="button" className="btn btn-sm" onClick={action.onClick}>
+          <button
+            type="button"
+            className="btn btn-sm"
+            aria-disabled={action.disabled ? true : undefined}
+            onClick={() => {
+              if (!action.disabled) action.onClick();
+            }}
+          >
             {action.label}
           </button>
         ) : null}
@@ -124,7 +135,15 @@ export function SettingForm<T>({
         >
           {sending.isPending ? submit.busy : submit.idle}
         </button>
-        <button type="button" className="btn btn-sm" onClick={onCancel}>
+        <button
+          type="button"
+          // What was sent may be done already, and its answer is still needed.
+          aria-disabled={sending.isPending ? true : undefined}
+          className="btn btn-sm"
+          onClick={() => {
+            if (!sending.isPending) onCancel();
+          }}
+        >
           Cancel
         </button>
       </div>

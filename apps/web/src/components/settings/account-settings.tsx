@@ -44,6 +44,8 @@ export function AccountSettings({ me }: { me: MeResponse }) {
   const queryClient = useQueryClient();
   const security = useQuery({ queryKey: SECURITY_QUERY_KEY, queryFn: fetchSecurity });
   const [open, setOpen] = useState<Open>(null);
+  /** Recovery codes are on their way or on the page: nothing here may close them. */
+  const [held, setHeld] = useState(false);
   const [notice, setNotice] = useState('');
   const noticeRef = useRef<HTMLParagraphElement>(null);
 
@@ -54,6 +56,7 @@ export function AccountSettings({ me }: { me: MeResponse }) {
   /** The form is gone, and the focus was in it: it goes to the line that says what happened. */
   function done(message: string) {
     setOpen(null);
+    setHeld(false);
     setNotice(message);
     noticeRef.current?.focus();
     void queryClient.invalidateQueries({ queryKey: SECURITY_QUERY_KEY });
@@ -78,7 +81,11 @@ export function AccountSettings({ me }: { me: MeResponse }) {
       <Setting
         title="Email"
         value={me.email}
-        action={open === 'email' ? null : { label: 'Change email', onClick: () => show('email') }}
+        action={
+          open === 'email'
+            ? null
+            : { label: 'Change email', onClick: () => show('email'), disabled: held }
+        }
       >
         {unconfirmed && open !== 'confirm' && open !== 'email' ? (
           <div className="panel flex flex-wrap items-center justify-between gap-3 px-3 py-2">
@@ -124,6 +131,7 @@ export function AccountSettings({ me }: { me: MeResponse }) {
             : {
                 label: hasPassword ? 'Change password' : 'Choose a password',
                 onClick: () => show(hasPassword ? 'password' : 'forgot'),
+                disabled: held,
               }
         }
       >
@@ -150,6 +158,7 @@ export function AccountSettings({ me }: { me: MeResponse }) {
           emailConfirmed={!unconfirmed}
           open={open === 'two-step'}
           onOpen={() => show('two-step')}
+          onHold={setHeld}
           onCancel={cancel}
           onDone={done}
         />

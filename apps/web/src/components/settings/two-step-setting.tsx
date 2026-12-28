@@ -27,6 +27,8 @@ interface Props {
   open: boolean;
   onOpen: () => void;
   onCancel: () => void;
+  /** While true, recovery codes are on their way or showing, and must not be closed. */
+  onHold: (held: boolean) => void;
   /** Closes it and says what happened. */
   onDone: (message: string) => void;
 }
@@ -39,6 +41,7 @@ export function TwoStepSetting({
   open,
   onOpen,
   onCancel,
+  onHold,
   onDone,
 }: Props) {
   const left = status.recoveryCodesLeft;
@@ -65,36 +68,44 @@ export function TwoStepSetting({
     >
       {open ? (
         // Turned on while it is open, it goes on showing the recovery codes.
-        <Steps startedOn={status.enabled} onCancel={onCancel} onDone={onDone} />
+        <Steps startedOn={status.enabled} onCancel={onCancel} onHold={onHold} onDone={onDone} />
       ) : null}
     </Setting>
   );
 }
 
-function Steps({
-  startedOn,
-  onCancel,
-  onDone,
-}: {
-  startedOn: boolean;
-  onCancel: () => void;
-  onDone: (message: string) => void;
-}) {
+type StepProps = Pick<Props, 'onCancel' | 'onHold' | 'onDone'>;
+
+function Steps({ startedOn, ...props }: StepProps & { startedOn: boolean }) {
   const [wasOn] = useState(startedOn);
-  return wasOn ? (
-    <Change onCancel={onCancel} onDone={onDone} />
-  ) : (
-    <SetUp onCancel={onCancel} onDone={onDone} />
-  );
+  return wasOn ? <Change {...props} /> : <SetUp {...props} />;
+}
+
+/** Recovery codes are shown once, so from asking for them until they are saved nothing closes. */
+function useRecoveryCodes(onHold: (held: boolean) => void) {
+  const queryClient = useQueryClient();
+  const [codes, setCodes] = useState<string[] | null>(null);
+  async function receive(ask: Promise<{ recoveryCodes: string[] }>) {
+    onHold(true);
+    try {
+      setCodes((await ask).recoveryCodes);
+    } catch (error) {
+      onHold(false);
+      throw error;
+    } finally {
+      // Whether or not an answer arrived, the change may have been made.
+      void queryClient.invalidateQueries({ queryKey: SECURITY_QUERY_KEY });
+    }
+  }
+  return { codes, receive };
 }
 
 /** The password, then the app and its first code, then the recovery codes. */
-function SetUp({ onCancel, onDone }: { onCancel: () => void; onDone: (m: string) => void }) {
+function SetUp({ onCancel, onHold, onDone }: StepProps) {
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const queryClient = useQueryClient();
   const [started, setStarted] = useState<StartTwoStepResponse | null>(null);
-  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const { codes: recoveryCodes, receive } = useRecoveryCodes(onHold);
   const first = useFirstField();
 
   if (recoveryCodes) {
@@ -102,7 +113,7 @@ function SetUp({ onCancel, onDone }: { onCancel: () => void; onDone: (m: string)
       <RecoveryCodes
         codes={recoveryCodes}
         intro="Two-step sign-in is on. Save these recovery codes."
-        onSaved={() => onDone('Two-step sign-in is on.')}
+        onSaved={() => onDone('Two-step sign-in is on. Your other devices are signed out.')}
       />
     );
   }
@@ -113,18 +124,14 @@ function SetUp({ onCancel, onDone }: { onCancel: () => void; onDone: (m: string)
         label="Set up two-step sign-in"
         schema={enableTwoStepRequestSchema}
         values={{ code }}
-        send={async (body) => {
-          setRecoveryCodes((await enableTwoStep(body)).recoveryCodes);
-          // It is on from here, whether or not the codes below get saved.
-          void queryClient.invalidateQueries({ queryKey: SECURITY_QUERY_KEY });
-        }}
+        send={(body) => receive(enableTwoStep(body))}
         onCancel={onCancel}
         submit={{ idle: 'Turn on', busy: 'Turning on…' }}
       >
-        <p>
+        <Announced>
           Scan this with an authenticator app, such as Google Authenticator, 1Password or Apple
           Passwords.
-        </p>
+        </Announced>
         <QrCode text={started.uri} />
         <div>
           <p className="text-sm text-muted">Can&apos;t scan it? Type this key into the app:</p>
@@ -163,11 +170,11 @@ function SetUp({ onCancel, onDone }: { onCancel: () => void; onDone: (m: string)
 }
 
 /** With it on: the password and a code, for new recovery codes or to turn it off. */
-function Change({ onCancel, onDone }: { onCancel: () => void; onDone: (m: string) => void }) {
+function Change({ onCancel, onHold, onDone }: StepProps) {
   const [what, setWhat] = useState<'codes' | 'off'>('codes');
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const { codes: recoveryCodes, receive } = useRecoveryCodes(onHold);
   const first = useFirstField();
 
   if (recoveryCodes) {
@@ -185,7 +192,7 @@ function Change({ onCancel, onDone }: { onCancel: () => void; onDone: (m: string
       schema={twoStepProofRequestSchema}
       values={{ password, code }}
       send={async (body) => {
-        if (what === 'codes') setRecoveryCodes((await renewRecoveryCodes(body)).recoveryCodes);
+        if (what === 'codes') await receive(renewRecoveryCodes(body));
         else {
           await disableTwoStep(body);
           onDone('Two-step sign-in is off.');
@@ -277,6 +284,17 @@ function CodeField({
   );
 }
 
+/** Takes the focus when it appears: the form that was here is gone, and the focus was in it. */
+function Announced({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <p ref={ref} tabIndex={-1}>
+      {children}
+    </p>
+  );
+}
+
 /** Shown once: the server keeps only their hashes. */
 function RecoveryCodes({
   codes,
@@ -288,9 +306,6 @@ function RecoveryCodes({
   onSaved: () => void;
 }) {
   const [copied, setCopied] = useState('');
-  const heading = useRef<HTMLParagraphElement>(null);
-  // The form that was here is gone, and the focus was in it.
-  useEffect(() => heading.current?.focus(), []);
 
   async function copy() {
     try {
@@ -302,9 +317,9 @@ function RecoveryCodes({
   }
   return (
     <div className="flex max-w-[26rem] flex-col gap-4">
-      <p ref={heading} tabIndex={-1} className="font-medium">
-        {intro}
-      </p>
+      <Announced>
+        <strong className="font-medium">{intro}</strong>
+      </Announced>
       <p>
         Each one signs you in once if you don&apos;t have your phone. Without your phone or a code,
         you can&apos;t sign in. You won&apos;t see them again.
