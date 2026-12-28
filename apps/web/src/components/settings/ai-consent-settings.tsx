@@ -90,7 +90,8 @@ export function AiConsentSettings() {
           }
         />
       ) : null}
-      <p role="status" className="empty:hidden">
+      {/* Takes no room while empty, but stays there for a screen reader to announce from. */}
+      <p role="status" className="empty:sr-only">
         {notice}
       </p>
     </section>
