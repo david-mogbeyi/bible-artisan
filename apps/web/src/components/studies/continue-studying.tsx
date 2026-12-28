@@ -97,25 +97,21 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
         <Standing type="scripture" term="Last passage" empty={!resume.lastPassage}>
           {resume.lastPassage?.label}
         </Standing>
-        <Standing type="question" term="Question" empty={!resume.activeQuestion}>
-          {resume.activeQuestion ? (
-            <>
-              {resume.activeQuestion.text}{' '}
-              <span className="font-normal text-muted">
-                ({NODE_STATUS_NAMES[resume.activeQuestion.status]})
-              </span>
-            </>
-          ) : null}
+        <Standing
+          type="question"
+          term="Question"
+          empty={!resume.activeQuestion}
+          status={resume.activeQuestion?.status}
+        >
+          {resume.activeQuestion?.text}
         </Standing>
-        <Standing type="conclusion" term="Latest conclusion" empty={!resume.recentConclusion}>
-          {resume.recentConclusion ? (
-            <>
-              {resume.recentConclusion.text}{' '}
-              <span className="font-normal text-muted">
-                ({NODE_STATUS_NAMES[resume.recentConclusion.status]})
-              </span>
-            </>
-          ) : null}
+        <Standing
+          type="conclusion"
+          term="Latest conclusion"
+          empty={!resume.recentConclusion}
+          status={resume.recentConclusion?.status}
+        >
+          {resume.recentConclusion?.text}
         </Standing>
       </dl>
       <dl className="flex flex-col gap-4">
@@ -167,11 +163,13 @@ function Standing({
   type,
   term,
   empty,
+  status,
   children,
 }: {
   type: StudyNodeType;
   term: string;
   empty: boolean;
+  status?: keyof typeof NODE_STATUS_NAMES | undefined;
   children: ReactNode;
 }) {
   return (
@@ -184,8 +182,19 @@ function Standing({
         />
         {term}
       </dt>
-      <dd className="line-clamp-4 leading-snug font-bold break-words">
-        {empty ? <span className="font-normal text-muted">None yet</span> : children}
+      <dd className="leading-snug font-bold break-words">
+        {empty ? (
+          <span className="font-normal text-muted">None yet</span>
+        ) : (
+          <span className="line-clamp-4">{children}</span>
+        )}
+        {/* Outside the clamped words, so a long text never hides it. */}
+        {status ? (
+          <>
+            {' '}
+            <span className="font-normal text-muted">({NODE_STATUS_NAMES[status]})</span>
+          </>
+        ) : null}
       </dd>
     </div>
   );
