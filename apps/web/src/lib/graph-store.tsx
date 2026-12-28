@@ -3,7 +3,7 @@
 import type { StudyNodeType, Viewport } from '@bible-artisan/contracts';
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { createStore, type StoreApi, useStore } from 'zustand';
-import type { FocusOption, Positions, XY } from './graph-view';
+import type { FocusOption, HidingChoices, Positions, XY } from './graph-view';
 import {
   EMPTY_HISTORY,
   pushSelection,
@@ -93,8 +93,8 @@ export interface GraphViewState {
   /** Shows only this branch (null: every branch). Only one at a time. */
   setSoloBranch: (branchId: string | null) => void;
   toggleCollapsed: (branchId: string) => void;
-  /** Turns off whatever could hide an item of this type; false when nothing did. */
-  reveal: (type: StudyNodeType) => boolean;
+  /** Takes the choices without those that hid an item the user asked for (`withoutHiding`). */
+  reveal: (choices: HidingChoices) => void;
   /** Drops show-only and collapsed ids that are no longer branches of the snapshot. */
   keepBranches: (branchIds: readonly string[]) => void;
   /**
@@ -186,16 +186,7 @@ export function createGraphViewStore(
           ? collapsedBranchIds.filter((id) => id !== branchId)
           : [...collapsedBranchIds, branchId],
       })),
-    reveal: (type) => {
-      const { hiddenTypes, soloBranchId, collapsedBranchIds } = get();
-      if (!hiddenTypes.has(type) && soloBranchId === null && collapsedBranchIds.length === 0) {
-        return false;
-      }
-      const next = new Set(hiddenTypes);
-      next.delete(type);
-      set({ hiddenTypes: next, soloBranchId: null, collapsedBranchIds: [] });
-      return true;
-    },
+    reveal: (choices) => set(choices),
     keepBranches: (branchIds) => {
       const { soloBranchId, collapsedBranchIds } = get();
       const live = new Set(branchIds);

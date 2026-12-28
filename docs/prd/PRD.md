@@ -52,22 +52,22 @@ Do not assume a denomination, level of theological education, or acceptance of A
 
 # **5. Jobs To Be Done**
 
-- When a phrase raises a question, create an investigation anchored to the selected text without leaving the reader.
-- When I follow another passage, remember the question and prior location that motivated the visit.
-- When passages suggest a finding, record my interpretation separately from Scripture text and external commentary.
-- When new evidence challenges a conclusion, revise it while preserving the previous statement and its rationale.
-- When I return later, recover the active question, last meaningful location, and unresolved branches.
-- When I ask how I reached a conclusion, inspect the recorded evidence and visits without invented transitions.
+  - When a phrase raises a question, create an investigation anchored to the selected text without leaving the reader.
+  - When I follow another passage, remember the question and prior location that motivated the visit.
+  - When passages suggest a finding, record my interpretation separately from Scripture text and external commentary.
+  - When new evidence challenges a conclusion, revise it while preserving the previous statement and its rationale.
+  - When I return later, recover the active question, last meaningful location, and unresolved branches.
+  - When I ask how I reached a conclusion, inspect the recorded evidence and visits without invented transitions.
 
 # **6. Product Principles**
 
-- Preserve thought with minimal interruption. Capture navigation automatically; do not automatically interpret its theological meaning.
-- Keep users in control. Acceptance, establishment, revision, and abandonment require an explicit user action.
-- Separate provenance from certainty. Authorship, source, adoption, and epistemic status are independent fields.
-- Make uncertainty visible. AI suggestions and summaries carry labels and evidence links; disputed interpretations remain qualified.
-- Keep the reader usable without AI. Creation, notes, graph operations, search, and resumption work when AI is disabled or unavailable.
-- Prefer reversible actions. Archive and soft delete before permanent removal; undo creates compensating events rather than rewriting history.
-- Build a simple core. Relational nodes and edges, append-oriented events, bounded AI context, and one modular backend.
+  - Preserve thought with minimal interruption. Capture navigation automatically; do not automatically interpret its theological meaning.
+  - Keep users in control. Acceptance, establishment, revision, and abandonment require an explicit user action.
+  - Separate provenance from certainty. Authorship, source, adoption, and epistemic status are independent fields.
+  - Make uncertainty visible. AI suggestions and summaries carry labels and evidence links; disputed interpretations remain qualified.
+  - Keep the reader usable without AI. Creation, notes, graph operations, search, and resumption work when AI is disabled or unavailable.
+  - Prefer reversible actions. Archive and soft delete before permanent removal; undo creates compensating events rather than rewriting history.
+  - Build a simple core. Relational nodes and edges, append-oriented events, bounded AI context, and one modular backend.
 
 # **7. Scope**
 
@@ -611,11 +611,11 @@ Study creation request:
 
 {
 
-"title": "Conscience and the Holy Spirit",
+  "title": "Conscience and the Holy Spirit",
 
-"startingPassage": {"input": "Rom 9:1", "editionId": "webp-v1"},
+  "startingPassage": {"input": "Rom 9:1", "editionId": "webp-v1"},
 
-"mainQuestion": "What is conscience?"
+  "mainQuestion": "What is conscience?"
 
 }
 
@@ -625,15 +625,15 @@ Add Scripture request:
 
 {
 
-"type": "scripture",
+  "type": "scripture",
 
-"referenceId": "ref-rom-8-16",
+  "referenceId": "ref-rom-8-16",
 
-"editionId": "webp-v1",
+  "editionId": "webp-v1",
 
-"duplicatePolicy": "focus\_existing",
+  "duplicatePolicy": "focus\_existing",
 
-"navigation": {
+  "navigation": {
 
     "fromNodeId": "node-rom-9-1",
 
@@ -641,11 +641,11 @@ Add Scripture request:
 
     "parentVisitEventId": "event-previous"
 
-},
+  },
 
-"expectedStudyRevision": 12,
+  "expectedStudyRevision": 12,
 
-"clientMutationId": "uuid-client-operation"
+  "clientMutationId": "uuid-client-operation"
 
 }
 
@@ -807,18 +807,18 @@ Release gate: zero fabricated references displayed, zero unauthorized status cha
 
 MVP is complete only when the sixteen core capabilities in section 7 pass their requirements, the following integrated scenarios pass, rights/privacy gates are satisfied, and performance/accessibility evidence is recorded.
 
-- Given a new authenticated user, when they create the conscience study and navigate its passages, then graph structure and chronological visits remain distinct and reload correctly.
-- Given twenty or more visited passages, when the user revisits an existing exact Scripture range, then canonical graph deduplication and separate visit chronology both hold.
-- Given a supported conclusion, when evidence is challenged and the user revises it, then earlier versions and their evidence remain inspectable.
-- Given an AI suggestion, when accepted or rejected, then only explicit acceptance changes canonical content and provenance remains visible.
-- Given stale or invalid AI output, when rendered, then it cannot overwrite a current valid summary or be displayed as a user-established finding.
-- Given a closed browser and later return, when Resume is clicked, then saved question/branch/passage restore within one action even without AI.
-- Given connection loss during notes editing, when connectivity returns, then queued valid edits sync once and conflicts preserve the local draft.
-- Given another user's ID, when any private API/export/job is accessed, then access is refused with no content exposure.
-- Given desktop and phone users, when they read/capture/review, then the supported workflow is usable; phone users are not required to drag graph nodes.
-- Given a keyboard or screen-reader user, when they complete the core study workflow, then list-based node/edge operations provide equivalent information.
-- Given a study export and account deletion, when completed, then versioned provenance is portable and private-data retention follows the stated policy.
-- Given the launch corpus and AI provider settings, when release is reviewed, then content rights, attribution, consent text, and contracted provider handling are verified.
+  - Given a new authenticated user, when they create the conscience study and navigate its passages, then graph structure and chronological visits remain distinct and reload correctly.
+  - Given twenty or more visited passages, when the user revisits an existing exact Scripture range, then canonical graph deduplication and separate visit chronology both hold.
+  - Given a supported conclusion, when evidence is challenged and the user revises it, then earlier versions and their evidence remain inspectable.
+  - Given an AI suggestion, when accepted or rejected, then only explicit acceptance changes canonical content and provenance remains visible.
+  - Given stale or invalid AI output, when rendered, then it cannot overwrite a current valid summary or be displayed as a user-established finding.
+  - Given a closed browser and later return, when Resume is clicked, then saved question/branch/passage restore within one action even without AI.
+  - Given connection loss during notes editing, when connectivity returns, then queued valid edits sync once and conflicts preserve the local draft.
+  - Given another user's ID, when any private API/export/job is accessed, then access is refused with no content exposure.
+  - Given desktop and phone users, when they read/capture/review, then the supported workflow is usable; phone users are not required to drag graph nodes.
+  - Given a keyboard or screen-reader user, when they complete the core study workflow, then list-based node/edge operations provide equivalent information.
+  - Given a study export and account deletion, when completed, then versioned provenance is portable and private-data retention follows the stated policy.
+  - Given the launch corpus and AI provider settings, when release is reviewed, then content rights, attribution, consent text, and contracted provider handling are verified.
 
 The launch review records unresolved blockers and measured NFR results. No critical authorization, data-loss, agency, or fabricated-citation defect is acceptable. AI can remain disabled for a core-product pilot only if clearly labeled; that pilot does not count as the full AI-enabled MVP acceptance.
 

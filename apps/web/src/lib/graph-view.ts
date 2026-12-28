@@ -494,6 +494,43 @@ export function visibility(graph: GraphContent, options: ViewOptions): Visibilit
   };
 }
 
+/** The choices that can hide an item, apart from focus. */
+export interface HidingChoices {
+  hiddenTypes: ReadonlySet<StudyNodeType>;
+  soloBranchId: string | null;
+  collapsedBranchIds: string[];
+}
+
+/**
+ * The same choices without those that hide `nodeId`, or null when none of them does. Every other
+ * choice stays as the user made it.
+ */
+export function withoutHiding(
+  graph: GraphContent,
+  choices: HidingChoices,
+  nodeId: string,
+): HidingChoices | null {
+  const type = graph.nodes.find((node) => node.id === nodeId)?.type;
+  if (!type) return null;
+  const { hiddenTypes, soloBranchId, collapsedBranchIds } = choices;
+  const solo = graph.branches.find((branch) => branch.id === soloBranchId);
+  const outside = solo !== undefined && !branchNodeIds(solo).includes(nodeId);
+  const collapsed = collapse(graph.branches, collapsedBranchIds).hidden.has(nodeId);
+  if (!hiddenTypes.has(type) && !outside && !collapsed) return null;
+  const holding = new Set(
+    graph.branches
+      .filter((branch) => branch.memberNodeIds.includes(nodeId))
+      .map((branch) => branch.id),
+  );
+  return {
+    hiddenTypes: new Set([...hiddenTypes].filter((hidden) => hidden !== type)),
+    soloBranchId: outside ? null : soloBranchId,
+    collapsedBranchIds: collapsed
+      ? collapsedBranchIds.filter((id) => !holding.has(id))
+      : collapsedBranchIds,
+  };
+}
+
 /**
  * "Showing 40 of 52 nodes · 5 outside Branch: … · 8 hidden by filters · 3 in collapsed branches ·
  * 4 hidden by focus · 9 more nearby". `soloLabel` names the branch shown alone, if any.

@@ -61,6 +61,7 @@ import {
   toFlowNodes,
   visibility,
   visibilityText,
+  withoutHiding,
   type XY,
 } from '@/lib/graph-view';
 import { prefersReducedMotion } from '@/lib/motion';
@@ -487,14 +488,10 @@ function GraphCanvas({
 
   // A node picked in the Nodes list is brought into view on the canvas: only when the selection
   // changes, so the latest positions are read through a ref rather than being a dependency.
-  const types = useMemo(
-    () => new Map(graph.nodes.map((node) => [node.id, node.type])),
-    [graph.nodes],
-  );
-  const placement = useRef({ positions, types, visible: view.visible });
+  const placement = useRef({ positions, content, visible: view.visible });
   useEffect(() => {
-    placement.current = { positions, types, visible: view.visible };
-  }, [positions, types, view.visible]);
+    placement.current = { positions, content, visible: view.visible };
+  }, [content, positions, view.visible]);
 
   /**
    * Fits the canvas to what it shows (BIB-52): every shown node, or, when they can't all fit at
@@ -647,14 +644,20 @@ function GraphCanvas({
     const position = id ? placement.current.positions[id] : undefined;
     if (!id || !position) return;
     if (!placement.current.visible.has(id)) {
-      // A step or list pick that focus is hiding: focus on it instead (which fits the canvas).
-      const { focus: focused } = store.getState();
-      if (focused) store.getState().setFocus({ nodeId: id, depth: FOCUS_DEPTH });
+      const current = store.getState();
+      // In focus: focus on the step or list pick instead. That always shows it, whatever else is
+      // filtered, and fits the canvas.
+      if (current.focus) {
+        current.setFocus({ nodeId: id, depth: FOCUS_DEPTH });
+        return;
+      }
       // A step that a filter or a branch choice is hiding: show it, and say so.
       if (selectionSource !== 'graph') return;
-      const type = placement.current.types.get(id);
-      if (type && store.getState().reveal(type)) setAnnouncement(GRAPH_COPY.revealed);
-      if (focused) return;
+      const choices = withoutHiding(placement.current.content, current, id);
+      if (choices) {
+        current.reveal(choices);
+        setAnnouncement(GRAPH_COPY.revealed);
+      }
     }
     lookAt(id);
   }, [lookAt, selectedNodeIds, selectionSource, store]);

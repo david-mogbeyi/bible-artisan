@@ -14,6 +14,7 @@ import {
   toStored,
   visibility,
   visibilityText,
+  withoutHiding,
 } from './graph-view';
 import { GRID_X, GRID_Y } from './scene';
 
@@ -251,6 +252,38 @@ describe('visibility', () => {
       hiddenByFocus: 1,
       nearby: 1,
     });
+  });
+
+  it('drops only the choices that hide the item asked for', () => {
+    const branch = (n: number, root: number, members: number[]) => ({
+      id: id(700 + n),
+      rootNodeId: id(root),
+      memberNodeIds: members.map(id),
+      revision: 1,
+      createdAt: '2026-10-02T09:00:00.000Z',
+    });
+    const branched = { ...g, branches: [branch(1, 1, [2, 3]), branch(2, 4, [5])] };
+    const choices = {
+      hiddenTypes: new Set<StudyNodeType>(['source', 'scripture']),
+      soloBranchId: null,
+      collapsedBranchIds: [id(701), id(702)],
+    };
+    // 1 is a root: nothing hides it.
+    expect(withoutHiding(branched, choices, id(1))).toBeNull();
+    // 6 is only filtered by type; both branches stay collapsed.
+    expect(withoutHiding(branched, choices, id(6))).toStrictEqual({
+      ...choices,
+      hiddenTypes: new Set(['scripture']),
+    });
+    // 5 is only in the second branch; the filters stay.
+    expect(withoutHiding(branched, choices, id(5))).toStrictEqual({
+      ...choices,
+      collapsedBranchIds: [id(701)],
+    });
+    // Outside the branch shown alone.
+    const solo = { hiddenTypes: NONE, soloBranchId: id(701), collapsedBranchIds: [] };
+    expect(withoutHiding(branched, solo, id(3))).toBeNull();
+    expect(withoutHiding(branched, solo, id(5))).toStrictEqual({ ...solo, soloBranchId: null });
   });
 
   it('keeps the focused node visible even when its type is filtered', () => {

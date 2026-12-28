@@ -120,46 +120,67 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
   const keepOthers = useCallback(async () => {
     if (keepingOthers.current || Object.keys(others.current).length === 0) return;
     keepingOthers.current = true;
-    /** The snapshot the next request is based on; null when it must be read (again). */
-    let known: GraphResponse | null = null;
+    // The user's own moves always go first; the save that takes them starts this again.
+    const userIsMoving = () => inFlight.current || store.getState().pendingIds.size > 0;
+    /**
+     * What the server last said, kept apart from the shared graph cache: other saves raise the
+     * cache's revision without refreshing its positions. Based on this alone, any write this has
+     * not seen (another tab's, or a view-state save) answers 409, and the graph is read again.
+     */
+    interface Known {
+      revision: number;
+      live: Set<string>;
+      placed: Set<string>;
+    }
+    let known: Known | null = null;
     let conflicts = 0;
-    const step = async (): Promise<'more' | 'done'> => {
-      const cached = queryClient.getQueryData<GraphResponse>(graphQueryKey(studyId));
-      const graph: GraphResponse =
-        known && cached && cached.viewRevision === viewRevision() ? cached : await refetchGraph();
-      known = graph;
-      const live = new Set(graph.nodes.map((node) => node.id));
-      const placed = new Set(graph.positions.map((p) => p.nodeId));
-      const { localPositions } = store.getState();
-      const positions = Object.entries(others.current)
-        .filter(([id]) => live.has(id) && !placed.has(id) && !localPositions[id])
-        .slice(0, MAX_POSITIONS_PER_REQUEST)
-        .map(([nodeId, at]) => ({ nodeId, ...toStored(at) }));
-      if (positions.length === 0) return 'done';
-      const saved = await savePositions(
-        studyId,
-        { expectedRevision: graph.viewRevision, positions },
-        crypto.randomUUID(),
-      );
-      acknowledge(saved.viewRevision, positions);
-      return 'more';
-    };
     try {
       for (;;) {
-        try {
-          // One request at a time in the study's view lane, so the user's next move isn't held up.
-          if ((await inViewLane(studyId, step)) === 'done') break;
-        } catch (error) {
-          known = null;
-          conflicts += 1;
-          if (!(error instanceof ApiError) || error.status !== 409 || conflicts > 2) return;
+        if (userIsMoving()) return;
+        if (!known) {
+          // Read outside the view lane: nothing the user does waits for it.
+          const graph = await refetchGraph();
+          known = {
+            revision: graph.viewRevision,
+            live: new Set(graph.nodes.map((node) => node.id)),
+            placed: new Set(graph.positions.map((p) => p.nodeId)),
+          };
         }
+        const { revision, live, placed }: Known = known;
+        const saved = await inViewLane(studyId, async () => {
+          if (userIsMoving()) return 'later' as const;
+          const { localPositions } = store.getState();
+          const positions = Object.entries(others.current)
+            .filter(([id]) => live.has(id) && !placed.has(id) && !localPositions[id])
+            .slice(0, MAX_POSITIONS_PER_REQUEST)
+            .map(([nodeId, at]) => ({ nodeId, ...toStored(at) }));
+          if (positions.length === 0) return 'done' as const;
+          const response = await savePositions(
+            studyId,
+            { expectedRevision: revision, positions },
+            crypto.randomUUID(),
+          );
+          acknowledge(response.viewRevision, positions);
+          return { revision: response.viewRevision, ids: positions.map((p) => p.nodeId) };
+        }).catch((error: unknown) => {
+          conflicts += 1;
+          if (!(error instanceof ApiError) || error.status !== 409 || conflicts > 2) throw error;
+          return 'stale' as const;
+        });
+        if (saved === 'later') return;
+        if (saved === 'done') break;
+        known =
+          saved === 'stale'
+            ? null
+            : { revision: saved.revision, live, placed: new Set([...placed, ...saved.ids]) };
       }
       others.current = {};
+    } catch {
+      // A convenience: nothing is said, and the next move tries again.
     } finally {
       keepingOthers.current = false;
     }
-  }, [acknowledge, queryClient, refetchGraph, store, studyId, viewRevision]);
+  }, [acknowledge, refetchGraph, store, studyId]);
 
   // `flush` and `send` call each other; a ref breaks the cycle without re-creating either.
   const flushRef = useRef<(options?: SendOptions) => Promise<void>>(async () => {});

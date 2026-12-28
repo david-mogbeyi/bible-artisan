@@ -609,7 +609,10 @@ function AskQuestion({
   // A half-written question survives moving to another step; it is linked to the step it is sent from.
   const unsaved = open && text.trim() !== '';
   useUnsavedWork(unsaved);
-  useEffect(() => onUnsavedChange?.(unsaved), [onUnsavedChange, unsaved]);
+  useEffect(() => {
+    onUnsavedChange?.(unsaved);
+    return () => onUnsavedChange?.(false);
+  }, [onUnsavedChange, unsaved]);
 
   useEffect(() => {
     if (open) input.current?.focus();
