@@ -845,6 +845,8 @@ The user asked for the usual account settings: changing the password and the ema
 - **`DELETE /v1/me/devices` and `/v1/me/devices/{deviceId}`** end sessions. `auth_session.device_label` is a name built from a fixed list ("Chrome on Mac"); the User-Agent is not stored.
 - A wrong password on any of these counts towards the same limit as signing in.
 
+**Preferences.** `GET` and `PUT /v1/me/preferences` hold the display name, time zone, Scripture text size and the translation the Bible opens in. They are columns on `user`, one per choice, saved together under `preferences_revision`. A null time zone means the browser's, so times stay right when the user travels; the `UTC` every account used to be given meant nothing was chosen, and became null. The web app asks for them alongside the session and waits for both, so no page opens in one translation or size and then changes. If they can't be loaded it opens with the defaults.
+
 ## Notes
 
 - **TypeScript is pinned to 6.0.x, not 7.x.** TypeScript 7 is the native (Go) compiler, and `typescript-eslint` 8.x supports `<6.1`. Revisit when type-aware lint supports 7.
