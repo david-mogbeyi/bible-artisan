@@ -1,3 +1,4 @@
+import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { resetSaveStatus, trackWrite } from '@/lib/save-status';
@@ -8,7 +9,10 @@ import { jsonResponse, renderWithQuery } from '@/test/render';
 import { AppShell } from './app-shell';
 
 let pathname: string;
-vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+vi.mock('next/navigation', () => ({
+  usePathname: () => pathname,
+  useRouter: () => ({ replace: vi.fn() }),
+}));
 
 const ME = {
   id: '0b7c0a8e-5d7b-4c1e-9a3f-2f7e1c9d4b60',
@@ -115,12 +119,15 @@ describe('AppShell', () => {
       'page',
     );
     expect(within(nav).getByRole('link', { name: 'New study' })).toBeTruthy();
+    expect(within(nav).getByRole('button', { name: 'Sign out' })).toBeTruthy();
     // Going somewhere closes it.
     pathname = '/settings';
     view.rerender(
-      <AppShell me={ME}>
-        <main />
-      </AppShell>,
+      <QueryClientProvider client={view.queryClient}>
+        <AppShell me={ME}>
+          <main />
+        </AppShell>
+      </QueryClientProvider>,
     );
     expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
   });

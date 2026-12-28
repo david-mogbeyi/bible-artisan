@@ -21,6 +21,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { type ReactNode, useId, useState, useSyncExternalStore } from 'react';
 import { StudyFolder } from '@/components/scene/study-folder';
+import { SignOut } from '@/components/sign-out';
 import { showItem } from '@/lib/show-item';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { studyNodeHref } from '@/lib/nodes';
@@ -128,8 +129,8 @@ function SaveIndicator() {
 
 /**
  * The signed-in frame around every page (docs/design/design-system.md): one navy spine on the left
- * with everything you can go to (New study, the places, on wide screens your studies) and whether
- * work is saved. Below 900 px it is a bar across the top with the places behind Menu. Pages keep
+ * with everything you can go to (New study, the places, on wide screens your studies), whether work
+ * is saved, and Sign out. Below 900 px it is a bar across the top with the places behind Menu. Pages keep
  * their own <main>; the skip link jumps to it.
  */
 export function AppShell({ me, children }: { me: MeResponse; children: ReactNode }) {
@@ -183,12 +184,15 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
           </nav>
         </div>
         {sidebar ? <StudiesSidebar pathname={pathname ?? ''} /> : null}
-        <p
-          className="shell-account truncate px-3 text-xs text-on-binding-muted max-[1239px]:hidden"
-          title={me.email}
-        >
-          {me.email}
-        </p>
+        <div className="shell-account border-t border-binding-line pt-3 max-[899px]:hidden">
+          <p
+            className="truncate px-3 pb-1 text-[13px] text-on-binding-muted max-[1239px]:hidden"
+            title={me.email}
+          >
+            {me.email}
+          </p>
+          <SignOut accountId={me.id} />
+        </div>
         {open ? (
           <nav
             id={menuId}
@@ -199,6 +203,9 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
               <NavLinks onNavigate={() => setOpenOn(null)} />
             </ul>
             <NewStudyLink />
+            <div className="border-t border-binding-line pt-2">
+              <SignOut accountId={me.id} />
+            </div>
           </nav>
         ) : null}
       </div>
@@ -233,7 +240,7 @@ function StudiesSidebar({ pathname }: { pathname: string }) {
   return (
     <aside
       aria-labelledby={headingId}
-      className="flex flex-col gap-1.5 border-t border-binding-line pt-3.5"
+      className="shell-studies flex flex-col gap-1.5 border-t border-binding-line pt-3.5"
     >
       <h2
         id={headingId}

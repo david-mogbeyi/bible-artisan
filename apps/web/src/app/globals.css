@@ -500,6 +500,15 @@ body {
     .shell-spine {
       inline-size: 264px;
     }
+    /* A long list scrolls by itself, so what is saved and Sign out stay in sight. The negative
+       margin keeps the ribbon at the binding's edge. */
+    .shell-studies {
+      flex: 1 1 auto;
+      min-block-size: 9rem;
+      margin-inline: -0.75rem;
+      overflow-y: auto;
+      padding-inline: 0.75rem;
+    }
   }
 
   /* The study workspace: the sheet (title, scene, path) and the side panel. From 900 px both fill

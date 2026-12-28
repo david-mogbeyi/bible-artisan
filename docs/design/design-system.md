@@ -76,8 +76,9 @@ Pages other than the study are one centred column of cards, up to 62rem wide.
 
 From 900px the spine stands on the left with each place as an icon over its name, and the study fills the
 rest of the window: the sheet with the scene, and a side panel of tabs, each an icon over a word. From
-1240px the spine is wide enough for Bible search and the list of studies. Below 900px the spine is a bar
-across the top with the places behind Menu, and everything stacks in one column.
+1240px the spine is wide enough for Bible search and the list of studies, which scrolls by itself. Sign out
+is always at the foot of the spine. Below 900px the spine is a bar across the top with the places and Sign
+out behind Menu, and everything stacks in one column.
 Nothing scrolls sideways at 320px or at 200% text.
 
 ## Words
