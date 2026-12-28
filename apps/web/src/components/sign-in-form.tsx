@@ -388,7 +388,7 @@ export function SignInForm() {
         {mode === 'sign-in' || mode === 'sign-up' ? (
           <p className="text-sm text-muted">
             Your studies stay private.{' '}
-            <Link href="/privacy" className="text-link underline">
+            <Link href="/privacy" className="link">
               About and privacy
             </Link>
           </p>
