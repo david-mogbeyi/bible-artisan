@@ -238,7 +238,7 @@ function StepContent({
       {detail.isError ? (
         <p role="alert" className="flex flex-wrap items-center gap-2 text-sm">
           {STEP_COPY.loadFailed}
-          <button type="button" onClick={() => void detail.refetch()} className="underline">
+          <button type="button" onClick={() => void detail.refetch()} className="link">
             Retry
           </button>
         </p>
@@ -348,7 +348,7 @@ function PassageCard({ study, referenceId }: { study: StudyResponse; referenceId
     return (
       <p role="alert" className="flex flex-wrap items-center gap-2 text-sm">
         Couldn&apos;t load the passage.
-        <button type="button" onClick={() => void passage.refetch()} className="underline">
+        <button type="button" onClick={() => void passage.refetch()} className="link">
           Retry
         </button>
       </p>
@@ -452,7 +452,7 @@ function StepNotes({
           <button
             type="button"
             onClick={() => onOpenNote(note.id)}
-            className="mt-1 text-[13px] text-link underline"
+            className="link mt-1 text-[13px]"
           >
             Open this note
           </button>

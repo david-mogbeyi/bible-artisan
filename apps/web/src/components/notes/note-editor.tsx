@@ -325,7 +325,7 @@ const NOTE_EXTENSIONS = [
 ];
 
 const EDITOR_CLASS =
-  'min-h-40 rounded-control border border-line-strong bg-raise p-3 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:pl-3 [&_a]:underline';
+  'min-h-40 rounded-control border border-line-strong bg-raise p-3 [&_h1]:text-2xl [&_h2]:text-xl [&_h3]:text-lg [&_ul]:list-disc [&_ol]:list-decimal [&_ul]:pl-6 [&_ol]:pl-6 [&_blockquote]:border-l-4 [&_blockquote]:pl-3 [&_a]:underline [&_a]:decoration-link/60 [&_a]:decoration-1';
 
 /** Pasted content with every text run cleaned (`cleanNoteText`); empty runs dropped. */
 function cleanFragment(fragment: Fragment): Fragment {
@@ -1092,7 +1092,7 @@ export function NoteEditor({
           {stateText(state)}
         </p>
         {state.kind === 'failed' ? (
-          <button type="button" onClick={() => saver.flush()} className="text-link underline">
+          <button type="button" onClick={() => saver.flush()} className="link">
             Retry
           </button>
         ) : null}
@@ -1102,26 +1102,22 @@ export function NoteEditor({
               href={`/sign-in?next=${encodeURIComponent('/studies')}`}
               target="_blank"
               rel="noopener"
-              className="text-link underline"
+              className="link"
             >
               Sign in again (opens a new tab)
             </a>
-            <button
-              type="button"
-              onClick={() => saver.reconnected()}
-              className="text-link underline"
-            >
+            <button type="button" onClick={() => saver.reconnected()} className="link">
               Retry
             </button>
           </>
         ) : null}
         {state.kind === 'locked' ? (
-          <button type="button" onClick={onReloadStudy} className="text-link underline">
+          <button type="button" onClick={onReloadStudy} className="link">
             Reload
           </button>
         ) : null}
         {state.kind === 'queue_full' ? (
-          <button type="button" onClick={downloadDraft} className="text-link underline">
+          <button type="button" onClick={downloadDraft} className="link">
             Download draft
           </button>
         ) : null}
@@ -1260,7 +1256,7 @@ export function NoteEditor({
           <p className="text-sm font-medium text-accent">
             {closeProblem} {stateText(state)}
           </p>
-          <button type="button" onClick={discardAndClose} className="text-link underline">
+          <button type="button" onClick={discardAndClose} className="link">
             Close without saving
           </button>
         </div>

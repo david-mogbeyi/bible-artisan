@@ -346,7 +346,7 @@ function RelationshipItem({
         </p>
       ) : null}
       <div className="flex flex-wrap gap-3">
-        <button type="button" onClick={onShow} className="underline">
+        <button type="button" onClick={onShow} className="link">
           Show <span className="sr-only">{otherLabel}</span>
         </button>
         {editable && mode === 'view' ? (

@@ -120,7 +120,7 @@ function StudyView({ studyId }: { studyId: string }) {
         ) : (
           <ProblemAlert error={study.error} copy={LOAD_COPY} onRetry={() => void study.refetch()} />
         )}
-        <Link href="/" className="text-link underline">
+        <Link href="/" className="link">
           Go home
         </Link>
       </main>

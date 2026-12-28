@@ -347,12 +347,7 @@ function FormLink({
   children: string;
 }) {
   return (
-    <button
-      type="button"
-      disabled={disabled}
-      onClick={onClick}
-      className="min-h-8 rounded text-link underline disabled:cursor-default disabled:text-muted"
-    >
+    <button type="button" disabled={disabled} onClick={onClick} className="link min-h-8">
       {children}
     </button>
   );

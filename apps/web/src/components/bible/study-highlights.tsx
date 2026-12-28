@@ -491,7 +491,7 @@ export function CapturedActions({
       {noted ? (
         <p>
           Note added on {captured.reference.label}.{' '}
-          <Link href={`/studies/${study.id}`} className="text-link underline">
+          <Link href={`/studies/${study.id}`} className="link">
             Open study notes
           </Link>
         </p>
@@ -645,10 +645,7 @@ function HighlightItem({
             editionName={passage.edition.name}
           />
           {reference ? (
-            <Link
-              href={bibleHref(reference.id, study.id)}
-              className="self-start text-link underline"
-            >
+            <Link href={bibleHref(reference.id, study.id)} className="link self-start">
               Reselect <span className="sr-only">{reference.label}</span>
             </Link>
           ) : null}
@@ -724,7 +721,7 @@ function HighlightItem({
                 setProblem(null);
                 onReload();
               }}
-              className="self-start text-link underline"
+              className="link self-start"
             >
               Reload highlights
             </button>

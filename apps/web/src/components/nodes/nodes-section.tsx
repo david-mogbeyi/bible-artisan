@@ -309,7 +309,7 @@ export function NodesSection({
           className="flex flex-wrap items-center gap-3"
         >
           <p>{NODES_COPY.locked}</p>
-          <button type="button" onClick={() => void onReload()} className="underline">
+          <button type="button" onClick={() => void onReload()} className="link">
             Reload
           </button>
         </div>
@@ -543,7 +543,7 @@ function RevisitStatus({
         <div role="alert" className="flex flex-wrap items-center gap-3">
           <p>{problem.text}</p>
           {problem.retry ? (
-            <button type="button" onClick={() => void addCopy(true)} className="underline">
+            <button type="button" onClick={() => void addCopy(true)} className="link">
               Retry
             </button>
           ) : null}

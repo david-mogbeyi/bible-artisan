@@ -178,7 +178,7 @@ export function Branches({
         graph.isError ? (
           <div className="flex flex-wrap items-center gap-3">
             <p>{BRANCH_COPY.loadFailed}</p>
-            <button type="button" onClick={() => void graph.refetch()} className="underline">
+            <button type="button" onClick={() => void graph.refetch()} className="link">
               Retry
             </button>
           </div>

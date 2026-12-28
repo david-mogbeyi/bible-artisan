@@ -726,12 +726,7 @@ export function Attribution({ edition }: { edition: BibleEditionAttribution }) {
       {edition.noticeUrl ? (
         <>
           {' '}
-          <a
-            href={edition.noticeUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-link underline"
-          >
+          <a href={edition.noticeUrl} target="_blank" rel="noopener noreferrer" className="link">
             About this translation <span className="sr-only">(opens in a new tab)</span>
           </a>
         </>

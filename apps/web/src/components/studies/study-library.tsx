@@ -350,7 +350,7 @@ function StudyLibrary() {
             </p>
           ) : null}
           {filtered ? (
-            <button type="button" onClick={clearFilters} className="text-link underline">
+            <button type="button" onClick={clearFilters} className="link">
               Clear filters
             </button>
           ) : null}
@@ -384,7 +384,7 @@ function StudyLibrary() {
             filtered ? (
               <div className="flex flex-col items-start gap-2">
                 <p>No studies match.</p>
-                <button type="button" onClick={clearFilters} className="text-link underline">
+                <button type="button" onClick={clearFilters} className="link">
                   Clear filters
                 </button>
               </div>

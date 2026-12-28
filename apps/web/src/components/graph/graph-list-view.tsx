@@ -144,7 +144,7 @@ export function GraphListView({
                             type="button"
                             aria-label={`Show ${nameOf(other)}`}
                             onClick={() => onOpen(other)}
-                            className="underline"
+                            className="link"
                           >
                             Show
                           </button>

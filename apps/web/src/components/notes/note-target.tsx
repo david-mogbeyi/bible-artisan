@@ -57,7 +57,7 @@ export function NoteScriptureTarget({ note, studyId }: { note: NoteResponse; stu
         <PassageLink
           referenceId={target.reference.id}
           studyId={studyId}
-          className="self-start text-link underline"
+          className="link self-start"
         >
           {target.problem ? 'Reselect' : 'Read'}{' '}
           <span className="sr-only">{target.reference.label}</span>

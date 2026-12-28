@@ -213,7 +213,7 @@ export function MakeNodeForm({
           <div role="alert" className="flex flex-wrap items-center gap-3">
             <p>{problem.text}</p>
             {problem.retry ? (
-              <button type="button" onClick={() => void submit(true)} className="underline">
+              <button type="button" onClick={() => void submit(true)} className="link">
                 Retry
               </button>
             ) : null}

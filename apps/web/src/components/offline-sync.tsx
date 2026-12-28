@@ -138,11 +138,7 @@ export function OfflineSync({ accountId }: { accountId: string }) {
         {failed.length > 0 ? <p>{OFFLINE_SYNC_COPY.failed(failed.length)}</p> : null}
       </div>
       <div className="flex flex-wrap gap-3">
-        <button
-          type="button"
-          onClick={() => downloadDrafts(entryDrafts(entries))}
-          className="text-link underline"
-        >
+        <button type="button" onClick={() => downloadDrafts(entryDrafts(entries))} className="link">
           {OFFLINE_SYNC_COPY.download}
         </button>
         {failed.length > 0 ? (
@@ -153,7 +149,7 @@ export function OfflineSync({ accountId }: { accountId: string }) {
                 void dropFailedEntry(entry.id);
               }
             }}
-            className="text-link underline"
+            className="link"
           >
             {OFFLINE_SYNC_COPY.discard}
           </button>

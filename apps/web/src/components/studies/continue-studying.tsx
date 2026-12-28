@@ -79,13 +79,13 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
           <Link href={resumeHref(studyId, resume.target)} className="btn btn-primary no-underline">
             Resume from last point
           </Link>
-          <Link href={studyHref(studyId)} className="text-link underline">
+          <Link href={studyHref(studyId)} className="link">
             Open graph
           </Link>
           {firstOpen ? (
             <Link
               href={studyContextHref(studyId, firstOpen.nodeId, resume.activeBranch?.id ?? null)}
-              className="text-link underline"
+              className="link"
             >
               Explore open questions
             </Link>
@@ -131,7 +131,7 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
                     <HelpCircle aria-hidden="true" className="mt-1 size-3.5 shrink-0 text-muted" />
                     <Link
                       href={studyNodeHref(studyId, question.nodeId)}
-                      className="min-w-0 break-words text-link underline"
+                      className="link min-w-0 font-medium break-words"
                     >
                       {question.text}
                     </Link>
@@ -142,7 +142,7 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
               <span className="text-muted">None open</span>
             )}
             {openQuestions.total > openQuestions.items.length ? (
-              <Link href={studyHref(studyId)} className="text-link underline">
+              <Link href={studyHref(studyId)} className="link">
                 View all open questions
               </Link>
             ) : null}

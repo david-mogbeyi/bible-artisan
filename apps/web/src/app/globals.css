@@ -303,6 +303,26 @@ body {
     color: var(--color-accent-hover);
   }
 
+  /* A link or a quiet action in text: told by its weight and colour, underlined on hover. A link
+     inside the user's own note keeps a faint underline, since bold there can be theirs. */
+  .link {
+    border-radius: 4px;
+    color: var(--color-link);
+    font-weight: 600;
+    text-decoration: none;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+  .link:hover {
+    color: var(--color-accent-hover);
+    text-decoration: underline;
+  }
+  .link:disabled {
+    color: var(--color-muted);
+    text-decoration: none;
+    cursor: not-allowed;
+  }
+
   .card,
   .panel {
     border: 1px solid var(--color-line);

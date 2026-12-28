@@ -238,7 +238,7 @@ export function GraphSection({
           {graph.isError ? (
             <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
               <p>{GRAPH_COPY.refreshFailed}</p>
-              <button type="button" onClick={() => void graph.refetch()} className="underline">
+              <button type="button" onClick={() => void graph.refetch()} className="link">
                 Retry
               </button>
             </div>
@@ -1112,7 +1112,7 @@ function GraphCanvas({
           <button
             type="button"
             onClick={() => store.getState().setSoloBranch(null)}
-            className="underline"
+            className="link"
           >
             Show all
           </button>
@@ -1129,7 +1129,7 @@ function GraphCanvas({
                 store.getState().setFocus(null);
                 setLargeNotice(false);
               }}
-              className="underline"
+              className="link"
             >
               Show all
             </button>
@@ -1155,7 +1155,7 @@ function GraphCanvas({
         >
           <p id={readOnlyId}>{GRAPH_COPY.locked}</p>
           {onReload ? (
-            <button type="button" onClick={() => void onReload()} className="underline">
+            <button type="button" onClick={() => void onReload()} className="link">
               Reload
             </button>
           ) : null}
@@ -1191,12 +1191,7 @@ function GraphCanvas({
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <p role="status">{arrangeMessage}</p>
           {lastArrangement && movable ? (
-            <button
-              type="button"
-              ref={undoArrangeButton}
-              onClick={undoArrange}
-              className="underline"
-            >
+            <button type="button" ref={undoArrangeButton} onClick={undoArrange} className="link">
               Undo arrangement
             </button>
           ) : null}
@@ -1530,12 +1525,12 @@ function LayoutIndicator({
         {text}
       </p>
       {status.state === 'failed' ? (
-        <button type="button" onClick={onRetry} className="underline">
+        <button type="button" onClick={onRetry} className="link">
           Retry
         </button>
       ) : null}
       {status.state === 'conflict' ? (
-        <button type="button" onClick={onReload} className="underline">
+        <button type="button" onClick={onReload} className="link">
           Reload
         </button>
       ) : null}

@@ -48,7 +48,7 @@ labels. Literata only for Scripture, from 17px.
 ## Building blocks (classes in `globals.css`)
 
 `btn` (`btn-sm`, `btn-primary`, `btn-ghost`, `btn-danger`; `btn-gilt` is New study's alone), `segmented`
-(a few choices as one control), `place` (a link on the spine), `pick` (a radio button with its picture),
+(a few choices as one control), `link` (a link or quiet action in text: no underline until hover), `place` (a link on the spine), `pick` (a radio button with its picture),
 `scene-float` (a small panel over the scene), `card`, `panel` (a card with padding), `well` (an inset group), `tag`,
 `chip`, `verse-card`, `note-card`, `workspace-tab`, `section-label`, `page` (the column of every page but the
 study). `StillBlock` with `scene-ground` and `still-label` draws an item outside the canvas, and

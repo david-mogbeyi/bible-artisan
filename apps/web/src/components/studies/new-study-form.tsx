@@ -561,10 +561,10 @@ export function NewStudyForm() {
             >
               Start a blank study
             </button>
-            <Link href="/" className="text-link underline">
+            <Link href="/" className="link">
               Cancel
             </Link>
-            <Link href="/bible" className="text-link underline">
+            <Link href="/bible" className="link">
               Open the Bible first
             </Link>
           </div>

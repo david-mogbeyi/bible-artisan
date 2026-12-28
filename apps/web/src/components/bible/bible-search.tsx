@@ -237,11 +237,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
             <h2 id={`${inputId}-results`} className="text-xl">
               Search results
             </h2>
-            <button
-              type="button"
-              onClick={() => setSearch(null)}
-              className="text-sm text-link underline"
-            >
+            <button type="button" onClick={() => setSearch(null)} className="link text-sm">
               Clear search
             </button>
           </div>
@@ -276,7 +272,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
                           verse: result.reference.verse,
                         })
                       }
-                      className="font-sans text-sm font-semibold text-link underline"
+                      className="link font-sans text-sm"
                     >
                       {result.reference.label}
                     </button>
