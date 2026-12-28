@@ -90,6 +90,7 @@ const PICTURES_REFUSED =
   'node picture drop refused: pictures are stored (set ALLOW_STUDY_DATA_DROP=1)';
 /** The password sign-in migration: a password can be chosen again, so its `down` needs no opt-in. */
 const PASSWORD_MIGRATION = '20261228160000_create_user_password.ts';
+const GOOGLE_MIGRATION = '20261228230000_add_google_sign_in.ts';
 const TWO_STEP_MIGRATION = '20261228220000_create_user_two_step.ts';
 const MOVED_AI_EDGES_MIGRATION = '20261228200000_allow_moved_ai_edges.ts';
 const MOVED_AI_EDGES_REFUSED =
@@ -427,7 +428,7 @@ describe('migration reversibility', () => {
     }
   });
 
-  it('reverts two-step sign-in while its emails wait to be sent, dropping only those', async () => {
+  it('reverts Google and two-step sign-in while their emails wait to be sent, dropping only those', async () => {
     const migrator = createMigrator(db);
     const [user] = await db.query<{ id: string }>(
       `WITH u AS (
@@ -435,20 +436,26 @@ describe('migration reversibility', () => {
        ), n AS (
          INSERT INTO notification_email (user_id, kind, recipient)
          SELECT u.id, k, 'two-step@example.test'
-           FROM u, unnest(ARRAY['two_step_on', 'two_step_off', 'password_changed']) k
+           FROM u, unnest(ARRAY['google_connected', 'google_disconnected', 'two_step_on',
+                                'two_step_off', 'password_changed']) k
        )
        SELECT id FROM u`,
       { type: QueryTypes.SELECT },
     );
+    const kinds = async () =>
+      (
+        await db.query<{ kind: string }>(
+          'SELECT kind FROM notification_email WHERE user_id = $1 ORDER BY kind',
+          { bind: [user?.id], type: QueryTypes.SELECT },
+        )
+      ).map(({ kind }) => kind);
     try {
+      await migrator.down({ to: GOOGLE_MIGRATION });
+      expect(await columns(['user'])).not.toContain('user.google_subject');
+      expect(await kinds()).toStrictEqual(['password_changed', 'two_step_off', 'two_step_on']);
       await migrator.down({ to: TWO_STEP_MIGRATION });
       expect(await publicTables(db, ['user_two_step', 'user_recovery_code'])).toStrictEqual([]);
-      expect(
-        await db.query('SELECT kind FROM notification_email WHERE user_id = $1', {
-          bind: [user?.id],
-          type: QueryTypes.SELECT,
-        }),
-      ).toStrictEqual([{ kind: 'password_changed' }]);
+      expect(await kinds()).toStrictEqual(['password_changed']);
       await migrator.up();
       expect(await publicTables(db, ['user_two_step', 'user_recovery_code'])).toStrictEqual([
         'user_recovery_code',

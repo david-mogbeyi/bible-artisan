@@ -16,6 +16,7 @@ import { Study } from '../src/database/models/study.model';
 import { OperationalRequestMetric } from '../src/database/models/operational-request-metric.model';
 import { User } from '../src/database/models/user.model';
 import { DevOtpProvider } from '../src/modules/identity/otp/dev-otp.provider';
+import { GOOGLE_CLIENT, HttpGoogleClient } from '../src/modules/identity/google/google-client';
 import { OTP_PROVIDER, type OtpProvider } from '../src/modules/identity/otp/otp-provider';
 import { SessionService } from '../src/modules/identity/session.service';
 import type {
@@ -80,6 +81,13 @@ describe('content-redacted operational logs', () => {
   /** The sentinels a client sent (as opposed to real secrets the flow returns to their owner). */
   const inputs: string[] = [];
   const spies: MockInstance[] = [];
+
+  /** The real client, with an answer of Google's that it has to refuse. */
+  let googleAnswer = '';
+  const google = new HttpGoogleClient(
+    { clientId: 'client', clientSecret: 'google-secret', redirectUri: 'https://api.example.test' },
+    () => Promise.resolve(new globalThis.Response(googleAnswer)),
+  );
 
   /** A unique private string; registered so the leak check looks for it. */
   const secret = (label: string): string => {
@@ -221,6 +229,7 @@ describe('content-redacted operational logs', () => {
 
     app = await createTestApp(LogProbeModule, {
       logger: createAppLogger({ NODE_ENV: 'production', LOG_LEVEL: 'verbose' }),
+      override: (builder) => builder.overrideProvider(GOOGLE_CLIENT).useValue(google),
     });
     const provider = app.get<OtpProvider>(OTP_PROVIDER);
     if (!(provider instanceof DevOtpProvider)) throw new Error('tests need OTP_PROVIDER=dev');
@@ -436,6 +445,35 @@ describe('content-redacted operational logs', () => {
     const signedIn = await send('post', route, { email, password, code: recoveryCodes[0] });
     track(/^ba_session=([^;]+)/.exec(String(signedIn.headers['set-cookie']))?.[1] ?? 'no-cookie');
     await expectLogged(signedIn, { method: 'POST', route, status: 200 });
+  });
+
+  it('logs a Google sign-in that failed without the code, state, cookie or what Google said', async () => {
+    const started = await withPrivateChannels(http().get(`/v1/auth/google/start${query()}`));
+    await expectLogged(started, { method: 'GET', route: '/v1/auth/google/start', status: 302 });
+    const state = track(new URL(started.headers.location ?? '').searchParams.get('state') ?? '');
+    const flow = track(/ba_google=([^;]+)/.exec(String(started.headers['set-cookie']))?.[1] ?? '');
+
+    const claims = { email: secret('google-email'), sub: secret('google-subject') };
+    const token = `h.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.s`;
+    googleAnswer = JSON.stringify({ id_token: track(token) });
+    const back = await withPrivateChannels(
+      http().get(`/v1/auth/google/callback?state=${state}&code=${secret('google-code')}`),
+    ).set('Cookie', `ba_google=${flow}`);
+    expect(back.headers.location).toMatch(/\/sign-in\?problem=failed/);
+    const { access, errors } = await linesFor(back);
+    expect(access).toMatchObject({ route: '/v1/auth/google/callback', status: 302 });
+    expect(errors).toStrictEqual([
+      {
+        level: 'warn',
+        pid: expect.any(Number),
+        timestamp: expect.any(Number),
+        message: 'google_sign_in_failed',
+        context: 'GoogleSignIn',
+        correlationId: access.correlationId,
+        errorType: 'GoogleSignInError',
+      },
+    ]);
+    expect(leaks()).toStrictEqual([]);
   });
 
   it('logs OTP validation failures without the submitted values', async () => {

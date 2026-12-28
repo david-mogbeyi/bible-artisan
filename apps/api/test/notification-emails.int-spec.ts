@@ -8,6 +8,7 @@ import { AppModule } from '../src/app.module';
 import type { Database } from '../src/database/database';
 import { DATABASE } from '../src/database/database.module';
 import { AuthChallenge } from '../src/database/models/auth-challenge.model';
+import { AuthSession } from '../src/database/models/auth-session.model';
 import { NotificationEmail } from '../src/database/models/notification-email.model';
 import { Study } from '../src/database/models/study.model';
 import { User } from '../src/database/models/user.model';
@@ -19,6 +20,7 @@ import {
 } from '../src/modules/identity/email/email-sender';
 import { NotificationEmailDispatcher } from '../src/modules/identity/email/notification-email.dispatcher';
 import { NotificationEmailService } from '../src/modules/identity/email/notification-email.service';
+import { GoogleAuthService } from '../src/modules/identity/google/google-auth.service';
 import { StudyReminderService } from '../src/modules/study/reminders/study-reminder.service';
 import { createTestApp } from './app';
 import { codeAt, fromBase32 } from './support/authenticator';
@@ -196,6 +198,29 @@ describe('notification emails', () => {
       'Two-step sign-in is on',
     ]);
     expect(JSON.stringify(sent)).not.toContain(recoveryCodes[1]);
+  });
+
+  it('tells of Google connected and disconnected, and of a new device that used it', async () => {
+    const alice = await account();
+    const google = app.get(GoogleAuthService);
+    const identity = { subject: randomUUID(), email: newEmail(), emailVerified: true };
+    const session = await AuthSession.findOne({
+      where: { userId: alice.id },
+      rejectOnEmpty: true,
+    });
+    await google.connect({ userId: alice.id, sessionId: session.id }, identity);
+    await google.signIn(identity, { presentedToken: undefined, deviceLabel: 'Chrome on Mac' });
+    await google.signIn(identity, { presentedToken: undefined, deviceLabel: 'Firefox on Windows' });
+    await google.disconnect(alice.id, session.id);
+    // Nothing is connected any more, so there is nothing to tell.
+    await google.disconnect(alice.id, session.id);
+    const sent = await delivered(alice.email);
+    expect(sent.map((m) => m.subject).sort()).toStrictEqual([
+      'Google sign-in was connected',
+      'Google sign-in was disconnected',
+      'New sign-in to Bible Artisan',
+    ]);
+    expect(JSON.stringify(sent)).not.toContain(identity.email);
   });
 
   it('keeps an email that was refused for a later try, under the same key, for a day', async () => {

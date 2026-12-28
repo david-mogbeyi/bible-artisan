@@ -88,6 +88,17 @@ const envSchema = z
     RESEND_API_KEY: z.string().min(1).optional(),
     /** The sender, on a domain the email service has verified: `Name <address>` or an address. */
     EMAIL_FROM: z.string().min(1).optional(),
+    /**
+     * Sign-in with Google (an OAuth client of type "Web application"). Both or neither: without
+     * them it is not offered.
+     */
+    GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+    GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+    /** This API's origin as browsers reach it, for the address Google sends them back to. */
+    API_PUBLIC_URL: z
+      .url()
+      .default('http://localhost:4000')
+      .transform((value) => value.replace(/\/+$/, '')),
     /** Where users can write for help. Published to them, so never a private address. */
     SUPPORT_EMAIL: z.email().optional(),
     /** The web app's origin, for links in emails. */
@@ -162,13 +173,28 @@ const envSchema = z
           message: `${name} is required when EMAIL_PROVIDER=resend`,
         });
       }
-      if (env.NODE_ENV === 'production' && !env.WEB_APP_URL.startsWith('https://')) {
-        ctx.addIssue({
-          code: 'custom',
-          path: ['WEB_APP_URL'],
-          message: 'must be the https address of the web app when EMAIL_PROVIDER=resend',
-        });
-      }
+    }
+    const google = Boolean(env.GOOGLE_CLIENT_ID);
+    if (google !== Boolean(env.GOOGLE_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: [google ? 'GOOGLE_CLIENT_SECRET' : 'GOOGLE_CLIENT_ID'],
+        message: 'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are set together or not at all',
+      });
+    }
+    // Left at their local defaults, links in emails and the way back from Google lead nowhere.
+    const publicUrls = {
+      WEB_APP_URL: google || env.EMAIL_PROVIDER === 'resend',
+      API_PUBLIC_URL: google,
+    };
+    for (const name of ['WEB_APP_URL', 'API_PUBLIC_URL'] as const) {
+      if (env.NODE_ENV !== 'production' || !publicUrls[name]) continue;
+      if (env[name].startsWith('https://')) continue;
+      ctx.addIssue({
+        code: 'custom',
+        path: [name],
+        message: 'must be its public https address when emails or Google sign-in are on',
+      });
     }
     if (env.NODE_ENV === 'production' && !env.SESSION_COOKIE_SECURE) {
       ctx.addIssue({

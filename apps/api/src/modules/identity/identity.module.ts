@@ -6,6 +6,9 @@ import { MutationModule } from '../../common/mutation/mutation.module';
 import { AuthController } from './auth.controller';
 import { NotificationEmailModule } from './email/notification-email.module';
 import { AuthService } from './auth.service';
+import { GoogleAuthService } from './google/google-auth.service';
+import { GOOGLE_CLIENT, type GoogleClient, HttpGoogleClient } from './google/google-client';
+import { GoogleController } from './google/google.controller';
 import { MeController } from './me.controller';
 import { DevOtpProvider } from './otp/dev-otp.provider';
 import { OTP_PROVIDER, type OtpProvider } from './otp/otp-provider';
@@ -26,10 +29,29 @@ import { UserAiConsentService } from './user-ai-consent.service';
  */
 @Module({
   imports: [MutationModule, NotificationEmailModule],
-  controllers: [AuthController, MeController, TwoStepController, PreferencesController],
+  controllers: [
+    AuthController,
+    MeController,
+    TwoStepController,
+    GoogleController,
+    PreferencesController,
+  ],
   providers: [
     AuthService,
     TwoStepService,
+    GoogleAuthService,
+    {
+      provide: GOOGLE_CLIENT,
+      inject: [ENV],
+      useFactory: (env: Env): GoogleClient | null =>
+        env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
+          ? new HttpGoogleClient({
+              clientId: env.GOOGLE_CLIENT_ID,
+              clientSecret: env.GOOGLE_CLIENT_SECRET,
+              redirectUri: `${env.API_PUBLIC_URL}/v1/auth/google/callback`,
+            })
+          : null,
+    },
     PasswordAuthService,
     PreferencesService,
     SessionService,

@@ -20,6 +20,7 @@ import {
 } from './otp/otp-provider';
 import { PasswordAuthService, type SignInClient } from './password-auth.service';
 import { hashPassword } from './password-hash';
+import { GoogleAuthService } from './google/google-auth.service';
 import { NotificationEmailService } from './email/notification-email.service';
 import { SessionService } from './session.service';
 import { TwoStepService } from './two-step/two-step.service';
@@ -51,6 +52,7 @@ export class AuthService {
     private readonly passwords: PasswordAuthService,
     private readonly emails: NotificationEmailService,
     private readonly twoStep: TwoStepService,
+    private readonly google: GoogleAuthService,
   ) {}
 
   /** `email` is already normalized by the contract schema (trimmed, lower-cased). */
@@ -129,9 +131,13 @@ export class AuthService {
    * or, having signed in with emailed codes, never chose one. Whoever was signed in before may
    * have known the old password, so every session of the account ends; then a new one starts here.
    *
+   * A Google account is disconnected too, since someone who knew the old password could have
+   * connected theirs. It stays only when a signed-in user chooses a first password: connecting one
+   * takes a password, so then it is the user's own.
+   *
    * With two-step sign-in on, the emailed code alone must not sign anyone in: the token is null and
-   * the user signs in with the new password and a code. A device of the account that is still signed
-   * in went through that already, so it stays.
+   * the user signs in with the new password and a code. On a device still signed in to the account
+   * that does not apply: its user went through it already.
    */
   async resetPassword(
     challengeId: string,
@@ -149,18 +155,23 @@ export class AuthService {
 
     return this.db.transaction(async (transaction) => {
       const user = await this.redeem(challenge, result.subject, now, transaction);
+      const hadPassword =
+        (await UserPassword.count({ where: { userId: user.id }, transaction })) > 0;
       // Before the sessions are ended: a sign-in with the old password holds this row until its
       // session is written, so that session is ended too (see `PasswordAuthService.signIn`).
       await UserPassword.upsert(
         { userId: user.id, passwordHash, failedAttempts: 0, attemptsSince: now, updatedAt: now },
         { transaction },
       );
+      // The same goes for a sign-in with Google, which holds the user's row.
+      const wasSignedIn = signedIn?.userId === user.id;
+      if (hadPassword || !wasSignedIn) await this.google.forget(user.id, transaction);
       await this.sessions.revokeAll(user.id, transaction, now);
       await this.emails.notify(user.id, 'password_changed', transaction);
       if (client.presentedToken) {
         await this.sessions.revoke(client.presentedToken, transaction, now);
       }
-      if (signedIn?.userId !== user.id && (await this.twoStep.isOn(user.id, transaction))) {
+      if (!wasSignedIn && (await this.twoStep.isOn(user.id, transaction))) {
         return { user, token: null };
       }
       const { token } = await this.sessions.create(user.id, transaction, now, client.deviceLabel);

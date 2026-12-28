@@ -28,6 +28,7 @@ const SECURITY = {
   emailConfirmed: true,
   hasPassword: true,
   twoStep: { available: false, enabled: false, recoveryCodesLeft: 0 },
+  google: { available: false, connected: false },
   devices: [device(ME.id, 'Chrome on Mac', true), device(PHONE, 'Safari on iPhone', false)],
 };
 const refused = (code: string): Response =>
