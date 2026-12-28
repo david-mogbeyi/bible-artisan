@@ -284,6 +284,30 @@ body {
       min-block-size: 2rem;
       break-inside: avoid;
     }
+
+    /* Chapters and verses: a page of numbers instead of a long column. */
+    .select-numbers:open::picker(select) {
+      display: grid;
+    }
+    .select-numbers::picker(select) {
+      grid-template-columns: repeat(auto-fill, minmax(2.5rem, 1fr));
+      gap: 0.25rem;
+      inline-size: 20rem;
+      max-inline-size: calc(100vw - 1rem);
+    }
+    .select-numbers option {
+      justify-content: center;
+      min-block-size: 2.5rem;
+      padding: 0;
+      font-variant-numeric: tabular-nums;
+    }
+    .select-numbers option:checked {
+      background: var(--color-accent);
+      color: #fff;
+    }
+    .select-numbers option::checkmark {
+      display: none;
+    }
   }
   input[type='checkbox'],
   input[type='radio'] {

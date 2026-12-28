@@ -875,7 +875,7 @@ function ChapterPicker({
           id={chapterId}
           value={chapter}
           onChange={(event) => setEdit({ book, chapter: Number(event.target.value) })}
-          className="w-full"
+          className="select-numbers w-20"
         >
           {Array.from({ length: chapterCount }, (_, i) => i + 1).map((n) => (
             <option key={n} value={n}>
