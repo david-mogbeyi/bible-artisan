@@ -1,5 +1,6 @@
 import type { ResumeResponse } from '@bible-artisan/contracts';
-import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   EDITION_ID,
@@ -241,6 +242,49 @@ describe('StudyPage', () => {
     act(() => void followed({ metaKey: true }));
     expect(readTab.getAttribute('aria-selected')).toBe('false');
     expect(visits()).toHaveLength(1);
+  });
+
+  it('stays on the tab it reopened when another browser tab saves a different one', async () => {
+    resumeReply = () => jsonResponse(200, RESUMED);
+    studyReplies.push(jsonResponse(200, STUDY));
+    const { queryClient } = renderWithQuery(<StudyPage />);
+    const selected = (name: string) =>
+      screen.getByRole('tab', { name }).getAttribute('aria-selected');
+    await screen.findByRole('tab', { name: 'Thread' });
+    await waitFor(() => expect(selected('Thread')).toBe('true'));
+
+    const elsewhere = {
+      ...RESUMED,
+      viewState: { ...RESUMED.viewState, panes: { summary: true } },
+    };
+    resumeReply = () => jsonResponse(200, elsewhere);
+    await act(() => queryClient.invalidateQueries({ queryKey: resumeQueryKey(STUDY.id) }));
+    await waitFor(() =>
+      expect(queryClient.getQueryData(resumeQueryKey(STUDY.id))).toStrictEqual(elsewhere),
+    );
+    expect(selected('Thread')).toBe('true');
+  });
+
+  it('reopens the tab last saved, not the one in an out-of-date copy', async () => {
+    let answer: (response: Response) => void = () => undefined;
+    resumeReply = () => new Promise((resolve) => (answer = resolve));
+    studyReplies.push(jsonResponse(200, STUDY));
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    queryClient.setQueryData(resumeQueryKey(STUDY.id), {
+      ...RESUMED,
+      viewState: { ...RESUMED.viewState, panes: { summary: true } },
+    });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <StudyPage />
+      </QueryClientProvider>,
+    );
+    const selected = (name: string) =>
+      screen.getByRole('tab', { name }).getAttribute('aria-selected');
+    await screen.findByRole('tab', { name: 'Summary' });
+    expect(selected('Summary')).toBe('true');
+    act(() => answer(jsonResponse(200, RESUMED)));
+    await waitFor(() => expect(selected('Thread')).toBe('true'));
   });
 
   it("opens the reader at the passage saved in the study's view state (BIB-34)", async () => {
