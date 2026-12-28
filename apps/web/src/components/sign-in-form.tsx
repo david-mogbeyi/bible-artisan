@@ -9,6 +9,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { GoogleButton, googleProblem } from '@/components/google-button';
 import { PasswordField } from '@/components/password-field';
 import { StillBlock } from '@/components/scene/block';
 import { ApiError } from '@/lib/api-client';
@@ -81,7 +82,7 @@ export function SignInForm() {
   const [challengeId, setChallengeId] = useState('');
   const [resendAt, setResendAt] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(() => googleProblem(searchParams.get('problem')));
   // Bumped on every failure so a repeated identical message still moves focus to the alert.
   const [errorCount, setErrorCount] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
@@ -379,6 +380,9 @@ export function SignInForm() {
             </FormLink>
           </div>
         )}
+        {mode === 'sign-in' || mode === 'sign-up' ? (
+          <GoogleButton next={safeNext(searchParams.get('next'))} />
+        ) : null}
       </div>
       <StudyIllustration />
     </main>
