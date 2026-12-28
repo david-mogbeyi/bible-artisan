@@ -83,7 +83,7 @@ export function TextAreaField({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-count${error ? ` ${id}-error` : ''}`}
-        className="w-full rounded border border-line bg-canvas px-2 py-1"
+        className="w-full"
       />
       <p id={`${id}-count`} className="text-sm text-muted">
         {counterText(value, max)}
@@ -133,7 +133,7 @@ function InputField({
         onChange={(event) => onChange(event.target.value)}
         aria-invalid={error ? true : undefined}
         aria-describedby={`${id}-hint${error ? ` ${id}-error` : ''}`}
-        className="w-full rounded border border-line bg-canvas px-2 py-1"
+        className="w-full"
       />
       <p id={`${id}-hint`} className="text-sm text-muted">
         {help}

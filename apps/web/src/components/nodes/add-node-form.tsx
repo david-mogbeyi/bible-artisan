@@ -212,7 +212,7 @@ export function AddNodeForm({
   return (
     <section
       aria-labelledby={`${ids.form}-heading`}
-      className="flex flex-col gap-4 rounded border border-line p-4"
+      className="flex flex-col gap-4 rounded-card border border-line bg-surface p-4"
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -276,7 +276,7 @@ export function AddNodeForm({
                 }}
                 aria-describedby={`${ids.passage}-status${errors.referenceId ? ` ${ids.passage}-error` : ''}`}
                 aria-invalid={errors.referenceId ? true : undefined}
-                className="min-w-0 flex-1 rounded border border-line bg-canvas px-2 py-1"
+                className="min-w-0 flex-1"
               />
               <button
                 type="button"

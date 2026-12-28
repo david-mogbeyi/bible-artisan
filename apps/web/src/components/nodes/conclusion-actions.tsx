@@ -734,7 +734,7 @@ function evidenceSentence(conclusionId: string, evidence: NodeVersion['evidence'
 
 function VersionItem({ conclusionId, version }: { conclusionId: string; version: NodeVersion }) {
   return (
-    <li className="flex flex-col gap-1 rounded border border-line p-3">
+    <li className="flex flex-col gap-1 rounded-card border border-line bg-surface p-3">
       <p className="font-medium">
         Version {version.versionNumber} · {NODE_STATUS_NAMES[version.status]} ·{' '}
         {formatNodeTime(version.createdAt)}
@@ -815,7 +815,7 @@ function History({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(!open)}
-        className="self-start rounded border border-line px-3 py-1"
+        className="btn btn-sm self-start"
       >
         History ({versions.toLocaleString('en-US')} {versions === 1 ? 'version' : 'versions'})
       </button>

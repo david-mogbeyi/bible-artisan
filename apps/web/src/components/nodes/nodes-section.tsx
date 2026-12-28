@@ -279,7 +279,7 @@ export function NodesSection({
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-4">
-      <h2 id={headingId} className="text-2xl">
+      <h2 id={headingId} className="text-xl">
         {nodes.data ? `Items (${items.length.toLocaleString('en-US')})` : 'Items'}
       </h2>
       <p role="status" aria-live="polite" className="sr-only">

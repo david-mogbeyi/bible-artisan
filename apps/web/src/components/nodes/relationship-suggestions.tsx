@@ -83,7 +83,7 @@ export function RelationshipSuggestions({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((value) => !value)}
-        className="self-start rounded border border-line px-3 py-1"
+        className="btn btn-sm self-start"
       >
         {open ? SUGGESTIONS_COPY.close : SUGGESTIONS_COPY.open}
       </button>
