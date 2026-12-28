@@ -36,7 +36,6 @@ import { GoogleAuthService, GoogleRefusal } from './google-auth.service';
 import {
   GOOGLE_FLOW_COOKIE,
   GOOGLE_FLOW_TTL_SECONDS,
-  type GoogleFlow,
   GoogleFlowCookie,
   pageOf,
 } from './google-flow';
@@ -97,16 +96,16 @@ export class GoogleController {
   ): Promise<Destination> {
     const google = this.requireGoogle();
     const flow = this.flows.read(req.headers.cookie, query.state);
-    // The flow is over, whatever comes of it.
-    const cookies = [this.flowCookie('', 0)];
-    res.setHeader('Set-Cookie', cookies);
+    // This trip is over, whatever comes of it. Another tab's may still be on its way.
+    const cookies = flow ? [this.flowCookie('', 0)] : [];
+    if (flow) res.setHeader('Set-Cookie', cookies);
+    const presentedToken = readSessionToken(req.headers.cookie);
     try {
       if (!flow) throw new GoogleRefusal('failed');
       // The user chose not to go on.
       if (query.error === 'access_denied') throw new GoogleRefusal('cancelled');
       if (typeof query.code !== 'string') throw new GoogleRefusal('failed');
       const identity = await google.identify(query.code, flow.nonce);
-      const presentedToken = readSessionToken(req.headers.cookie);
       if (flow.userId) {
         // Still the same user: they may have signed out, or in as someone else, on the way.
         const session = presentedToken ? await this.sessions.resolve(presentedToken) : null;
@@ -126,7 +125,11 @@ export class GoogleController {
       ]);
       return this.page(flow.next);
     } catch (error) {
-      return this.refused(flow, error, req);
+      // Too late, or another tab's trip took its place: a signed-in user was on Settings.
+      const inSettings = flow
+        ? flow.userId !== null
+        : presentedToken !== undefined && (await this.sessions.resolve(presentedToken)) !== null;
+      return this.refused(error, req, inSettings, flow?.next);
     }
   }
 
@@ -161,7 +164,12 @@ export class GoogleController {
     return google.authorizationUrl(flow.state, flow.nonce);
   }
 
-  private refused(flow: GoogleFlow | null, error: unknown, req: CookieRequest): Destination {
+  private refused(
+    error: unknown,
+    req: CookieRequest,
+    inSettings: boolean,
+    next = '/',
+  ): Destination {
     let problem: GoogleProblem = 'failed';
     if (error instanceof GoogleRefusal) problem = error.problem;
     else {
@@ -170,9 +178,9 @@ export class GoogleController {
         errorType: errorTypeOf(error),
       });
     }
-    return flow?.userId
+    return inSettings
       ? this.page('/settings', { google: problem })
-      : this.page('/sign-in', { problem, next: flow?.next ?? '/' });
+      : this.page('/sign-in', { problem, next });
   }
 
   private page(path: string, query: Record<string, string> = {}): Destination {

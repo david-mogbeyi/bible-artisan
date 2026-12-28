@@ -294,6 +294,13 @@ describe('Google sign-in', () => {
     expect(await visit(mine)).toStrictEqual(refusedWith('two-step'));
   });
 
+  it('goes back to Settings when a signed-in user took too long, leaving another trip alone', async () => {
+    const alice = await account();
+    const lost = await comeBack({ ...(await start()), cookie: '' }, alice.session);
+    expect(lost.headers.location).toBe(`${WEB}/settings?google=failed`);
+    expect(cookiesOf(lost)).toStrictEqual([]);
+  });
+
   it('refuses an account that is being deleted', async () => {
     const alice = await account();
     const mine = someone();
