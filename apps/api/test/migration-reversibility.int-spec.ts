@@ -294,12 +294,14 @@ describe('migration reversibility', () => {
         { bind: [userId], type: QueryTypes.SELECT },
       );
     try {
-      // Passwords can be chosen again, no picture is stored here and BIB-50's metrics table holds no
-      // user data, so all three `down`s run without the opt-in; take them down first so the newest
-      // remaining step is the first destructive one.
+      // Everything from BIB-50's metrics table on holds no study data here (no picture is stored), so
+      // those `down`s run without the opt-in; take them down first so the newest remaining step is
+      // the first destructive one.
       await migrator.down({ to: OPS_METRICS_MIGRATION });
       const before = await recordedMigrations(db);
-      expect(before).toStrictEqual(shippedMigrationNames().slice(0, -3));
+      expect(before).toStrictEqual(
+        shippedMigrationNames().filter((name) => name < OPS_METRICS_MIGRATION),
+      );
       const tablesBefore = await publicTables(db, DOMAIN_TABLES);
       const columnsBefore = await columns([
         'study',
@@ -397,11 +399,7 @@ describe('migration reversibility', () => {
       await migrator.down();
       expect(await publicTables(db, ['operational_request_metric'])).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([
-        ...before,
-        PICTURES_MIGRATION,
-        PASSWORD_MIGRATION,
-      ]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await publicTables(db, ['operational_request_metric'])).toStrictEqual([
         'operational_request_metric',
       ]);
@@ -435,12 +433,7 @@ describe('migration reversibility', () => {
       expect(await publicTables(db, ['study_summary', 'study_summary_schedule'])).toStrictEqual([]);
       expect(await acceptedNode()).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([
-        ...before,
-        OPS_METRICS_MIGRATION,
-        PICTURES_MIGRATION,
-        PASSWORD_MIGRATION,
-      ]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await publicTables(db, ['study_summary', 'study_summary_schedule'])).toStrictEqual([
         'study_summary',
         'study_summary_schedule',
@@ -817,18 +810,7 @@ describe('migration reversibility', () => {
       expect(narrower).toMatchObject({ parent: expect.objectContaining({ code: '23514' }) });
 
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([
-        ...before,
-        SESSIONS_MIGRATION,
-        EXPORT_MIGRATION,
-        ACCOUNT_DELETION_MIGRATION,
-        DERIVED_FROM_MIGRATION,
-        SUGGESTIONS_MIGRATION,
-        INSIGHTS_MIGRATION,
-        OPS_METRICS_MIGRATION,
-        PICTURES_MIGRATION,
-        PASSWORD_MIGRATION,
-      ]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await columns(['study_edge'])).toContain('study_edge.deleted_with_node_id');
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
@@ -869,14 +851,7 @@ describe('migration reversibility', () => {
       expect(await columns(['study_node'])).not.toContain('study_node.derived_from_note_id');
       expect(await derivedSchema()).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([
-        ...before,
-        SUGGESTIONS_MIGRATION,
-        INSIGHTS_MIGRATION,
-        OPS_METRICS_MIGRATION,
-        PICTURES_MIGRATION,
-        PASSWORD_MIGRATION,
-      ]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await derivedSchema()).toStrictEqual(schemaBefore);
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
@@ -921,13 +896,13 @@ describe('migration reversibility', () => {
       await withStudyDataDropAllowed(() => migrator.down());
       expect(await publicTables(db, ['study_node_picture'])).toStrictEqual([]);
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([...before, PASSWORD_MIGRATION]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
       expect(await publicTables(db, ['user_password'])).toStrictEqual(['user_password']);
       expect(await pictureSchema()).toStrictEqual(names);
       // With nothing stored, no opt-in is needed.
       await migrator.down({ to: PICTURES_MIGRATION });
       await migrator.up();
-      expect(await recordedMigrations(db)).toStrictEqual([...before, PASSWORD_MIGRATION]);
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
     } finally {
       await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
       await migrator.up();

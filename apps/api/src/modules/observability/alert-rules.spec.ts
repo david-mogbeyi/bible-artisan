@@ -72,6 +72,8 @@ describe('route classification', () => {
       '/v1/health/live',
       '/v1/openapi.json',
       '/v1/auth/otp/start',
+      '/v1/me/password',
+      '/v1/me/email/start',
       '/v1/me/exports',
       '/v1/exports/:exportId/download',
     ]) {
