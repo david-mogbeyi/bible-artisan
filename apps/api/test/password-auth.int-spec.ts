@@ -13,6 +13,11 @@ import { User } from '../src/database/models/user.model';
 import { DevOtpProvider } from '../src/modules/identity/otp/dev-otp.provider';
 import { OTP_PROVIDER, type OtpProvider } from '../src/modules/identity/otp/otp-provider';
 import { PASSWORD_MAX_ATTEMPTS } from '../src/modules/identity/password-auth.service';
+import {
+  MAX_RUNNING_HASHES,
+  MAX_WAITING_HASHES,
+  verifyPassword,
+} from '../src/modules/identity/password-hash';
 import { createTestApp } from './app';
 import { envelope, UNAUTHENTICATED } from './support/envelopes';
 
@@ -187,6 +192,26 @@ describe('email and password sign-in', () => {
     // Signing in starts the count again.
     expect((await UserPassword.findByPk(userId))?.failedAttempts).toBe(0);
   });
+
+  it('does not count a try it was too busy to check', async () => {
+    const email = newEmail();
+    const { id } = (await post('sign-up', { email, password: PASSWORD })).body as { id: string };
+    const flood = Array.from({ length: MAX_RUNNING_HASHES + MAX_WAITING_HASHES }, () =>
+      verifyPassword('anything', null),
+    );
+    const refused = await post('sign-in', { email, password: PASSWORD });
+    await Promise.all(flood);
+    expect(refused.status).toBe(503);
+    expect(refused.body).toStrictEqual(
+      envelope({
+        code: 'DEPENDENCY_UNAVAILABLE',
+        message: 'A required service is temporarily unavailable',
+        retryable: true,
+      }),
+    );
+    expect((await UserPassword.findByPk(id))?.failedAttempts).toBe(0);
+    expect((await post('sign-in', { email, password: PASSWORD })).status).toBe(200);
+  }, 30_000);
 
   it('sets a new password with an emailed code: the old one and every session stop working', async () => {
     const email = newEmail();

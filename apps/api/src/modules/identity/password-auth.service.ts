@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { QueryTypes, type Transaction } from 'sequelize';
+import { literal, Op, QueryTypes, type Transaction } from 'sequelize';
 import {
   AccountDeletedError,
   EmailTakenError,
@@ -75,7 +75,19 @@ export class PasswordAuthService {
       { bind: [email], type: QueryTypes.SELECT },
     );
     if (account?.passwordHash) await this.countAttempt(account.id);
-    const correct = await verifyPassword(password, account?.passwordHash ?? null);
+    let correct: boolean;
+    try {
+      correct = await verifyPassword(password, account?.passwordHash ?? null);
+    } catch (error) {
+      // Too busy to check it: that try told nobody anything, so it does not count.
+      if (account) {
+        await UserPassword.update(
+          { failedAttempts: literal('failed_attempts - 1') },
+          { where: { userId: account.id, failedAttempts: { [Op.gt]: 0 } } },
+        );
+      }
+      throw error;
+    }
     if (!account || !correct) throw new InvalidCredentialsError();
 
     const { passwordHash, ...user } = account;
