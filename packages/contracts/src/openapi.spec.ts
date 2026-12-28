@@ -314,6 +314,18 @@ describe('buildOpenApiDocument', () => {
             },
           },
         },
+        '/about': {
+          get: {
+            description: expect.stringMatching(/outside services.*credit line.*Public/),
+            responses: {
+              200: {
+                description: 'About this server',
+                content: { 'application/json': { schema: ref('AboutResponse') } },
+              },
+              default: errorResponse,
+            },
+          },
+        },
         '/health/live': {
           get: {
             description: 'Liveness: the process serves HTTP. Never touches the database. Public.',
@@ -1338,6 +1350,7 @@ describe('buildOpenApiDocument', () => {
       'EnableTwoStepRequest',
       'TwoStepProofRequest',
       'RecoveryCodesResponse',
+      'AboutResponse',
       'SignInOptionsResponse',
       'ConnectGoogleRequest',
       'StartGoogleResponse',

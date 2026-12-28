@@ -47,6 +47,7 @@ describe('GET /v1/openapi.json when the contracts barrel was loaded before AppMo
       'EnableTwoStepRequest',
       'TwoStepProofRequest',
       'RecoveryCodesResponse',
+      'AboutResponse',
       'SignInOptionsResponse',
       'ConnectGoogleRequest',
       'StartGoogleResponse',

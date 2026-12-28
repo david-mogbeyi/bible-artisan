@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { aboutResponseSchema } from './about';
 import {
   accountSecurityResponseSchema,
   changeEmailRequestSchema,
@@ -518,6 +519,16 @@ function buildDocument(): OpenApiDocument {
           description: 'Liveness: the process serves HTTP. Never touches the database. Public.',
           responses: {
             200: jsonResponse('Alive', 'LivenessResponse'),
+            default: errorResponse,
+          },
+        },
+      },
+      '/about': {
+        get: {
+          description:
+            'Where to write for help, which outside services this server is set up to use, and the credit line of every translation. Public.',
+          responses: {
+            200: jsonResponse('About this server', 'AboutResponse'),
             default: errorResponse,
           },
         },
@@ -1266,6 +1277,7 @@ function buildDocument(): OpenApiDocument {
         EnableTwoStepRequest: toSchema(enableTwoStepRequestSchema),
         TwoStepProofRequest: toSchema(twoStepProofRequestSchema),
         RecoveryCodesResponse: toSchema(recoveryCodesResponseSchema),
+        AboutResponse: toSchema(aboutResponseSchema),
         SignInOptionsResponse: toSchema(signInOptionsResponseSchema),
         ConnectGoogleRequest: toSchema(connectGoogleRequestSchema),
         StartGoogleResponse: toSchema(startGoogleResponseSchema),
