@@ -196,7 +196,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
         {sidebar ? <StudiesSidebar pathname={pathname ?? ''} /> : null}
         <div className="shell-account border-t border-binding-line pt-3 max-[899px]:hidden">
           <p
-            className="truncate px-3 pb-1 text-[13px] text-on-binding-muted max-[1239px]:hidden"
+            className="mb-1 text-on-binding-muted min-[1240px]:truncate min-[1240px]:px-3 min-[1240px]:text-[13px]"
             title={me.email}
           >
             {me.email}
