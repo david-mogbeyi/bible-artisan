@@ -712,6 +712,47 @@ describe('GET /v1/bible/search', () => {
     });
   });
 
+  describe('the American Standard Version', () => {
+    it('finds names printed with letters nobody types, and shows them as printed', async () => {
+      const asv = await BibleEdition.findOne({ where: { code: 'engasv' }, rejectOnEmpty: true });
+      // Every such word of the edition.
+      const printed = await db.query<{ word: string }>(
+        `SELECT DISTINCT m[1] AS word
+           FROM bible_verse, regexp_matches(text, '[[:alpha:]]*[æÆïü][[:alpha:]]*', 'g') AS m
+          WHERE edition_id = $1 ORDER BY 1`,
+        { bind: [asv.id], type: QueryTypes.SELECT },
+      );
+      expect(printed.length).toBeGreaterThan(20);
+      for (const { word } of printed) {
+        const typed = word
+          .replace('Æ', 'AE')
+          .replace('æ', 'ae')
+          .replace('ï', 'i')
+          .replace('ü', 'u');
+        // One name is printed both ways: either spelling finds both.
+        const [either] = await db.query<{ verses: number }>(
+          `SELECT count(*)::int AS verses FROM bible_verse
+            WHERE edition_id = $1
+              AND text ~* ('(^|[^[:alpha:]])(' || $2 || '|' || $3 || ')([^[:alpha:]]|$)')`,
+          { bind: [asv.id, word, typed], type: QueryTypes.SELECT },
+        );
+        for (const q of [typed, word]) {
+          // As a phrase: a name that is also a book is still text there.
+          const { results } = await allPages({ q, mode: 'phrase', editionId: asv.id });
+          expect([q, results.length]).toStrictEqual([q, either?.verses]);
+          const shown = results.flatMap(({ text, highlights }) =>
+            highlights.map(({ start, end }) => text.slice(start, end)),
+          );
+          expect(shown).toContain(word);
+          const other = shown.filter((form) => ![word, typed].includes(form));
+          expect(other.map((form) => form.toLowerCase())).toStrictEqual(
+            other.map(() => word.toLowerCase()),
+          );
+        }
+      }
+    });
+  });
+
   describe('index and corpus integrity', () => {
     it('keeps search_vector a generated column of the text, GIN-indexed, with the corpus intact', async () => {
       const [column] = await db.query<{ generated: string; expression: string }>(
@@ -724,7 +765,7 @@ describe('GET /v1/bible/search', () => {
       const spaces = ' '.repeat(SEARCH_VECTOR_BLANKED_CHARS.length);
       expect(column).toStrictEqual({
         generated: 's',
-        expression: `to_tsvector('simple'::regconfig, translate(text, '${SEARCH_VECTOR_BLANKED_CHARS}'::text, '${spaces}'::text))`,
+        expression: `to_tsvector('simple'::regconfig, replace(replace(translate(text, '${SEARCH_VECTOR_BLANKED_CHARS}ïü'::text, '${spaces}iu'::text), 'Æ'::text, 'Ae'::text), 'æ'::text, 'ae'::text))`,
       });
       const indexes = await db.query<{ indexdef: string }>(
         `SELECT indexdef FROM pg_indexes

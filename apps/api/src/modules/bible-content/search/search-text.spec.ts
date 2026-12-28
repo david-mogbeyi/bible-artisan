@@ -29,7 +29,14 @@ describe('tokenize', () => {
   });
 
   it('keeps accented letters and combining marks inside a token', () => {
-    expect(tokenize('café naïve').tokens.map((t) => t.norm)).toStrictEqual(['café', 'naïve']);
+    expect(tokenize('café e\u0301x').tokens.map((t) => t.norm)).toStrictEqual(['café', 'e\u0301x']);
+  });
+
+  it('compares the letters a translation prints but nobody types as they are typed', () => {
+    const words = tokenize('Æabc bæc naïve aüb').tokens.map((t) => t.norm);
+    expect(words).toStrictEqual(['aeabc', 'baec', 'naive', 'aub']);
+    expect(highlighted(query('baec', 'terms'), 'a bæc, d')).toStrictEqual(['bæc']);
+    expect(highlighted(query('BÆC', 'terms'), 'a bæc, d')).toStrictEqual(['bæc']);
   });
 });
 
