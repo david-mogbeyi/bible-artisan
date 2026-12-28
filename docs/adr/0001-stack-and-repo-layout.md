@@ -834,6 +834,17 @@ The user asked for an ordinary email and password sign-in. This replaces "Avoid 
 
 **Before a public launch:** limit sign-ins, sign-ups and codes per client address, which needs the hosting decision; there is no such limit today. It is also what stops someone from keeping an owner out on purpose, as above.
 
+## Addendum (2026-12-28): account settings
+
+The user asked for the usual account settings: changing the password and the email, and seeing and signing out devices.
+
+- **`GET /v1/me/security`** says whether the email was ever confirmed, whether the account has a password, and where it is signed in. `user.auth_subject`, set whenever an emailed code proves the address, is the record of a confirmed email, so there is no second flag to keep in step.
+- **`PUT /v1/me/password`** needs the current password and signs out every other device. The device asking keeps its session, so work in its other tabs is not interrupted. An account without a password, or a user who forgot it, uses the emailed-code reset.
+- **`POST /v1/me/email/start`, then `PUT /v1/me/email`.** Both need the password. The second asks again because `POST /v1/auth/otp/start` is public: a code alone proves only that someone owns the new address, not that they own this account. The email changes only once the code comes back.
+- **`POST /v1/me/email/confirm`** takes a code sent to the account's own email. Sign-up still does not require it. A mistyped email could otherwise never be found out until the owner needed a reset or a deletion, which both go to that address.
+- **`DELETE /v1/me/devices` and `/v1/me/devices/{deviceId}`** end sessions. `auth_session.device_label` is a name built from a fixed list ("Chrome on Mac"); the User-Agent is not stored.
+- A wrong password on any of these counts towards the same limit as signing in.
+
 ## Notes
 
 - **TypeScript is pinned to 6.0.x, not 7.x.** TypeScript 7 is the native (Go) compiler, and `typescript-eslint` 8.x supports `<6.1`. Revisit when type-aware lint supports 7.
