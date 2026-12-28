@@ -12,24 +12,27 @@ import { studyHref } from '@/lib/studies';
  */
 export function StudyCard({ study, children }: { study: StudyListItem; children?: ReactNode }) {
   return (
-    <li className="card relative flex items-start gap-4 p-4 transition-colors hover:border-line-strong">
-      <OpenStudyFolder studyId={study.id} passage={study.startingReference !== null} />
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+    <li className="group relative flex min-w-0 flex-col gap-2.5">
+      <div className="grid h-36 place-items-center rounded-card border border-line bg-sheet transition-colors group-hover:bg-subtle">
+        <OpenStudyFolder studyId={study.id} passage={study.startingReference !== null} />
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-0.5">
         <Link
           href={studyHref(study.id)}
           data-study-id={study.id}
-          className="font-display text-[18px] leading-snug font-bold break-words text-ink no-underline hover:underline"
+          // The whole tile opens the study; what else is on the card stays above it.
+          className="leading-snug font-medium break-words text-ink no-underline before:absolute before:inset-x-0 before:top-0 before:h-36 before:rounded-card hover:underline"
         >
           {study.title}
         </Link>
         {study.startingReference ? (
-          <p className="flex items-center gap-1.5 text-[13px]">
+          <p className="flex items-center gap-1.5 text-[13px] text-muted">
             <BookOpen aria-hidden="true" className="size-3.5 shrink-0" />
             <span>Began at {study.startingReference.label}</span>
           </p>
         ) : null}
         {study.pinned ? (
-          <p className="flex items-center gap-1.5 text-[13px]">
+          <p className="flex items-center gap-1.5 text-[13px] text-muted">
             <Pin aria-hidden="true" className="size-3.5 shrink-0" />
             Pinned
           </p>
