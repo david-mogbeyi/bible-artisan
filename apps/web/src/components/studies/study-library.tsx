@@ -256,7 +256,7 @@ function StudyLibrary() {
   return (
     <main className="mx-auto flex max-w-3xl flex-col gap-6 px-4 py-12">
       <div className="flex flex-wrap items-baseline justify-between gap-3">
-        <h1 className="font-serif text-4xl">Your studies</h1>
+        <h1 className="text-3xl">Your studies</h1>
         <nav aria-label="Library" className="flex flex-wrap gap-4">
           <Link href="/studies/new" className="text-link underline">
             New study
@@ -360,18 +360,11 @@ function StudyLibrary() {
       </p>
 
       {list.isError && list.isRefetchError && list.data ? (
-        <div
-          role="alert"
-          className="panel flex flex-wrap items-center gap-3 px-3 py-2"
-        >
+        <div role="alert" className="panel flex flex-wrap items-center gap-3 px-3 py-2">
           <p>
             Couldn&apos;t refresh. Showing results from {timeFormat.format(list.dataUpdatedAt)}.
           </p>
-          <button
-            type="button"
-            onClick={() => void list.refetch()}
-            className="btn btn-sm"
-          >
+          <button type="button" onClick={() => void list.refetch()} className="btn btn-sm">
             Retry
           </button>
         </div>
@@ -466,7 +459,7 @@ function StudyGroup({
   const headingId = useId();
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className="font-serif text-2xl">
+      <h2 id={headingId} className="text-2xl">
         {heading}
       </h2>
       <ul className="flex flex-col gap-3">

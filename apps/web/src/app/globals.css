@@ -3,49 +3,66 @@
 /* Design tokens (docs/design/design-system.md). Core screens target WCAG 2.2 AA (NFR-ACCESS-001):
    keep text/background contrast >= 4.5:1 and non-text UI >= 3:1. */
 @theme {
-  /* Surfaces: warm paper page, white cards, a subtle tint for wells and hover. */
-  --color-canvas: #fbf9f5;
-  --color-surface: #ffffff;
-  --color-subtle: #f4f1eb;
-  /* Lines: `line` separates (decorative); `line-strong` bounds controls (3.1:1 on canvas). */
-  --color-line: #e7e2d9;
-  --color-line-strong: #8f877a;
-  /* Text. */
-  --color-ink: #1c1917;
-  --color-muted: #57534e; /* 7.3:1 on canvas */
-  /* Brand: deep brown for primary actions, focus and selection. */
-  --color-accent: #8a3b12; /* 8.6:1 on canvas */
-  --color-accent-hover: #6f2f0e;
-  --color-accent-soft: #f6ebe3;
-  --color-link: #2f5d8a; /* 6.6:1 on canvas */
-  --color-success: #2f6b3f;
-  --color-warning: #8a5a00;
-  --color-danger: #b42318;
-  --color-danger-soft: #fdecea;
-  /* Node types: a soft tint behind strong text, always with an icon and the type's name. */
-  --color-node-scripture: #7a4a12;
-  --color-node-scripture-soft: #fbf1e3;
-  --color-node-observation: #1f5f7a;
-  --color-node-observation-soft: #e7f2f7;
-  --color-node-thought: #5b3f8c;
-  --color-node-thought-soft: #f0ebf8;
-  --color-node-question: #8a5a00;
-  --color-node-question-soft: #fdf3dc;
-  --color-node-conclusion: #2f6b3f;
-  --color-node-conclusion-soft: #e8f3eb;
-  --color-node-source: #4b5563;
-  --color-node-source-soft: #eef0f2;
+  /* Surfaces: warm paper page, a lighter sheet, cards, and raised things (buttons, fields). */
+  --color-canvas: #f3eadd;
+  --color-sheet: #f9f2e8;
+  --color-surface: #f8f1e6;
+  --color-raise: #fdf9f3;
+  --color-subtle: #ebe0d0;
+  /* Lines: `line` separates (decorative); `line-strong` bounds controls (over 3:1 on canvas). */
+  --color-line: #ddd3c5;
+  --color-line-strong: #857a6c;
+  /* Text, and the ink outline around everything that can be pressed. */
+  --color-ink: #1d1b18;
+  --color-muted: #5c564e;
+  /* Leaf marks the primary action and the current thing, always under ink text. `accent` is its
+     dark partner, for text, borders and selection on paper. */
+  --color-leaf: #cfe3b2;
+  --color-leaf-light: #e7efd9;
+  --color-accent: #35591f;
+  --color-accent-hover: #24421a;
+  --color-accent-soft: #e2edd1;
+  --color-focus: #2f6fb3;
+  --color-link: #1f5687;
+  --color-success: #24521c;
+  --color-warning: #6d4a0c;
+  --color-danger: #a83c28;
+  --color-danger-soft: #fbe3dc;
+  /* Item types: a soft tint behind strong text, always with an icon and the type's name. */
+  --color-node-scripture: #5f3f08;
+  --color-node-scripture-soft: #f6e2b5;
+  --color-node-observation: #17524b;
+  --color-node-observation-soft: #cfe9e4;
+  --color-node-thought: #51466a;
+  --color-node-thought-soft: #ebe3f3;
+  --color-node-question: #1f4a75;
+  --color-node-question-soft: #d3e4f6;
+  --color-node-conclusion: #24521c;
+  --color-node-conclusion-soft: #dcefd2;
+  --color-node-source: #4a443c;
+  --color-node-source-soft: #e3dbd0;
+  /* Scripture sits on its own paper; the reader's own words on lilac. */
+  --color-verse: #fffaf0;
+  --color-verse-line: #d8c9a8;
+  --color-note: #ebe3f3;
+  --color-note-line: #d5c8e2;
   /* Highlight fills (BIB-24): pale, under ink text, each well above 4.5:1 (about 12:1 or more).
      Color is never the only signal: highlights are underlined and named in text. */
-  --color-highlight-yellow: #fde68a;
-  --color-highlight-green: #bbf7d0;
-  --color-highlight-blue: #bfdbfe;
-  --color-highlight-pink: #fbcfe8;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-serif: var(--font-source-serif), 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
-  --radius-control: 6px;
-  --radius-card: 10px;
-  --shadow-popover: 0 8px 24px -6px rgb(28 25 23 / 0.18), 0 2px 6px -2px rgb(28 25 23 / 0.08);
+  --color-highlight-yellow: #fbe08f;
+  --color-highlight-green: #c9ecc0;
+  --color-highlight-blue: #c5ddf8;
+  --color-highlight-pink: #f8cfdf;
+  --font-sans: var(--font-jetbrains-mono), ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  --font-serif: var(--font-literata), 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  --radius-control: 8px;
+  --radius-card: 12px;
+  --shadow-popover: 0 14px 30px -12px rgb(80 60 35 / 0.45), 0 2px 0 rgb(80 60 35 / 0.08);
+  --shadow-card:
+    inset 0 1px 0 rgb(255 255 255 / 0.65), 0 1px 0 rgb(80 60 35 / 0.06),
+    0 12px 24px -18px rgb(80 60 35 / 0.4);
+  /* Hard ink shadows: a button stands on the page, and sinks into it when pressed. */
+  --shadow-press: 0 1.5px 0 var(--color-ink);
+  --shadow-press-strong: inset 0 1px 0 rgb(255 255 255 / 0.55), 1.5px 2.5px 0 var(--color-ink);
 }
 
 :root {
@@ -55,15 +72,17 @@
      beyond it keeps the whole focus ring (2px outline, 2px offset) on screen, also when the list
      isn't sticky (200% text on a phone). */
   scroll-padding-top: calc(var(--workspace-tabs-height, 0px) + 8px);
+  --shell-header-height: 3.5rem;
 }
 
 body {
   background: var(--color-canvas);
   color: var(--color-ink);
   font-family: var(--font-sans);
-  font-size: 15px;
-  line-height: 1.55;
-  font-feature-settings: 'cv11', 'ss01';
+  font-size: 14px;
+  line-height: 1.6;
+  /* No code ligatures in prose: `->` stays two characters. */
+  font-variant-ligatures: none;
   /* NFR-ACCESS-003 (BIB-38): at 200% text or a phone width, a long unbroken word (a URL, a long
      name) wraps instead of pushing the page into horizontal scrolling. `break-word` only breaks
      words that would overflow, so wide layouts are unchanged. */
@@ -87,10 +106,10 @@ body {
   h1,
   h2,
   h3 {
-    font-family: var(--font-serif);
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.25;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 1.2;
+    text-wrap: balance;
   }
 
   a {
@@ -99,14 +118,17 @@ body {
   }
 
   /* Text-like form controls share one look (labels stay visible above them). */
-  input:where(:not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'])),
+  input:where(
+    :not([type='checkbox'], [type='radio'], [type='range'], [type='file'], [type='color'])
+  ),
   select,
   textarea {
     border: 1px solid var(--color-line-strong);
     border-radius: var(--radius-control);
-    background: var(--color-surface);
+    background: var(--color-raise);
+    min-block-size: 2.5rem;
     padding: 0.4375rem 0.75rem;
-    font-size: 15px;
+    font-size: 14px;
     line-height: 1.4;
   }
   input[type='checkbox'],
@@ -129,51 +151,57 @@ body {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 0.375rem;
-    min-block-size: 2.25rem;
+    gap: 0.5rem;
+    min-block-size: 2.5rem;
     padding: 0.375rem 0.875rem;
-    border: 1px solid var(--color-line-strong);
+    border: 1px solid var(--color-ink);
     border-radius: var(--radius-control);
-    background: var(--color-surface);
+    background: var(--color-raise);
+    box-shadow: var(--shadow-press);
     color: var(--color-ink);
     font-size: 14px;
-    font-weight: 500;
+    font-weight: 600;
     line-height: 1.3;
     text-align: center;
     cursor: pointer;
     transition:
-      background-color 150ms ease,
-      border-color 150ms ease,
-      color 150ms ease;
+      background-color 120ms ease,
+      box-shadow 80ms ease,
+      transform 80ms ease;
   }
   .btn:hover {
-    background: var(--color-subtle);
+    background: #fff;
+  }
+  .btn:active:not(:disabled, [aria-disabled='true']) {
+    transform: translate(1px, 2px);
+    box-shadow: none;
   }
   .btn-primary {
-    border-color: var(--color-accent);
-    background: var(--color-accent);
-    color: #fff;
+    background: var(--color-leaf);
+    box-shadow: var(--shadow-press-strong);
+    font-weight: 700;
   }
   .btn-primary:hover {
-    border-color: var(--color-accent-hover);
-    background: var(--color-accent-hover);
+    background: #dbebc4;
   }
   .btn-ghost {
     border-color: transparent;
     background: transparent;
+    box-shadow: none;
   }
   .btn-ghost:hover {
     background: var(--color-subtle);
   }
   .btn-danger {
     border-color: var(--color-danger);
+    box-shadow: 0 1.5px 0 var(--color-danger);
     color: var(--color-danger);
   }
   .btn-danger:hover {
     background: var(--color-danger-soft);
   }
   .btn-sm {
-    min-block-size: 2rem;
+    min-block-size: 2.125rem;
     padding: 0.25rem 0.625rem;
     font-size: 13px;
   }
@@ -182,48 +210,156 @@ body {
     opacity: 0.55;
     cursor: not-allowed;
   }
-  /* Toggle buttons (aria-pressed / aria-selected): state shown by fill, border AND weight. */
+  /* Toggle buttons (aria-pressed / aria-selected): on is filled, sunk in and bolder. */
   .btn[aria-pressed='true'],
   .btn[aria-selected='true'] {
-    border-color: var(--color-accent);
-    background: var(--color-accent-soft);
-    color: var(--color-accent-hover);
-    font-weight: 600;
-    box-shadow: inset 0 0 0 1px var(--color-accent);
+    background: var(--color-leaf);
+    box-shadow: inset 0 2px 0 rgb(29 27 24 / 0.18);
+    font-weight: 800;
   }
 
-  .card {
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-card);
-    background: var(--color-surface);
-  }
+  .card,
   .panel {
     border: 1px solid var(--color-line);
     border-radius: var(--radius-card);
     background: var(--color-surface);
+    box-shadow: var(--shadow-card);
+  }
+  .panel {
     padding: 1rem;
   }
   .well {
     border: 1px dashed var(--color-line-strong);
     border-radius: var(--radius-card);
-    background: var(--color-subtle);
+    background: rgb(255 255 255 / 0.35);
     padding: 0.875rem;
   }
   .section-label {
-    font-family: var(--font-sans);
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 13px;
+    font-weight: 700;
     color: var(--color-muted);
   }
+  /* A short fact about something: a status, a type, a count. */
+  .tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    border: 1px solid var(--color-ink);
+    border-radius: 999px;
+    background: var(--color-raise);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.6),
+      0 1.5px 0 var(--color-ink);
+    padding: 0.0625rem 0.6875rem;
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.6;
+    color: var(--color-ink);
+  }
+  /* Scripture, set in its own face on its own paper. */
+  .verse-card {
+    border: 1px solid var(--color-verse-line);
+    border-radius: 10px;
+    background: var(--color-verse);
+    padding: 0.8125rem 0.9375rem;
+    font-family: var(--font-serif);
+    font-size: 17px;
+    line-height: 1.6;
+  }
+  /* The reader's own words. */
+  .note-card {
+    border: 1px solid var(--color-note-line);
+    border-radius: 10px;
+    background: var(--color-note);
+    padding: 0.75rem 0.875rem;
+  }
+  /* The study's side panel tabs. */
+  .workspace-tab {
+    min-block-size: 2.125rem;
+    border: 1px solid transparent;
+    border-radius: var(--radius-control);
+    padding: 0.25rem clamp(0.2rem, 0.5vw, 0.4375rem);
+    font-size: clamp(11.5px, 0.95vw, 12.5px);
+    font-weight: 600;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+  .workspace-tab:hover {
+    background: var(--color-subtle);
+    color: var(--color-ink);
+  }
+  .workspace-tab[aria-selected='true'] {
+    border-color: var(--color-ink);
+    background: var(--color-leaf);
+    box-shadow: var(--shadow-press);
+    color: var(--color-ink);
+    font-weight: 800;
+  }
+
+  /* The study workspace: the sheet (title, scene, path) and the side panel. From 900 px both fill
+     the window and scroll on their own; below it they stack and the page scrolls. */
+  .study-workspace {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 0.625rem 0.75rem 1.5rem;
+  }
+  .study-sheet {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 0.75rem;
+    background: var(--color-sheet);
+    padding: 0.875rem;
+  }
+  .study-side {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 0.625rem;
+  }
+  @media (min-width: 900px) {
+    .study-workspace {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(348px, 29vw, 420px);
+      block-size: calc(100dvh - var(--shell-header-height));
+      min-block-size: 620px;
+      padding: 0.875rem;
+    }
+    .study-sheet {
+      overflow-y: auto;
+    }
+    .study-side {
+      min-block-size: 0;
+    }
+    .study-side-body {
+      flex: 1;
+      min-block-size: 0;
+      overflow-y: auto;
+      /* Room for the cards' shadows and focus rings inside the scroller. */
+      margin: -0.25rem;
+      padding: 0.25rem 0.25rem 1rem;
+    }
+  }
+
+  /* The scene's ground (docs/design/design-system.md). */
+  .scene-stage {
+    position: relative;
+    overflow: hidden;
+    border: 1px solid var(--color-line-strong);
+    border-radius: var(--radius-card);
+    background:
+      radial-gradient(90% 90% at 25% 15%, #f3f5ee, transparent),
+      linear-gradient(140deg, #eaf0ea, #d5e2e8);
+  }
+
   .chip {
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
     border-radius: 999px;
-    border: 1px solid var(--color-line);
-    background: var(--color-subtle);
+    border: 1px solid var(--color-line-strong);
+    background: var(--color-raise);
     padding: 0.0625rem 0.5rem;
     font-size: 12px;
     font-weight: 500;
@@ -233,7 +369,7 @@ body {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent);
+  outline: 3px solid var(--color-focus);
   outline-offset: 2px;
 }
 
@@ -249,10 +385,9 @@ body {
   --xy-minimap-node-background-color: var(--color-muted);
 }
 
-/* Keyboard focus on a node: the same 2px outline as everywhere else (2.4.7, 2.4.13). */
+/* Keyboard focus on a node is drawn on its block and label (below), not round its empty box. */
 .react-flow .react-flow__node.selectable:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: none;
 }
 
 /* Keyboard focus on an edge (an SVG path, which takes no outline): thicker and accent-coloured, so
@@ -270,4 +405,70 @@ body {
 }
 .react-flow .react-flow__attribution a {
   color: var(--color-muted);
+}
+
+/* The scene (graph-node.tsx, scene-wire.tsx). A focused block is outlined itself, and its label
+   too, so the ring follows the drawing rather than an empty box. */
+.scene-label {
+  box-shadow: 0 3px 0 var(--color-ink);
+}
+.react-flow .react-flow__node-study.selectable:focus-visible .scene-outline {
+  stroke: var(--color-focus);
+  stroke-width: 7;
+}
+.react-flow .react-flow__node-study.selectable:focus-visible .scene-label {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+/* A relationship's words stay readable over the blocks they pass. */
+.react-flow .react-flow__edgelabel-renderer {
+  z-index: 200000;
+}
+.scene-minimap {
+  border: 1px solid var(--color-ink);
+  border-radius: var(--radius-control);
+  overflow: hidden;
+  margin-block-end: 4rem !important;
+}
+.scene-dot {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .scene-drop,
+  [data-replaying] .scene-item {
+    animation: scene-drop 0.65s cubic-bezier(0.3, 0.9, 0.4, 1);
+  }
+  .scene-dot {
+    animation: scene-run 1.6s linear 2;
+  }
+}
+@keyframes scene-drop {
+  from {
+    opacity: 0;
+    transform: translateY(-70px);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(5px);
+  }
+}
+@keyframes scene-run {
+  from {
+    offset-distance: 0%;
+    opacity: 1;
+  }
+  95% {
+    opacity: 1;
+  }
+  to {
+    offset-distance: 100%;
+    opacity: 0;
+  }
+}
+/* On a phone a swipe over the scene scrolls the page; two fingers move and zoom the scene. */
+@media (max-width: 899.98px) {
+  .react-flow .react-flow__pane,
+  .react-flow .react-flow__node {
+    touch-action: pan-y;
+  }
 }

@@ -45,11 +45,7 @@ export function RequireAuth({ children }: { children: (me: MeResponse) => ReactN
     return (
       <main className="mx-auto flex max-w-2xl flex-col gap-4 px-4 py-16">
         <p role="alert">We couldn&apos;t check your session.</p>
-        <button
-          type="button"
-          onClick={() => void me.refetch()}
-          className="btn self-start"
-        >
+        <button type="button" onClick={() => void me.refetch()} className="btn self-start">
           Retry
         </button>
       </main>

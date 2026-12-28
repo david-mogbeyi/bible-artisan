@@ -566,16 +566,13 @@ export function StudyEditor({
 
   return (
     <section aria-labelledby={`${ids.title}-heading`} className="flex flex-col gap-5">
-      <h2 id={`${ids.title}-heading`} className="font-serif text-2xl">
+      <h2 id={`${ids.title}-heading`} className="text-2xl">
         Edit study
       </h2>
 
       <div ref={alertRef} tabIndex={-1} className="flex flex-col gap-2 outline-none">
         {conflict ? (
-          <div
-            role="alert"
-            className="panel flex flex-wrap items-center gap-3 px-3 py-2"
-          >
+          <div role="alert" className="panel flex flex-wrap items-center gap-3 px-3 py-2">
             <p>{conflict}</p>
             <button
               type="button"

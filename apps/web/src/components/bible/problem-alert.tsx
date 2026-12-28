@@ -71,10 +71,7 @@ export function ProblemAlert({
   const retry = isRetryable(kind) && onRetry;
 
   return (
-    <div
-      role="alert"
-      className="panel flex flex-wrap items-center gap-3 px-3 py-2"
-    >
+    <div role="alert" className="panel flex flex-wrap items-center gap-3 px-3 py-2">
       <p>
         {message}
         {retry && waiting ? ` You can retry in ${wait} ${wait === 1 ? 'second' : 'seconds'}.` : ''}

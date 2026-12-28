@@ -133,15 +133,10 @@ export function SignInForm() {
 
   return (
     <main className="mx-auto flex w-full max-w-md flex-col gap-6 px-4 py-16">
-      <h1 className="font-serif text-4xl">Sign in</h1>
+      <h1 className="text-3xl">Sign in</h1>
 
       {error ? (
-        <div
-          ref={errorRef}
-          role="alert"
-          tabIndex={-1}
-          className="panel px-3 py-2 text-ink"
-        >
+        <div ref={errorRef} role="alert" tabIndex={-1} className="panel px-3 py-2 text-ink">
           {error}
         </div>
       ) : null}
@@ -193,11 +188,7 @@ export function SignInForm() {
             onChange={(e) => setCode(e.target.value)}
             className="tracking-widest"
           />
-          <button
-            type="submit"
-            disabled={verify.isPending}
-            className="btn btn-primary"
-          >
+          <button type="submit" disabled={verify.isPending} className="btn btn-primary">
             {verify.isPending ? 'Signing in…' : 'Sign in'}
           </button>
           {countdown}

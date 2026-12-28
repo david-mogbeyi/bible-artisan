@@ -34,7 +34,7 @@ import {
 export const ADD_NODE_COPY = {
   notReference: "That isn't a Bible reference. Try a book and chapter, for example Rom 9:1.",
   resolveFailed: "Couldn't check the passage. Try again.",
-  unresolved: 'Resolve the passage before creating the node.',
+  unresolved: 'Resolve the passage before creating the item.',
 } as const;
 
 type Passage =
@@ -220,8 +220,8 @@ export function AddNodeForm({
         }
       }}
     >
-      <h3 id={`${ids.form}-heading`} className="font-serif text-xl">
-        Add a node
+      <h3 id={`${ids.form}-heading`} className="text-xl">
+        Add an item
       </h3>
       <form
         noValidate
@@ -394,11 +394,7 @@ export function AddNodeForm({
           >
             {pending ? 'Creating…' : 'Create'}
           </button>
-          <button
-            type="button"
-            onClick={onCancel}
-            className="btn btn-sm"
-          >
+          <button type="button" onClick={onCancel} className="btn btn-sm">
             Cancel
           </button>
         </div>

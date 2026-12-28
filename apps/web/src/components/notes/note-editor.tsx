@@ -117,7 +117,7 @@ export const INVALID_COPY: Record<NoteContentProblem, string> = {
   reference:
     "A Bible reference link in this note couldn't be verified, so this can't be saved. Remove it, or resolve the reference again. Your text is still here.",
   mention:
-    "A node mentioned in this note isn't part of this study any more, so this can't be saved. Remove the mention, or mention the node again. Your text is still here.",
+    "An item mentioned in this note isn't part of this study any more, so this can't be saved. Remove the mention, or mention the item again. Your text is still here.",
   structure: SAVE_COPY.invalid,
 };
 
@@ -1057,19 +1057,11 @@ export function NoteEditor({
             Apply link
           </button>
           {active?.link ? (
-            <button
-              type="button"
-              onClick={removeLink}
-              className="btn btn-sm text-sm"
-            >
+            <button type="button" onClick={removeLink} className="btn btn-sm text-sm">
               Remove link
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={cancelLink}
-            className="btn btn-sm text-sm"
-          >
+          <button type="button" onClick={cancelLink} className="btn btn-sm text-sm">
             Cancel
           </button>
           {linkError ? (
@@ -1083,7 +1075,7 @@ export function NoteEditor({
       <EditorContent editor={editor} />
       {deletedMentions.length > 0 ? (
         <p className="text-sm">
-          {`This note mentions ${deletedMentions.length === 1 ? 'a node' : 'nodes'} deleted since: ${deletedMentions.join(', ')}.`}
+          {`This note mentions ${deletedMentions.length === 1 ? 'an item' : 'items'} deleted since: ${deletedMentions.join(', ')}.`}
         </p>
       ) : null}
 
@@ -1158,18 +1150,10 @@ export function NoteEditor({
             </p>
           ) : null}
           <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={() => void reloadLatest()}
-              className="btn btn-sm"
-            >
+            <button type="button" onClick={() => void reloadLatest()} className="btn btn-sm">
               Keep server version
             </button>
-            <button
-              type="button"
-              onClick={() => void keepMine('keep_mine')}
-              className="btn btn-sm"
-            >
+            <button type="button" onClick={() => void keepMine('keep_mine')} className="btn btn-sm">
               Save my version
             </button>
             {combining ? (

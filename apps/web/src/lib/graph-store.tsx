@@ -3,7 +3,7 @@
 import type { StudyNodeType, Viewport } from '@bible-artisan/contracts';
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { createStore, type StoreApi, useStore } from 'zustand';
-import { type FocusOption, MIN_EDIT_WIDTH, type Positions, type XY } from './graph-view';
+import type { FocusOption, Positions, XY } from './graph-view';
 import {
   EMPTY_HISTORY,
   pushSelection,
@@ -19,9 +19,13 @@ export type SelectionSource = 'canvas' | 'graph' | 'list';
 /** The Graph section's two presentations of the same snapshot (BIB-29). */
 export type GraphViewMode = 'graph' | 'list';
 
-/** List below the canvas's editing width, where the canvas is read-only (NFR-ACCESS-003). */
-function defaultViewMode(): GraphViewMode {
-  return typeof window !== 'undefined' && window.innerWidth < MIN_EDIT_WIDTH ? 'list' : 'graph';
+/**
+ * "Play my study": the scene rebuilt one step at a time, up to `index`. The one mode that hides
+ * items; null shows everything. Never saved, and it never changes the selection.
+ */
+export interface Replay {
+  index: number;
+  playing: boolean;
 }
 
 /**
@@ -49,7 +53,7 @@ export interface GraphViewState {
   focusDetail: boolean;
   /** Back / Forward (BIB-29): every change to exactly one node, from any source. */
   history: SelectionHistory;
-  /** Canvas or List View (BIB-29). */
+  /** Canvas or List View (BIB-29). The scene at every width; List View is one press away. */
   viewMode: GraphViewMode;
   hiddenTypes: ReadonlySet<StudyNodeType>;
   focus: FocusOption | null;
@@ -66,10 +70,16 @@ export interface GraphViewState {
    * until they do. Presentation only, in canvas units, never React Flow's serialization.
    */
   viewport: Viewport | null;
+  /** The step chosen on the path (its event's id) while its item stays selected; null otherwise. */
+  stepId: string | null;
+  replay: Replay | null;
   /** The latest arrangement's ids still queued: they are saved together, in one request. */
   pendingGroup: ReadonlySet<string>;
 
   select: (ids: string[], source: SelectionSource, options?: { focusDetail?: boolean }) => void;
+  /** Chooses a step: selects its item (which brings it into view) and ends any replay. */
+  goToStep: (stepId: string, nodeId: string) => void;
+  setReplay: (replay: Replay | null) => void;
   /** The detail heading took focus (or no longer should). */
   detailFocused: () => void;
   /**
@@ -114,7 +124,7 @@ export function createGraphViewStore(
     selectionSource: 'canvas',
     focusDetail: false,
     history: EMPTY_HISTORY,
-    viewMode: defaultViewMode(),
+    viewMode: 'graph',
     hiddenTypes: new Set(),
     focus: null,
     soloBranchId: initial.soloBranchId ?? null,
@@ -123,15 +133,24 @@ export function createGraphViewStore(
     pendingIds: new Set(),
     pendingGroup: new Set(),
     viewport: null,
+    stepId: null,
+    replay: null,
 
     select: (ids, source, { focusDetail = false } = {}) =>
       set(({ history }) => ({
+        stepId: null,
+        replay: null,
         selectedNodeIds: ids,
         selectionSource: source,
         focusDetail,
         // Multi-select and clearing neither add an entry nor drop the forward ones.
         history: ids.length === 1 ? pushSelection(history, ids[0] as string) : history,
       })),
+    goToStep: (stepId, nodeId) => {
+      get().select([nodeId], 'graph');
+      set({ stepId });
+    },
+    setReplay: (replay) => set({ replay }),
     detailFocused: () => set({ focusDetail: false }),
     stepHistory: (delta, live) => {
       const { history } = get();
@@ -140,6 +159,8 @@ export function createGraphViewStore(
         next.id
           ? {
               history: next.history,
+              stepId: null,
+              replay: null,
               selectedNodeIds: [next.id],
               selectionSource: 'graph',
               focusDetail: false,

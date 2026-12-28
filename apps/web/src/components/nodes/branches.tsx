@@ -168,7 +168,7 @@ export function Branches({
 
   return (
     <fieldset aria-labelledby={legendId} className="flex flex-col gap-3">
-      <legend id={legendId} className="font-serif text-lg">
+      <legend id={legendId} className="text-lg">
         Branches
       </legend>
       <p role="status" aria-live="polite" className="sr-only">

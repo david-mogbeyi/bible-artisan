@@ -325,7 +325,7 @@ export function NewStudyForm() {
 
   return (
     <main className="mx-auto flex max-w-2xl flex-col gap-6 px-4 py-12">
-      <h1 className="font-serif text-4xl">New study</h1>
+      <h1 className="text-3xl">New study</h1>
       <p className="text-muted">
         Start from a passage, a question, or both. You can change the title later.
       </p>

@@ -12,7 +12,6 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import {
   type AriaLabelConfig,
-  Background,
   type Connection,
   ConnectionMode,
   MiniMap,
@@ -35,6 +34,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { Maximize, Minus, Pause, Play, Plus, ScanSearch } from 'lucide-react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
@@ -45,6 +45,7 @@ import {
   FOCUS_DEPTH,
   fitNodeIds,
   focusStart,
+  type GraphFlowNode,
   isValidConnection,
   MAX_ARRANGE_NODES,
   MAX_ZOOM,
@@ -53,6 +54,7 @@ import {
   NODE_HEIGHT,
   NODE_WIDTH,
   nodeData,
+  onGrid,
   type Positions,
   storedPositions,
   toFlowEdges,
@@ -61,8 +63,11 @@ import {
   visibilityText,
   type XY,
 } from '@/lib/graph-view';
+import { prefersReducedMotion } from '@/lib/motion';
 import { nodeOptionText } from '@/lib/nodes';
+import { BASE, BLOCK_H, BLOCK_STYLE, GRID_X, GRID_Y, pictureSrc } from '@/lib/scene';
 import { stepBack, stepForward } from '@/lib/selection-history';
+import { pairKey, replayView, type StudyStep } from '@/lib/steps';
 import { useUndoEvents } from '@/lib/undo';
 import { BranchesMenu } from './branches-menu';
 import {
@@ -72,26 +77,33 @@ import {
   type ConnectPrefill,
 } from './connect-dialog';
 import { GraphListView } from './graph-list-view';
-import { NODE_TYPES } from './graph-node';
+import { NODE_TYPES, SceneDefs } from './graph-node';
+import { Popover } from './popover';
+import { EDGE_TYPES, SceneGround } from './scene-wire';
 import { type LayoutSaveStatus, usePositionSaver } from './use-position-saver';
 
 export const GRAPH_COPY = {
   loading: 'Loading the graph…',
-  empty: 'No nodes yet. Add a passage or question in the Nodes list.',
+  empty: 'No items yet. Add a passage or question in the Items tab.',
   readOnly: "Read-only study: the layout can't be changed.",
-  narrow: 'Moving nodes needs a wider screen. Everything is also in the Nodes list.',
+  narrow: 'Moving items needs a wider screen. Everything is also in the Items tab.',
   instructions:
-    'Tab moves between nodes. Enter opens a node. Arrow keys move the selected node. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Nodes list below.',
+    'Tab moves between items. Enter opens an item. Arrow keys move the selected item. Escape clears the selection. Shift+click adds to the selection. Everything here is also in the Items tab.',
   /** Read-only (archived, trashed or narrow): nothing about moving; the reason is described too. */
   readOnlyInstructions:
-    'Tab moves between nodes. Enter opens a node. Escape clears the selection. Shift+click adds to the selection. Nodes cannot be moved here. Everything here is also in the Nodes list below.',
+    'Tab moves between items. Enter opens an item. Escape clears the selection. Shift+click adds to the selection. Items cannot be moved here. Everything here is also in the Items tab.',
   refreshFailed: "Couldn't refresh the graph. It may be out of date.",
-  arrangeLimit: `Arrange works on up to ${MAX_ARRANGE_NODES} nodes.`,
+  arrangeLimit: `Arrange works on up to ${MAX_ARRANGE_NODES} items.`,
   applied: 'Arrangement applied.',
   undone: 'Arrangement undone.',
+  tidy: 'Tidy up',
+  tidyPreview: 'Previewing a tidier layout. Nothing is saved until you apply it.',
+  play: 'Play my study',
+  showEverything: 'Show everything',
+  replayDone: 'That was your study. Everything is shown again.',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
-  selectToConnect: 'Select one or two nodes to connect.',
+  selectToConnect: 'Select one or two items to connect.',
   arrangeInList: 'Switch to Graph to preview an arrangement.',
   drawFailed: "The graph couldn't be drawn.",
   skipCanvas: 'Skip the canvas',
@@ -104,23 +116,45 @@ export const GRAPH_COPY = {
  */
 function canvasAriaLabels(movable: boolean): Partial<AriaLabelConfig> {
   const node = movable
-    ? 'Enter or Space selects this node and opens it in the Nodes list. Arrow keys then move it. Escape clears the selection.'
-    : 'Enter or Space selects this node and opens it in the Nodes list. Escape clears the selection.';
+    ? 'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Escape clears the selection.'
+    : 'Enter or Space selects this item and opens it in the Items tab. Escape clears the selection.';
   return {
     'node.a11yDescription.default': node,
     'node.a11yDescription.keyboardDisabled': node,
     'node.a11yDescription.ariaLiveMessage': ({ direction }) => `Moved ${direction}.`,
     'edge.a11yDescription.default':
-      'A relationship. Change or remove it from either node in the Nodes list.',
+      'A relationship. Change or remove it from either item in the Items tab.',
     'minimap.ariaLabel': 'Graph overview',
   };
 }
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "Couldn't load the graph. The Nodes list below still has everything.",
-  refused: "Couldn't load the graph. The Nodes list below still has everything.",
-  unavailable: "Couldn't load the graph. The Nodes list below still has everything.",
+  notFound: "Couldn't load the graph. The Items tab still has everything.",
+  refused: "Couldn't load the graph. The Items tab still has everything.",
+  unavailable: "Couldn't load the graph. The Items tab still has everything.",
 };
+
+const NO_STEPS: readonly StudyStep[] = [];
+const STATS = [
+  { type: 'scripture', one: 'passage', many: 'passages' },
+  { type: 'question', one: 'question', many: 'questions' },
+  { type: 'conclusion', one: 'conclusion', many: 'conclusions' },
+] as const;
+const NOTHING: ReadonlyMap<string, number> = new Map();
+/** How long "Play my study" stays on each step. */
+export const REPLAY_STEP_MS = 2200;
+/** A step is looked at from at least this near; the camera never zooms in past 1. */
+const READING_ZOOM = 0.7;
+const CAMERA_MS = 700;
+/** Clear of the buttons over the scene's corners. */
+const FIT = {
+  maxZoom: 1,
+  padding: { top: '64px', bottom: '56px', left: '28px', right: '28px' },
+} as const;
+/** On a phone the current block fills the scene; the path and the zoom buttons do the rest. */
+const PHONE_ZOOM = 0.72;
+/** The overview map helps once a scene is bigger than a glance. */
+const MINIMAP_FROM = 12;
 
 function subscribeResize(onChange: () => void) {
   window.addEventListener('resize', onChange);
@@ -150,12 +184,21 @@ export function GraphSection({
   study,
   onReload,
   savedViewport = null,
+  openedNodeId = null,
+  steps = NO_STEPS,
+  tools = null,
 }: {
   study: StudyResponse;
   /** Re-reads the study (the locked alert's Reload). */
   onReload?: () => Promise<unknown>;
   /** BIB-34: the viewport saved in the study's view state, restored once (else fit all). */
   savedViewport?: Viewport | null;
+  /** The item the page opens with (a link's or the saved selection); undefined until known. */
+  openedNodeId?: string | null | undefined;
+  /** The study's steps, which "Play my study" replays. */
+  steps?: readonly StudyStep[];
+  /** Undo and redo: beside the canvas's own tools, and there when the canvas isn't. */
+  tools?: ReactNode;
 }) {
   const headingId = useId();
   const graph = useQuery({
@@ -163,7 +206,7 @@ export function GraphSection({
     queryFn: () => fetchGraph(study.id),
   });
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
+    <section aria-labelledby={headingId} className="flex min-h-0 flex-1 flex-col gap-2">
       <h2 id={headingId} className="sr-only">
         Graph
       </h2>
@@ -179,7 +222,14 @@ export function GraphSection({
             </div>
           ) : null}
           {graph.data.nodes.length === 0 ? (
-            <p className="text-muted">{GRAPH_COPY.empty}</p>
+            <>
+              {tools}
+              <div className="scene-stage flex min-h-[320px] flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
+                <img src="/scene/book.webp" alt="" width={180} height={180} />
+                <p className="font-semibold">{GRAPH_COPY.empty}</p>
+              </div>
+            </>
           ) : (
             <ReactFlowProvider>
               <GraphCanvas
@@ -187,6 +237,9 @@ export function GraphSection({
                 graph={graph.data}
                 onReload={onReload}
                 savedViewport={savedViewport}
+                openedNodeId={openedNodeId}
+                steps={steps}
+                tools={tools}
               />
             </ReactFlowProvider>
           )}
@@ -196,7 +249,7 @@ export function GraphSection({
       ) : (
         <div
           role="status"
-          className="flex h-[var(--canvas-h,min(70vh,720px))] min-h-[420px] items-center justify-center rounded border border-line text-muted"
+          className="scene-stage flex min-h-[320px] flex-1 items-center justify-center text-muted"
         >
           {GRAPH_COPY.loading}
         </div>
@@ -211,6 +264,8 @@ interface Arrangement {
   previous: Record<string, XY>;
   /** The arranged branch's name (BIB-60), or null for the selection. */
   label: string | null;
+  /** The whole scene, moved onto the angled grid. */
+  tidy: boolean;
 }
 
 interface OpenConnect {
@@ -224,11 +279,17 @@ function GraphCanvas({
   graph,
   onReload,
   savedViewport,
+  openedNodeId,
+  steps,
+  tools,
 }: {
   study: StudyResponse;
   graph: GraphResponse;
   onReload: (() => Promise<unknown>) | undefined;
   savedViewport: Viewport | null;
+  openedNodeId: string | null | undefined;
+  steps: readonly StudyStep[];
+  tools: ReactNode;
 }) {
   const store = useGraphViewStore();
   const flow = useReactFlow();
@@ -246,6 +307,7 @@ function GraphCanvas({
   const localPositions = useGraphView((s) => s.localPositions);
   const history = useGraphView((s) => s.history);
   const viewMode = useGraphView((s) => s.viewMode);
+  const replay = useGraphView((s) => s.replay);
   const wide = useWideViewport();
   /** The study revision a lifecycle refusal arrived at: read-only until the study reloads. */
   const [lockedAt, setLockedAt] = useState<number | null>(null);
@@ -271,16 +333,8 @@ function GraphCanvas({
   /** After "Open List View" (the canvas failed to draw): the List heading takes focus. */
   const focusList = useRef(false);
   const saver = usePositionSaver(study.id, lock);
-  const { save } = saver;
+  const { save: queue } = saver;
 
-  // BIB-34: the saved viewport, restored once when it is known, unless the user already moved
-  // the canvas. It may arrive after the canvas fit itself to the graph.
-  const restoredViewport = useRef(false);
-  useEffect(() => {
-    if (!savedViewport || restoredViewport.current || viewMode !== 'graph') return;
-    restoredViewport.current = true;
-    if (store.getState().viewport === null) void flow.setViewport(savedViewport);
-  }, [flow, savedViewport, store, viewMode]);
   /** Only the user's own pans and zooms (a programmatic move has no event) are saved. */
   const onMoveEnd = useCallback(
     (event: MouseEvent | TouchEvent | null, viewport: Viewport) => {
@@ -311,16 +365,34 @@ function GraphCanvas({
   // Fallback slots for unpositioned nodes, kept for the page session (a slot never jumps). A
   // branch member goes beside its branch's root (BIB-60).
   const stored = useMemo(() => storedPositions(graph.positions), [graph.positions]);
-  const [fallback, setFallback] = useState(() =>
-    fallbackPositions(graph.nodes, stored, {}, graph.branches),
-  );
+  const [fallback, setFallback] = useState(() => fallbackPositions(content, stored));
   const [placedFor, setPlacedFor] = useState(graph.nodes);
   if (placedFor !== graph.nodes) {
     setPlacedFor(graph.nodes);
     setFallback((previous) =>
-      fallbackPositions(graph.nodes, { ...stored, ...localPositions }, previous, graph.branches),
+      fallbackPositions(content, { ...stored, ...localPositions }, previous),
     );
   }
+
+  /**
+   * Moving anything keeps everything where it is seen: items the scene placed itself are saved
+   * along with the first move, so the next visit doesn't place them anew around the moved one.
+   */
+  const save = useCallback(
+    (moved: Record<string, XY>, options: { arrangement?: boolean } = {}) => {
+      const local = store.getState().localPositions;
+      const others = Object.fromEntries(
+        Object.entries(fallback).filter(([id]) => !stored[id] && !local[id] && !moved[id]),
+      );
+      if (options.arrangement) {
+        if (Object.keys(others).length > 0) store.getState().move(others);
+        queue(moved, options);
+      } else {
+        queue({ ...others, ...moved });
+      }
+    },
+    [fallback, queue, store, stored],
+  );
 
   const [preview, setPreview] = useState<Arrangement | null>(null);
   const [lastArrangement, setLastArrangement] = useState<Arrangement | null>(null);
@@ -332,28 +404,40 @@ function GraphCanvas({
   /** The Arrange button that opened the preview (selection or a branch row), for focus return. */
   const arrangeOpener = useRef<HTMLButtonElement | null>(null);
 
+  /** Where everything stands, apart from a drag in progress: wires pick their way by this. */
+  const settled: Positions = useMemo(
+    () => ({ ...fallback, ...stored, ...localPositions, ...preview?.proposed }),
+    [fallback, localPositions, preview, stored],
+  );
   const positions: Positions = useMemo(
-    () => ({
-      ...fallback,
-      ...stored,
-      ...localPositions,
-      ...preview?.proposed,
-      ...dragging,
-    }),
-    [dragging, fallback, localPositions, preview, stored],
+    () => (Object.keys(dragging).length > 0 ? { ...settled, ...dragging } : settled),
+    [dragging, settled],
   );
-  const view = useMemo(
-    () => visibility(content, { hiddenTypes, focus, soloBranchId, collapsedBranchIds }),
-    [collapsedBranchIds, content, focus, hiddenTypes, soloBranchId],
+  // "Play my study" shows exactly the steps so far, whatever is filtered or focused.
+  const replayIndex = replay ? Math.min(replay.index, steps.length - 1) : null;
+  const replayed = useMemo(
+    () => (replayIndex === null ? null : replayView(steps, replayIndex)),
+    [replayIndex, steps],
   );
-  const data = useMemo(() => nodeData(content, view.collapsedByRoot), [content, view]);
+  const view = useMemo(() => {
+    const shown = visibility(content, { hiddenTypes, focus, soloBranchId, collapsedBranchIds });
+    return replayed ? { ...shown, visible: replayed.nodeIds, collapsedByRoot: NOTHING } : shown;
+  }, [collapsedBranchIds, content, focus, hiddenTypes, replayed, soloBranchId]);
+  const pictures = useMemo(
+    () => new Map(graph.pictures.map(({ nodeId, picture }) => [nodeId, picture])),
+    [graph.pictures],
+  );
+  const data = useMemo(
+    () => nodeData(content, view.collapsedByRoot, pictures),
+    [content, pictures, view],
+  );
   const nodesById = useMemo(
     () => new Map(graph.nodes.map((node) => [node.id, node])),
     [graph.nodes],
   );
   const selected = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
   // Handles start a drag-to-connect only where nodes can be moved too (editable and wide).
-  const connectable = movable && !preview && graph.nodes.length >= 2;
+  const connectable = movable && !preview && !replay && graph.nodes.length >= 2;
   const nodes = useMemo(
     () =>
       toFlowNodes(
@@ -362,12 +446,19 @@ function GraphCanvas({
         positions,
         view.visible,
         selected,
-        movable && !preview,
+        movable && !preview && !replay,
         connectable,
       ),
-    [connectable, content, data, movable, positions, preview, selected, view.visible],
+    [connectable, content, data, movable, positions, preview, replay, selected, view.visible],
   );
-  const edges = useMemo(() => toFlowEdges(content, view.visible), [content, view.visible]);
+  const edges = useMemo(() => {
+    const shown = replayed
+      ? content.edges.filter(
+          (edge) => !replayed.later.has(pairKey([edge.sourceNodeId, edge.targetNodeId])),
+        )
+      : content.edges;
+    return toFlowEdges({ nodes: content.nodes, edges: shown }, view.visible, settled);
+  }, [content, replayed, settled, view.visible]);
   const ariaLabels = useMemo(() => canvasAriaLabels(movable), [movable]);
 
   const onNodesChange = useCallback(
@@ -418,8 +509,103 @@ function GraphCanvas({
     const { width, height } = flowStore.getState();
     const ids = fitNodeIds(visible, shownAt, anchor, { width, height });
     // Queued by React Flow until its nodes are measured, so it also replaces the initial fit.
-    return flow.fitView(ids.length > 0 ? { nodes: ids.map((id) => ({ id })) } : undefined);
+    return flow.fitView({
+      ...FIT,
+      ...(ids.length > 0 ? { nodes: ids.map((id) => ({ id })) } : {}),
+    });
   }, [flow, flowStore, store]);
+
+  /** The camera was put somewhere on purpose, so nothing refits the scene by itself. */
+  const cameraHeld = useRef(false);
+
+  /** Moves the camera to one item: a glide, or a jump with reduced motion. */
+  const lookAt = useCallback(
+    (id: string, zoom?: number) => {
+      const at = placement.current.positions[id];
+      if (!at) return;
+      cameraHeld.current = true;
+      void flow.setCenter(at.x + NODE_WIDTH / 2, at.y + NODE_HEIGHT / 2, {
+        zoom: zoom ?? Math.max(flow.getZoom(), READING_ZOOM),
+        ...(zoom !== undefined || prefersReducedMotion() ? {} : { duration: CAMERA_MS }),
+      });
+    },
+    [flow],
+  );
+
+  // BIB-34: the saved viewport, restored once when it is known, unless the user already moved the
+  // canvas. It may arrive after the canvas fit itself to the graph. One that would not show the
+  // current item (saved on a larger screen, or before the scene was drawn roomier) gives way to a
+  // fit. A phone always opens on the current step instead (below).
+  const restoredViewport = useRef(false);
+  useEffect(() => {
+    if (!savedViewport || restoredViewport.current || viewMode !== 'graph' || !wide) return;
+    restoredViewport.current = true;
+    if (store.getState().viewport !== null) return;
+    const { width, height } = flowStore.getState();
+    const { positions: at, visible } = placement.current;
+    const { x, y, zoom } = savedViewport;
+    const picked = store.getState().selectedNodeIds.at(-1) ?? openedNodeId;
+    const wanted = picked && visible.has(picked) ? [picked] : [...visible];
+    const shown = wanted.some((id) => {
+      const p = at[id];
+      if (!p) return false;
+      const middle = (p.x + BASE.x) * zoom + x;
+      const top = (p.y + BASE.y - BLOCK_H) * zoom + y;
+      const bottom = (p.y + NODE_HEIGHT) * zoom + y;
+      return middle > 0 && middle < width && top > 0 && bottom < height - 56;
+    });
+    if (width > 0 && !shown) void fitShown();
+    else {
+      cameraHeld.current = true;
+      void flow.setViewport(savedViewport);
+    }
+  }, [fitShown, flow, flowStore, openedNodeId, savedViewport, store, viewMode, wide]);
+
+  // On a phone the whole scene would be tiny: open on the current step instead, once.
+  const lastStepNode = steps.at(-1)?.nodeId ?? null;
+  const openedNarrow = useRef(false);
+  useEffect(() => {
+    if (wide || openedNarrow.current || !lastStepNode || viewMode !== 'graph') return;
+    if (openedNodeId === undefined) return;
+    openedNarrow.current = true;
+    const { visible } = placement.current;
+    const current = [store.getState().selectedNodeIds.at(-1), openedNodeId, lastStepNode];
+    lookAt(current.find((id) => id && visible.has(id)) ?? lastStepNode, PHONE_ZOOM);
+  }, [lastStepNode, lookAt, openedNodeId, store, viewMode, wide]);
+
+  // Otherwise the scene stays fitted while the page settles around it (the path and notices load
+  // after the canvas) or the window changes size. Last, as the two above hold the camera.
+  const canvasSize = useFlowStore((s) => `${s.width} ${s.height}`);
+  useEffect(() => {
+    if (viewMode !== 'graph' || cameraHeld.current || store.getState().viewport !== null) return;
+    void fitShown();
+  }, [canvasSize, fitShown, store, viewMode]);
+
+  // "Play my study": one step at a time, the camera on each, then everything again.
+  const replayNode = replayIndex === null ? null : (steps[replayIndex]?.nodeId ?? null);
+  useEffect(() => {
+    if (replayNode) lookAt(replayNode);
+  }, [lookAt, replayIndex, replayNode]);
+  const replaying = replay?.playing ?? false;
+  useEffect(() => {
+    if (!replaying || replayIndex === null) return;
+    const timer = setTimeout(() => {
+      if (replayIndex < steps.length - 1) {
+        store.getState().setReplay({ index: replayIndex + 1, playing: true });
+        return;
+      }
+      store.getState().setReplay(null);
+      setAnnouncement(GRAPH_COPY.replayDone);
+      setTimeout(() => void fitShown(), 0);
+    }, REPLAY_STEP_MS);
+    return () => clearTimeout(timer);
+  }, [fitShown, replayIndex, replaying, steps.length, store]);
+
+  function endReplay() {
+    store.getState().setReplay(null);
+    setAnnouncement('Everything is shown again.');
+    setTimeout(() => void fitShown(), 0);
+  }
 
   // Focus mode (a large study opens in it) changes what is shown: fit the canvas to it, also when
   // the canvas comes back from List View. A large study's saved viewport is kept on open.
@@ -446,11 +632,14 @@ function GraphCanvas({
     if (selectionSource === 'canvas' || store.getState().viewMode !== 'graph') return;
     const id = selectedNodeIds.at(-1);
     const position = id ? placement.current.positions[id] : undefined;
-    if (!id || !position || !placement.current.visible.has(id)) return;
-    void flow.setCenter(position.x + NODE_WIDTH / 2, position.y + NODE_HEIGHT / 2, {
-      zoom: flow.getZoom(),
-    });
-  }, [flow, selectedNodeIds, selectionSource, store]);
+    if (!id || !position) return;
+    if (!placement.current.visible.has(id)) {
+      // A step or list pick that focus is hiding: focus on it instead (which fits the canvas).
+      if (store.getState().focus) store.getState().setFocus({ nodeId: id, depth: FOCUS_DEPTH });
+      return;
+    }
+    lookAt(id);
+  }, [lookAt, selectedNodeIds, selectionSource, store]);
 
   useEffect(() => {
     if (!locked || !focusLocked.current) return;
@@ -539,19 +728,39 @@ function GraphCanvas({
   const primary = selectedNodeIds.at(-1) ?? null;
   const selectedVisible = selectedNodeIds.filter((id) => view.visible.has(id));
 
-  function openPreview(ids: string[], label: string | null, anchorId: string | null) {
+  function openPreview(ids: string[], label: string | null, anchorId: string | null, tidy = false) {
     const previous: Record<string, XY> = {};
     for (const id of ids) {
       const position = positions[id];
       if (position) previous[id] = position;
     }
     setArrangeMessage('');
-    setPreview({ ids, previous, proposed: arrange(ids, content, positions, anchorId), label });
+    setPreview({
+      ids,
+      previous,
+      proposed: arrange(ids, content, positions, anchorId),
+      label,
+      tidy,
+    });
+    const menu = arrangeOpener.current?.closest<HTMLDetailsElement>('details[data-popover]');
+    if (menu) menu.open = false;
   }
 
   function startArrange() {
     arrangeOpener.current = arrangeButton.current;
     openPreview(selectedVisible, null, null);
+  }
+
+  const tidyButton = useRef<HTMLButtonElement>(null);
+  /** Moves every item onto the angled grid: shown first, saved only on Apply, undoable after. */
+  function startTidy() {
+    arrangeOpener.current = tidyButton.current;
+    openPreview(
+      graph.nodes.map((node) => node.id),
+      null,
+      null,
+      true,
+    );
   }
 
   /** Arrange a branch (BIB-60): its root and live members, the root staying where it is. */
@@ -567,7 +776,12 @@ function GraphCanvas({
     if (preview) applyButton.current?.focus();
     else if (returnToArrange.current) {
       returnToArrange.current = false;
-      (arrangeOpener.current?.isConnected ? arrangeOpener.current : arrangeButton.current)?.focus();
+      const opener = arrangeOpener.current?.isConnected
+        ? arrangeOpener.current
+        : arrangeButton.current;
+      const menu = opener?.closest<HTMLDetailsElement>('details[data-popover]');
+      if (menu) menu.open = true;
+      opener?.focus();
     }
   }, [preview]);
 
@@ -597,11 +811,25 @@ function GraphCanvas({
     if (preview) {
       event.preventDefault();
       cancelArrange();
+    } else if (replay) {
+      endReplay();
     } else if (selectedNodeIds.length > 0) {
       store.getState().select([], 'canvas');
     }
   }
 
+  const canTidy = useMemo(
+    () => graph.nodes.length <= MAX_ARRANGE_NODES && !onGrid(Object.values(settled)),
+    [graph.nodes.length, settled],
+  );
+  const counts = useMemo(
+    () =>
+      STATS.map(({ type, one, many }) => {
+        const n = graph.nodes.filter((node) => node.type === type).length;
+        return `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+      }),
+    [graph.nodes],
+  );
   const tooMany = selectedVisible.length > MAX_ARRANGE_NODES;
   const soloBranch = graph.branches.find((branch) => branch.id === soloBranchId);
   const soloLabel = soloBranch ? branchLabel(soloBranch, nodesById) : null;
@@ -612,167 +840,191 @@ function GraphCanvas({
       : []),
   ].join(' · ');
 
+  const playable = steps.length > 1;
   return (
-    <div className="flex flex-col gap-3" onKeyDown={onKeyDown}>
-      <div role="group" aria-label="View" className="flex flex-wrap items-center gap-2">
-        {(['graph', 'list'] as const).map((mode) => (
-          <button
-            key={mode}
-            type="button"
-            aria-pressed={viewMode === mode}
-            onClick={() => switchView(mode)}
-            className="btn btn-sm"
-          >
-            {mode === 'graph' ? 'Graph' : 'List'}
-          </button>
-        ))}
+    <div className="flex min-h-0 flex-1 flex-col gap-2" onKeyDown={onKeyDown}>
+      <div className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="View" className="flex items-center gap-1.5">
+          {(['graph', 'list'] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-pressed={viewMode === mode}
+              onClick={() => switchView(mode)}
+              className="btn btn-sm"
+            >
+              {mode === 'graph' ? 'Graph' : 'List'}
+            </button>
+          ))}
+        </div>
+        {tools}
+        <div
+          role="toolbar"
+          aria-label="Graph tools"
+          className="flex flex-wrap items-center gap-1.5 min-[900px]:ml-auto"
+        >
+          {focus ? (
+            <>
+              <button
+                type="button"
+                onClick={() => store.getState().setFocus({ ...focus, depth: focus.depth + 1 })}
+                className="btn btn-sm"
+              >
+                Expand
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  store.getState().setFocus(null);
+                  setLargeNotice(false);
+                }}
+                className="btn btn-sm"
+              >
+                Exit focus
+              </button>
+            </>
+          ) : (
+            <button
+              type="button"
+              disabled={selectedNodeIds.length !== 1}
+              title="Show only what is linked to the selected item"
+              onClick={() =>
+                primary && store.getState().setFocus({ nodeId: primary, depth: FOCUS_DEPTH })
+              }
+              className="btn btn-sm"
+            >
+              Focus
+            </button>
+          )}
+          {editable ? (
+            <>
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                disabled={connectReason !== null}
+                title={connectReason ?? undefined}
+                aria-describedby={connectReason ? connectReasonId : undefined}
+                onClick={(event) =>
+                  openConnect(
+                    { fromId: selectedNodeIds[0] ?? null, toId: selectedNodeIds[1] ?? null },
+                    event.currentTarget,
+                  )
+                }
+                className="btn btn-sm"
+              >
+                Connect…
+              </button>
+              {connectReason ? (
+                <span id={connectReasonId} className="sr-only">
+                  {connectReason}
+                </span>
+              ) : null}
+            </>
+          ) : null}
+          {movable && canTidy ? (
+            <button
+              type="button"
+              ref={tidyButton}
+              disabled={viewMode === 'list' || preview !== null || replay !== null}
+              title="Move everything onto the angled grid. You see it before anything is saved."
+              onClick={startTidy}
+              className="btn btn-sm"
+            >
+              {GRAPH_COPY.tidy}
+            </button>
+          ) : null}
+          <Popover label="Tools">
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                aria-label="Back to previously selected item"
+                disabled={!canGoBack}
+                onClick={() => goHistory(-1)}
+                className="btn btn-sm"
+              >
+                Back
+              </button>
+              <button
+                type="button"
+                aria-label="Forward to next selected item"
+                disabled={!canGoForward}
+                onClick={() => goHistory(1)}
+                className="btn btn-sm"
+              >
+                Forward
+              </button>
+              {movable ? (
+                <button
+                  type="button"
+                  ref={arrangeButton}
+                  disabled={
+                    viewMode === 'list' || selectedVisible.length < 2 || tooMany || preview !== null
+                  }
+                  aria-describedby={viewMode === 'list' ? arrangeReasonId : undefined}
+                  onClick={startArrange}
+                  className="btn btn-sm"
+                >
+                  Arrange selection
+                </button>
+              ) : null}
+            </div>
+            {editable && !movable ? <p aria-hidden="true">{GRAPH_COPY.narrow}</p> : null}
+            {movable && viewMode === 'list' ? (
+              <p id={arrangeReasonId}>{GRAPH_COPY.arrangeInList}</p>
+            ) : null}
+            {movable && tooMany ? <p>{GRAPH_COPY.arrangeLimit}</p> : null}
+            <fieldset className="flex flex-col gap-1.5">
+              <legend className="mb-1 font-bold">Show</legend>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-1.5">
+                {STUDY_NODE_TYPES.map((type) => (
+                  <label key={type} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={!hiddenTypes.has(type)}
+                      onChange={() => store.getState().toggleType(type)}
+                    />
+                    {NODE_TYPE_NAMES[type]}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <BranchesMenu
+              studyId={study.id}
+              branches={graph.branches}
+              nodesById={nodesById}
+              live={live}
+              soloBranchId={soloBranchId}
+              collapsedBranchIds={collapsedBranchIds}
+              editable={editable}
+              movable={movable}
+              arrangeBlocked={viewMode === 'list' || preview !== null}
+              arrangeInList={viewMode === 'list'}
+              selectedNodeIds={selectedNodeIds}
+              onArrange={startBranchArrange}
+              onAnnounce={setAnnouncement}
+              onLocked={() => {
+                focusLocked.current = true;
+                lock();
+              }}
+            />
+          </Popover>
+        </div>
       </div>
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      <div role="toolbar" aria-label="Graph tools" className="flex flex-wrap items-center gap-2">
-        {viewMode === 'graph' ? <ZoomControls onFitAll={fitShown} /> : null}
-        <details className="relative">
-          <summary className="btn btn-sm list-none">Filter</summary>
-          <fieldset className="mt-2 flex flex-col gap-1 rounded border border-line bg-canvas p-2">
-            <legend className="sr-only">Node types shown</legend>
-            {STUDY_NODE_TYPES.map((type) => (
-              <label key={type} className="flex items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={!hiddenTypes.has(type)}
-                  onChange={() => store.getState().toggleType(type)}
-                />
-                {NODE_TYPE_NAMES[type]}
-              </label>
-            ))}
-          </fieldset>
-        </details>
-        <button
-          type="button"
-          aria-pressed={!hiddenTypes.has('source')}
-          onClick={() => store.getState().toggleType('source')}
-          className="btn btn-sm"
-        >
-          Sources
-        </button>
-        {focus ? (
-          <>
-            <button
-              type="button"
-              onClick={() => store.getState().setFocus({ ...focus, depth: focus.depth + 1 })}
-              className="btn btn-sm"
-            >
-              Expand
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                store.getState().setFocus(null);
-                setLargeNotice(false);
-              }}
-              className="btn btn-sm"
-            >
-              Exit focus
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            disabled={selectedNodeIds.length !== 1}
-            onClick={() =>
-              primary && store.getState().setFocus({ nodeId: primary, depth: FOCUS_DEPTH })
-            }
-            className="btn btn-sm"
-          >
-            Focus
-          </button>
-        )}
-        <button
-          type="button"
-          aria-label="Back to previously selected node"
-          disabled={!canGoBack}
-          onClick={() => goHistory(-1)}
-          className="btn btn-sm"
-        >
-          Back
-        </button>
-        <button
-          type="button"
-          aria-label="Forward to next selected node"
-          disabled={!canGoForward}
-          onClick={() => goHistory(1)}
-          className="btn btn-sm"
-        >
-          Forward
-        </button>
-        {editable ? (
-          <>
-            <button
-              type="button"
-              aria-haspopup="dialog"
-              disabled={connectReason !== null}
-              aria-describedby={connectReason ? connectReasonId : undefined}
-              onClick={(event) =>
-                openConnect(
-                  { fromId: selectedNodeIds[0] ?? null, toId: selectedNodeIds[1] ?? null },
-                  event.currentTarget,
-                )
-              }
-              className="btn btn-sm"
-            >
-              Connect…
-            </button>
-            {connectReason ? (
-              <span id={connectReasonId} className="text-sm">
-                {connectReason}
-              </span>
-            ) : null}
-          </>
-        ) : null}
-        {movable ? (
-          <button
-            type="button"
-            ref={arrangeButton}
-            disabled={
-              viewMode === 'list' || selectedVisible.length < 2 || tooMany || preview !== null
-            }
-            aria-describedby={viewMode === 'list' ? arrangeReasonId : undefined}
-            onClick={startArrange}
-            className="btn btn-sm"
-          >
-            Arrange selection
-          </button>
-        ) : null}
-        {movable && viewMode === 'list' ? (
-          <span id={arrangeReasonId} className="text-sm">
-            {GRAPH_COPY.arrangeInList}
-          </span>
-        ) : null}
-        {movable && tooMany ? <span className="text-sm">{GRAPH_COPY.arrangeLimit}</span> : null}
-        <BranchesMenu
-          studyId={study.id}
-          branches={graph.branches}
-          nodesById={nodesById}
-          live={live}
-          soloBranchId={soloBranchId}
-          collapsedBranchIds={collapsedBranchIds}
-          editable={editable}
-          movable={movable}
-          arrangeBlocked={viewMode === 'list' || preview !== null}
-          arrangeInList={viewMode === 'list'}
-          selectedNodeIds={selectedNodeIds}
-          onArrange={startBranchArrange}
-          onAnnounce={setAnnouncement}
-          onLocked={() => {
-            focusLocked.current = true;
-            lock();
-          }}
-        />
-      </div>
 
-      <div className="flex flex-wrap items-center gap-3 text-sm">
-        <p role="status" aria-live="polite">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
+        {/* Only worth reading when something is hidden or picked together; always announced. */}
+        <p
+          role="status"
+          aria-live="polite"
+          className={
+            replay || (view.visible.size === graph.nodes.length && selectedNodeIds.length < 2)
+              ? 'sr-only'
+              : undefined
+          }
+        >
           {summary}
         </p>
         {soloLabel ? (
@@ -784,25 +1036,35 @@ function GraphCanvas({
             Show all
           </button>
         ) : null}
-      </div>
-      {largeNotice ? (
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <p>
-            This study has {graph.nodes.length.toLocaleString('en-US')} nodes. Showing a focused
-            view.
+        {largeNotice ? (
+          <>
+            <p>
+              This study has {graph.nodes.length.toLocaleString('en-US')} items. Showing a focused
+              view.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                store.getState().setFocus(null);
+                setLargeNotice(false);
+              }}
+              className="underline"
+            >
+              Show all
+            </button>
+          </>
+        ) : null}
+        {!locked && !movable ? (
+          <p id={readOnlyId} className={editable ? 'sr-only' : undefined}>
+            {!editable ? GRAPH_COPY.readOnly : GRAPH_COPY.narrow}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              store.getState().setFocus(null);
-              setLargeNotice(false);
-            }}
-            className="underline"
-          >
-            Show all
-          </button>
-        </div>
-      ) : null}
+        ) : null}
+        <LayoutIndicator
+          status={saver.status}
+          onRetry={saver.retry}
+          onReload={() => void saver.reload()}
+        />
+      </div>
       {locked ? (
         <div
           role="alert"
@@ -817,27 +1079,25 @@ function GraphCanvas({
             </button>
           ) : null}
         </div>
-      ) : !movable ? (
-        <p id={readOnlyId} className="text-sm text-muted">
-          {!editable ? GRAPH_COPY.readOnly : GRAPH_COPY.narrow}
-        </p>
       ) : null}
       {preview ? (
         <div
           role="group"
           aria-label="Arrangement preview"
-          className="flex flex-wrap items-center gap-3"
+          className="well flex flex-wrap items-center gap-3 !py-2 text-sm"
         >
-          <p>
-            {preview.label
-              ? `Previewing arrangement of ${preview.label} (${preview.ids.length.toLocaleString('en-US')} nodes).`
-              : `Previewing arrangement of ${preview.ids.length.toLocaleString('en-US')} selected nodes.`}
+          <p className="min-w-0 flex-1">
+            {preview.tidy
+              ? GRAPH_COPY.tidyPreview
+              : preview.label
+                ? `Previewing arrangement of ${preview.label} (${preview.ids.length.toLocaleString('en-US')} items).`
+                : `Previewing arrangement of ${preview.ids.length.toLocaleString('en-US')} selected items.`}
           </p>
           <button
             type="button"
             ref={applyButton}
             onClick={applyArrange}
-            className="btn btn-sm"
+            className="btn btn-sm btn-primary"
           >
             Apply
           </button>
@@ -856,11 +1116,6 @@ function GraphCanvas({
           ) : null}
         </div>
       ) : null}
-      <LayoutIndicator
-        status={saver.status}
-        onRetry={saver.retry}
-        onReload={() => void saver.reload()}
-      />
 
       {viewMode === 'graph' ? (
         <>
@@ -878,45 +1133,120 @@ function GraphCanvas({
           </button>
           <CanvasErrorBoundary onOpenList={openListView}>
             <div
-              role="group"
-              aria-label="Study graph"
-              ref={canvasRef}
-              // Focus lands here when the node a drop started from is gone.
-              tabIndex={-1}
-              // Read-only: the reason (archived, trashed or narrow) is part of the description.
-              aria-describedby={movable ? instructionsId : `${instructionsId} ${readOnlyId}`}
-              className="h-[var(--canvas-h,min(70vh,720px))] min-h-[420px] w-full rounded border border-line"
+              className="scene-stage flex min-h-[340px] flex-1 max-[899px]:h-[92vw] max-[899px]:max-h-[70dvh] max-[899px]:flex-none"
+              data-replaying={replay ? '' : undefined}
             >
-              <ReactFlow
-                nodes={nodes}
-                edges={edges}
-                nodeTypes={NODE_TYPES}
-                onNodesChange={onNodesChange}
-                minZoom={MIN_ZOOM}
-                maxZoom={MAX_ZOOM}
-                fitView={!savedViewport}
-                {...(savedViewport ? { defaultViewport: savedViewport } : {})}
-                onMoveEnd={onMoveEnd}
-                nodesDraggable={movable && !preview}
-                nodesConnectable={connectable}
-                connectionMode={ConnectionMode.Strict}
-                isValidConnection={isValidConnection}
-                onConnect={onConnect}
-                nodesFocusable
-                edgesFocusable
-                elementsSelectable
-                deleteKeyCode={null}
-                selectionKeyCode={null}
-                multiSelectionKeyCode="Shift"
-                disableKeyboardA11y={false}
-                ariaLabelConfig={ariaLabels}
-                // Arrowheads carry a relationship's direction: muted, 6.6:1 (React Flow: #b1b1b7).
-                defaultMarkerColor="var(--color-muted)"
-                onlyRenderVisibleElements={nodes.length > 100}
+              {replay ? null : (
+                <ul
+                  aria-label="In this study"
+                  className="pointer-events-none absolute top-3 left-3 z-10 flex flex-wrap gap-x-4 gap-y-0.5 rounded-control border border-ink bg-raise px-3 py-1.5 text-[13px] font-semibold shadow-press max-[899px]:hidden"
+                >
+                  {counts.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              )}
+              {replay && replayIndex !== null ? (
+                <div
+                  role="group"
+                  aria-label={GRAPH_COPY.play}
+                  className="absolute top-3 right-3 z-10 flex flex-wrap items-center justify-end gap-2"
+                >
+                  <p className="rounded-control border border-ink bg-raise px-3 py-1.5 text-[13px] font-semibold shadow-press">
+                    Step {replayIndex + 1} of {steps.length}. Later items are hidden.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      store.getState().setReplay({ index: replayIndex, playing: !replay.playing })
+                    }
+                    className="btn btn-sm"
+                  >
+                    {replay.playing ? (
+                      <Pause aria-hidden="true" className="size-3.5" />
+                    ) : (
+                      <Play aria-hidden="true" className="size-3.5" />
+                    )}
+                    {replay.playing ? 'Pause' : 'Continue'}
+                  </button>
+                  <button type="button" onClick={endReplay} className="btn btn-sm">
+                    {GRAPH_COPY.showEverything}
+                  </button>
+                </div>
+              ) : playable && !preview ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAnnouncement('');
+                    store.getState().setReplay({ index: 0, playing: true });
+                  }}
+                  className="btn btn-primary absolute top-3 right-3 z-10"
+                >
+                  <Play aria-hidden="true" className="size-3.5 fill-current" />
+                  {GRAPH_COPY.play}
+                </button>
+              ) : null}
+              <ZoomControls onFitAll={fitShown} />
+              <SceneKey />
+              <SceneDefs />
+              <div
+                role="group"
+                aria-label="Study graph"
+                ref={canvasRef}
+                // Focus lands here when the node a drop started from is gone.
+                tabIndex={-1}
+                // Read-only: the reason (archived, trashed or narrow) is part of the description.
+                aria-describedby={movable ? instructionsId : `${instructionsId} ${readOnlyId}`}
+                className="absolute inset-0"
               >
-                <Background />
-                <MiniMap ariaLabel="Graph overview" pannable zoomable />
-              </ReactFlow>
+                <ReactFlow
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={NODE_TYPES}
+                  edgeTypes={EDGE_TYPES}
+                  onNodesChange={onNodesChange}
+                  minZoom={MIN_ZOOM}
+                  maxZoom={MAX_ZOOM}
+                  fitView={!savedViewport && wide}
+                  fitViewOptions={FIT}
+                  {...(savedViewport ? { defaultViewport: savedViewport } : {})}
+                  onMoveEnd={onMoveEnd}
+                  nodesDraggable={movable && !preview && !replay}
+                  nodesConnectable={connectable}
+                  snapToGrid
+                  snapGrid={SNAP}
+                  elevateNodesOnSelect={false}
+                  elevateEdgesOnSelect={false}
+                  // On a phone a swipe over the scene scrolls the page; two fingers move the scene.
+                  panOnDrag={wide}
+                  zoomOnScroll={wide}
+                  preventScrolling={wide}
+                  connectionMode={ConnectionMode.Strict}
+                  isValidConnection={isValidConnection}
+                  onConnect={onConnect}
+                  nodesFocusable
+                  edgesFocusable
+                  elementsSelectable
+                  deleteKeyCode={null}
+                  selectionKeyCode={null}
+                  multiSelectionKeyCode="Shift"
+                  disableKeyboardA11y={false}
+                  ariaLabelConfig={ariaLabels}
+                  onlyRenderVisibleElements={nodes.length > 100}
+                  attributionPosition={wide ? 'bottom-center' : 'bottom-left'}
+                >
+                  <SceneGround />
+                  {wide && nodes.length > MINIMAP_FROM ? (
+                    <MiniMap
+                      ariaLabel="Graph overview"
+                      pannable
+                      zoomable
+                      nodeColor={minimapColor}
+                      className="scene-minimap"
+                    />
+                  ) : null}
+                </ReactFlow>
+              </div>
             </div>
           </CanvasErrorBoundary>
           <span
@@ -928,17 +1258,19 @@ function GraphCanvas({
           </span>
         </>
       ) : (
-        <GraphListView
-          nodes={graph.nodes}
-          edges={graph.edges}
-          visible={view.visible}
-          selectedNodeIds={selectedNodeIds}
-          canConnect={editable}
-          headingRef={listHeading}
-          onToggle={toggleSelected}
-          onOpen={(nodeId) => store.getState().select([nodeId], 'graph', { focusDetail: true })}
-          onConnect={(nodeId, opener) => openConnect({ fromId: nodeId, toId: null }, opener)}
-        />
+        <div className="min-h-0 flex-1 overflow-auto">
+          <GraphListView
+            nodes={graph.nodes}
+            edges={graph.edges}
+            visible={view.visible}
+            selectedNodeIds={selectedNodeIds}
+            canConnect={editable}
+            headingRef={listHeading}
+            onToggle={toggleSelected}
+            onOpen={(nodeId) => store.getState().select([nodeId], 'graph', { focusDetail: true })}
+            onConnect={(nodeId, opener) => openConnect({ fromId: nodeId, toId: null }, opener)}
+          />
+        </div>
       )}
       {connect && editable ? (
         <ConnectDialog
@@ -952,6 +1284,9 @@ function GraphCanvas({
     </div>
   );
 }
+
+const SNAP: [number, number] = [GRID_X, GRID_Y];
+const minimapColor = (node: GraphFlowNode) => BLOCK_STYLE[node.data.summary.type].right;
 
 /**
  * When the canvas itself can't be drawn (PRD section 11: "error offers List View"), the same
@@ -975,11 +1310,7 @@ class CanvasErrorBoundary extends Component<
         className="flex flex-wrap items-center gap-3 rounded border border-line p-4"
       >
         <p>{GRAPH_COPY.drawFailed}</p>
-        <button
-          type="button"
-          onClick={this.props.onOpenList}
-          className="btn btn-sm"
-        >
+        <button type="button" onClick={this.props.onOpenList} className="btn btn-sm">
           Open List View
         </button>
       </div>
@@ -989,6 +1320,9 @@ class CanvasErrorBoundary extends Component<
 
 const zoomSelector = (state: { transform: [number, number, number] }) =>
   Math.round(state.transform[2] * 100);
+
+const ZOOM_BUTTON =
+  'grid size-9 place-items-center rounded-[9px] hover:bg-subtle disabled:opacity-45 disabled:hover:bg-transparent';
 
 /** Native buttons for the canvas viewport, so none of it needs a mouse or a gesture. */
 function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
@@ -1000,40 +1334,76 @@ function ZoomControls({ onFitAll }: { onFitAll: () => Promise<boolean> }) {
   const moved = (done: Promise<boolean>) =>
     void done.then(() => store.getState().setViewport(flow.getViewport()));
   return (
-    <>
+    <div
+      role="toolbar"
+      aria-label="Zoom"
+      className="absolute right-3 bottom-3 z-10 flex items-center rounded-control border border-ink bg-raise p-0.5 shadow-press"
+    >
       <button
         type="button"
+        aria-label="Zoom out"
+        title="Zoom out"
         onClick={() => moved(flow.zoomOut())}
-        className="btn btn-sm"
+        className={ZOOM_BUTTON}
       >
-        Zoom out
+        <Minus aria-hidden="true" className="size-4" />
       </button>
-      <span className="min-w-[4ch] text-center text-sm" aria-live="off">
+      <span className="min-w-[4ch] text-center text-[13px]" aria-live="off">
         {zoom}%
       </span>
       <button
         type="button"
+        aria-label="Zoom in"
+        title="Zoom in"
         onClick={() => moved(flow.zoomIn())}
-        className="btn btn-sm"
+        className={ZOOM_BUTTON}
       >
-        Zoom in
+        <Plus aria-hidden="true" className="size-4" />
       </button>
       <button
         type="button"
+        aria-label="Fit all"
+        title="Fit all"
         onClick={() => moved(onFitAll())}
-        className="btn btn-sm"
+        className={ZOOM_BUTTON}
       >
-        Fit all
+        <Maximize aria-hidden="true" className="size-4" />
       </button>
       <button
         type="button"
+        aria-label="Fit selection"
+        title="Fit selection"
         disabled={selectedIds.length === 0}
-        onClick={() => moved(flow.fitView({ nodes: selectedIds.map((id) => ({ id })) }))}
-        className="btn btn-sm"
+        onClick={() => moved(flow.fitView({ ...FIT, nodes: selectedIds.map((id) => ({ id })) }))}
+        className={ZOOM_BUTTON}
       >
-        Fit selection
+        <ScanSearch aria-hidden="true" className="size-4" />
       </button>
-    </>
+    </div>
+  );
+}
+
+/** What the blocks mean, in pictures and words. */
+function SceneKey() {
+  return (
+    <details className="absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-control border border-ink bg-raise shadow-press max-[899px]:hidden">
+      <summary className="cursor-pointer px-3 py-1.5 text-[13px] font-semibold">Key</summary>
+      <ul className="grid grid-cols-2 gap-x-4 gap-y-1 px-3 pb-2.5 text-[13px]">
+        {STUDY_NODE_TYPES.map((type) => (
+          <li key={type} className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="grid size-7 shrink-0 place-items-center rounded-md border border-ink"
+              style={{ background: BLOCK_STYLE[type].top }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
+              <img src={pictureSrc(type)} alt="" width={26} height={26} loading="lazy" />
+            </span>
+            {NODE_TYPE_NAMES[type]}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -1060,11 +1430,17 @@ function LayoutIndicator({
           : status.state === 'conflict'
             ? "Couldn't save the layout: it changed in another tab."
             : status.state === 'removed'
-              ? 'Some moved nodes were removed elsewhere.'
+              ? 'Some moved items were removed elsewhere.'
               : '';
   return (
-    <div className="flex flex-wrap items-center gap-3 text-sm">
-      <p role="status">{text}</p>
+    <div className="ml-auto flex flex-wrap items-center gap-2">
+      {/* The top bar shows what went well; here only what needs something from the reader. */}
+      <p
+        role="status"
+        className={status.state === 'saving' || status.state === 'saved' ? 'sr-only' : undefined}
+      >
+        {text}
+      </p>
       {status.state === 'failed' ? (
         <button type="button" onClick={onRetry} className="underline">
           Retry

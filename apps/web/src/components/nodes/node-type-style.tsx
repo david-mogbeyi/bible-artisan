@@ -1,75 +1,53 @@
-import { NODE_TYPE_NAMES, type StudyNodeType } from '@bible-artisan/contracts';
 import {
-  BookOpen,
-  CircleCheck,
-  CircleHelp,
-  Eye,
-  Lightbulb,
-  type LucideIcon,
-  ScrollText,
-} from 'lucide-react';
+  NODE_ORIGIN_NAMES,
+  NODE_TYPE_NAMES,
+  type NodeSummary,
+  type StudyNodeType,
+} from '@bible-artisan/contracts';
+import { pictureSrc } from '@/lib/scene';
+import { nodeStateText } from '@/lib/nodes';
 
-/**
- * Each node type's icon and tint (docs/design/design-system.md). Color is never the only signal:
- * the icon is decorative and the type's name is always written beside it (WCAG 1.4.1).
- */
-export const NODE_TYPE_STYLE: Record<
-  StudyNodeType,
-  { icon: LucideIcon; chip: string; accentBorder: string; tint: string }
-> = {
-  scripture: {
-    icon: BookOpen,
-    chip: 'bg-node-scripture-soft text-node-scripture border-node-scripture/25',
-    accentBorder: 'border-l-node-scripture',
-    tint: 'bg-node-scripture-soft',
-  },
-  observation: {
-    icon: Eye,
-    chip: 'bg-node-observation-soft text-node-observation border-node-observation/25',
-    accentBorder: 'border-l-node-observation',
-    tint: 'bg-node-observation-soft',
-  },
-  thought: {
-    icon: Lightbulb,
-    chip: 'bg-node-thought-soft text-node-thought border-node-thought/25',
-    accentBorder: 'border-l-node-thought',
-    tint: 'bg-node-thought-soft',
-  },
-  question: {
-    icon: CircleHelp,
-    chip: 'bg-node-question-soft text-node-question border-node-question/25',
-    accentBorder: 'border-l-node-question',
-    tint: 'bg-node-question-soft',
-  },
-  conclusion: {
-    icon: CircleCheck,
-    chip: 'bg-node-conclusion-soft text-node-conclusion border-node-conclusion/25',
-    accentBorder: 'border-l-node-conclusion',
-    tint: 'bg-node-conclusion-soft',
-  },
-  source: {
-    icon: ScrollText,
-    chip: 'bg-node-source-soft text-node-source border-node-source/25',
-    accentBorder: 'border-l-node-source',
-    tint: 'bg-node-source-soft',
-  },
+export const DUPLICATE_BADGE = 'Duplicate';
+
+/** Each item type's tint (docs/design/design-system.md), always beside the type's name (1.4.1). */
+const TINT: Record<StudyNodeType, string> = {
+  scripture: 'bg-node-scripture-soft',
+  observation: 'bg-node-observation-soft',
+  thought: 'bg-node-thought-soft',
+  question: 'bg-node-question-soft',
+  conclusion: 'bg-node-conclusion-soft',
+  source: 'bg-node-source-soft',
 };
 
-/** The type's icon and name as a tinted chip. */
-export function NodeTypeChip({ type, className = '' }: { type: StudyNodeType; className?: string }) {
-  const { icon: Icon, chip } = NODE_TYPE_STYLE[type];
+/**
+ * What an item's button says in a list: its type's picture (decorative), type, origin and state,
+ * then its words. `verb` comes first for screen readers, where the list has several buttons.
+ */
+export function ItemSummary({ node, verb }: { node: NodeSummary; verb?: string }) {
+  const state = nodeStateText(node);
   return (
-    <span
-      className={`inline-flex items-center gap-1 rounded-full border px-1.5 py-px text-[11px] font-semibold tracking-wide uppercase ${chip} ${className}`}
-    >
-      <Icon aria-hidden="true" className="size-3" strokeWidth={2.25} />
-      {NODE_TYPE_NAMES[type]}
+    <span className="flex w-full min-w-0 items-center gap-3">
+      <span
+        aria-hidden="true"
+        className={`grid size-11 shrink-0 place-items-center rounded-lg border border-ink/15 ${TINT[node.type]}`}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- small, static and already webp */}
+        <img src={pictureSrc(node.type)} alt="" className="size-9 object-contain" loading="lazy" />
+      </span>
+      <span className="flex min-w-0 flex-col gap-0.5">
+        <span className="flex flex-wrap items-center gap-1 text-[12px] text-muted">
+          {verb ? <span className="sr-only">{verb}</span> : null} {NODE_TYPE_NAMES[node.type]} ·{' '}
+          {NODE_ORIGIN_NAMES[node.origin]}
+          {state ? ` · ${state}` : ''}
+          {node.canonicalNodeId ? (
+            <>
+              {' · '}
+              <span className="chip">{DUPLICATE_BADGE}</span>
+            </>
+          ) : null}
+        </span>{' '}
+        <span className="leading-snug font-semibold break-words text-ink">{node.label}</span>
+      </span>
     </span>
   );
-}
-
-/** The type's icon alone, decorative (its name is always written next to it). */
-export function NodeTypeIcon({ type }: { type: StudyNodeType }) {
-  const { icon: Icon } = NODE_TYPE_STYLE[type];
-  return <Icon aria-hidden="true" className="size-3.5 shrink-0" strokeWidth={2.25} />;
 }

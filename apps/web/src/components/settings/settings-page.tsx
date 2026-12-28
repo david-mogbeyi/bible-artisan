@@ -16,7 +16,7 @@ export function SettingsPage() {
               Home
             </Link>
           </nav>
-          <h1 className="font-serif text-4xl">Settings</h1>
+          <h1 className="text-3xl">Settings</h1>
           <AiConsentSettings />
           <AccountDataSettings me={me} />
         </main>

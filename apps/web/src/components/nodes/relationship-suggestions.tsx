@@ -29,12 +29,12 @@ export const SUGGESTIONS_COPY = {
   close: 'Hide AI suggestions',
   heading: 'AI suggestions',
   intro:
-    'AI can suggest how this node may relate to another one. Nothing is added until you accept a suggestion.',
+    'AI can suggest how this item may relate to another one. Nothing is added until you accept a suggestion.',
   pickLabel: 'Suggest a relationship with',
   request: 'Suggest relationship',
   again: 'Suggest again, including dismissed ones',
   asking: 'Asking AI for suggestions…',
-  none: 'AI found no clear relationship between these two nodes.',
+  none: 'AI found no clear relationship between these two items.',
   failed: "AI couldn't suggest anything this time. Your study is unchanged. Try again later.",
   consent: 'Turn on AI features in Settings to get suggestions.',
   disabledForStudy: 'AI features are turned off for this study.',
@@ -43,7 +43,7 @@ export const SUGGESTIONS_COPY = {
   badge: 'AI suggested',
   why: 'Why: ',
   evidence: 'Evidence',
-  expired: 'Expired: a node it connects changed after it was suggested.',
+  expired: 'Expired: an item it connects changed after it was suggested.',
   accept: 'Accept',
   edit: 'Edit',
   acceptEdited: 'Accept with this type',
@@ -162,7 +162,7 @@ function SuggestionsPanel({
 
   const labelOf = (nodeId: string): string => {
     const found = nodes.find((candidate) => candidate.id === nodeId);
-    return found ? nodeOptionText(found) : 'another node in this study';
+    return found ? nodeOptionText(found) : 'another item in this study';
   };
 
   return (

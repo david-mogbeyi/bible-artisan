@@ -58,7 +58,7 @@ interface Context {
 }
 
 /** What a mention of a deleted node reads as (BIB-58): its label and that it was deleted. */
-export const DELETED_MENTION_SUFFIX = ' (deleted node)';
+export const DELETED_MENTION_SUFFIX = ' (deleted item)';
 
 function inline(content: readonly NoteInline[] | undefined, context: Context): ReactNode[] {
   const { studyId } = context;
@@ -107,7 +107,7 @@ function block(node: NoteBlock, key: number, context: Context): ReactNode {
     case 'heading': {
       const Heading = (['h3', 'h4', 'h5'] as const)[node.attrs.level - 1] ?? 'h5';
       return (
-        <Heading key={key} className="font-serif font-semibold">
+        <Heading key={key} className="font-semibold">
           {inline(node.content, context)}
         </Heading>
       );

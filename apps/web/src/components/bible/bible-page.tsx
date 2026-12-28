@@ -211,7 +211,7 @@ function BibleWorkspace() {
           Home
         </Link>
       </nav>
-      <h1 className="font-serif text-4xl">Bible</h1>
+      <h1 className="text-3xl">Bible</h1>
       {studyId ? (
         study.data ? (
           <p>

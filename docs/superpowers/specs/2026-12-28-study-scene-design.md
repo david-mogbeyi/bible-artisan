@@ -48,14 +48,14 @@ The owner picked option 1 because it gives the mockup's look without putting sto
 
 ### Look
 
-| Token                        | Value                                      | Use                                             |
-| ---------------------------- | ------------------------------------------ | ----------------------------------------------- |
-| paper / sheet / card / raise | `#f3eadd` `#f9f2e8` `#f8f1e6` `#fdf9f3`    | page, centre sheet, cards, buttons              |
-| line / line strong           | `#ddd3c5` / `#857a6c`                      | separators / control edges (3:1)                |
-| ink / soft                   | `#1d1b18` / `#5c564e`                      | text and outlines / secondary text              |
-| leaf                         | `#cfe3b2`                                  | the primary action and the current thing        |
-| clay                         | `#a83c28`                                  | "challenges" and danger                         |
-| focus                        | `#2f6fb3`                                  | the focus ring                                  |
+| Token                        | Value                                   | Use                                      |
+| ---------------------------- | --------------------------------------- | ---------------------------------------- |
+| paper / sheet / card / raise | `#f3eadd` `#f9f2e8` `#f8f1e6` `#fdf9f3` | page, centre sheet, cards, buttons       |
+| line / line strong           | `#ddd3c5` / `#857a6c`                   | separators / control edges (3:1)         |
+| ink / soft                   | `#1d1b18` / `#5c564e`                   | text and outlines / secondary text       |
+| leaf                         | `#cfe3b2`                               | the primary action and the current thing |
+| clay                         | `#a83c28`                               | "challenges" and danger                  |
+| focus                        | `#2f6fb3`                               | the focus ring                           |
 
 Interface type is JetBrains Mono. Scripture, and only Scripture, is Literata. Buttons have an ink outline
 and a hard ink shadow that collapses when pressed. The full token list is `docs/design/design-system.md`.
@@ -65,14 +65,14 @@ and a hard ink shadow that collapses when pressed. The full token list is `docs/
 - Each item is an isometric block with a picture standing on it and its label underneath. The six types
   differ by block colour, block height, picture and, always, by name in words.
 
-  | Type        | Block       | Picture                         |
-  | ----------- | ----------- | ------------------------------- |
-  | Scripture   | gold        | open book (can be swapped)      |
-  | Question    | sky         | lantern                         |
-  | Observation | teal        | magnifying glass                |
-  | Thought     | lilac       | ink pot and quill               |
-  | Conclusion  | green, tall | cairn                           |
-  | Source      | stone       | stack of books                  |
+  | Type        | Block       | Picture                    |
+  | ----------- | ----------- | -------------------------- |
+  | Scripture   | gold        | open book (can be swapped) |
+  | Question    | sky         | lantern                    |
+  | Observation | teal        | magnifying glass           |
+  | Thought     | lilac       | ink pot and quill          |
+  | Conclusion  | green, tall | cairn                      |
+  | Source      | stone       | stack of books             |
 
 - Wires run along the two isometric axes, turning a corner when they must. "Challenges" is a dashed clay
   wire. Every wire says its relationship in words.
@@ -82,9 +82,11 @@ and a hard ink shadow that collapses when pressed. The full token list is `docs/
   vertical positions at twice the distance and halves them again when saving. An old layout opens as the
   owner left it, only roomier. If it sits off the angled grid, the scene offers **Tidy up**, which shows the
   result first, saves only on Apply, and can be undone.
-- A study with more than 40 items opens on the question being worked on and what is within two links of it,
-  with "Show all" beside it.
-- A Scripture item's picture can be changed in its details. The choice is presentation, like a position:
+- The first time anything is moved, every item the scene placed itself is saved where it is seen, so the
+  next visit doesn't place the others anew.
+- A study with more than 40 items opens on its main question and what is within two links of it, with
+  "Show all" beside it, unless fewer than five items are that close.
+- A Scripture item's picture can be changed on its step. The choice is presentation, like a position:
   stored per node, checked against the view revision, and it never marks the study's content as changed.
 
 ### Steps

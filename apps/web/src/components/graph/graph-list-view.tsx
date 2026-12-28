@@ -1,21 +1,15 @@
 'use client';
 
-import {
-  type GraphEdge,
-  NODE_ORIGIN_NAMES,
-  NODE_TYPE_NAMES,
-  type NodeSummary,
-} from '@bible-artisan/contracts';
-import { NODE_TYPE_STYLE, NodeTypeIcon } from '@/components/nodes/node-type-style';
+import { type GraphEdge, type NodeSummary } from '@bible-artisan/contracts';
+import { ItemSummary } from '@/components/nodes/node-type-style';
 import { type Ref, useId, useMemo } from 'react';
-import { DUPLICATE_BADGE } from '@/components/nodes/nodes-section';
 import { otherEnd, sentenceFrom } from '@/lib/edges';
-import { nodeOptionText, nodeStateText } from '@/lib/nodes';
+import { nodeOptionText } from '@/lib/nodes';
 import { CONNECT_COPY } from './connect-dialog';
 
 export const LIST_VIEW_COPY = {
-  heading: 'Nodes and relationships',
-  noneVisible: 'No nodes match the current view options.',
+  heading: 'Items and relationships',
+  noneVisible: 'No items match the current view options.',
   noRelationships: 'No relationships.',
 } as const;
 
@@ -73,7 +67,7 @@ export function GraphListView({
   const alone = nodes.length < 2;
   const nameOf = (id: string) => {
     const node = byId.get(id);
-    return node ? nodeOptionText(node) : 'another node in this study';
+    return node ? nodeOptionText(node) : 'another item in this study';
   };
 
   return (
@@ -87,7 +81,6 @@ export function GraphListView({
         <ul className="flex flex-col gap-3">
           {shown.map((node) => {
             const name = nodeOptionText(node);
-            const state = nodeStateText(node);
             const related = touching.get(node.id) ?? [];
             const relatedId = `${headingId}-${node.id}`;
             return (
@@ -105,21 +98,9 @@ export function GraphListView({
                     type="button"
                     aria-pressed={single === node.id}
                     onClick={() => onOpen(node.id)}
-                    className={`btn flex min-w-0 grow basis-40 flex-col !items-start gap-1 border-l-4 !py-2 text-left !font-normal ${NODE_TYPE_STYLE[node.type].accentBorder}`}
+                    className="btn flex min-w-0 grow basis-40 !justify-start !p-2 text-left !font-normal"
                   >
-                    <span className="flex flex-wrap items-center gap-1 text-[11px] font-semibold tracking-wide text-muted uppercase">
-                      <NodeTypeIcon type={node.type} />
-                      <span className="sr-only">Open</span> {NODE_TYPE_NAMES[node.type]} ·{' '}
-                      {NODE_ORIGIN_NAMES[node.origin]}
-                      {state ? ` · ${state}` : ''}
-                      {node.canonicalNodeId ? (
-                        <>
-                          {' · '}
-                          <span className="chip">{DUPLICATE_BADGE}</span>
-                        </>
-                      ) : null}
-                    </span>{' '}
-                    <span className="break-words text-[14px] text-ink">{node.label}</span>
+                    <ItemSummary node={node} verb="Open" />
                   </button>
                   {canConnect ? (
                     <>

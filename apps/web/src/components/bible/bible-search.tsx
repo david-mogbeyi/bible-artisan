@@ -234,7 +234,7 @@ export function ReferenceSearch({ translation, navigation, onOpenVerse }: Refere
       {search ? (
         <section aria-labelledby={`${inputId}-results`} className="flex flex-col gap-3">
           <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <h2 id={`${inputId}-results`} className="font-serif text-2xl">
+            <h2 id={`${inputId}-results`} className="text-2xl">
               Search results
             </h2>
             <button
@@ -347,11 +347,7 @@ function Candidates({
       <ul className="flex flex-wrap gap-2">
         {candidates.map((candidate) => (
           <li key={candidate.bookCode}>
-            <button
-              type="button"
-              onClick={() => onPick(candidate)}
-              className="btn btn-sm"
-            >
+            <button type="button" onClick={() => onPick(candidate)} className="btn btn-sm">
               {candidate.bookName}
             </button>
           </li>

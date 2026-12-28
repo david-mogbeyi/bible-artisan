@@ -12,7 +12,7 @@ import { ApiError } from '@/lib/api-client';
 import { classifyError, isRetryable } from '@/lib/api-errors';
 import { fetchGraph, graphQueryKey, savePositions } from '@/lib/graph';
 import { useGraphViewStore } from '@/lib/graph-store';
-import type { XY } from '@/lib/graph-view';
+import { toStored, type XY } from '@/lib/graph-view';
 import { currentViewRevision, inViewLane, noteViewRevision } from '@/lib/view-revision';
 
 /** PRD section 27: drag positions save 300 ms after the movement ends. */
@@ -161,7 +161,10 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
                 return;
               }
               const local = store.getState().localPositions;
-              const positions = request.body.positions.map((p) => ({ ...p, ...local[p.nodeId] }));
+              const positions = request.body.positions.map((p) => {
+                const latest = local[p.nodeId];
+                return latest ? { ...p, ...toStored(latest) } : p;
+              });
               request = {
                 body: { expectedRevision: viewRevision(), positions },
                 key: crypto.randomUUID(),
@@ -220,7 +223,7 @@ export function usePositionSaver(studyId: string, onLocked: () => void) {
       const local = store.getState().localPositions;
       const positions = ids.flatMap((id) => {
         const p = local[id];
-        return p ? [{ nodeId: id, x: p.x, y: p.y }] : [];
+        return p ? [{ nodeId: id, ...toStored(p) }] : [];
       });
       if (positions.length === 0) return;
       await send(

@@ -1,0 +1,119 @@
+import { act, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { resetSaveStatus, trackWrite } from '@/lib/save-status';
+import { expectNoA11yViolations } from '@/test/axe';
+import { GRAPH, Q, STUDY, STUDY_ID } from '@/test/graph-fixtures';
+import { jsonResponse, renderWithQuery } from '@/test/render';
+import { AppShell } from './app-shell';
+
+let pathname: string;
+vi.mock('next/navigation', () => ({ usePathname: () => pathname }));
+
+const ME = {
+  id: '0b7c0a8e-5d7b-4c1e-9a3f-2f7e1c9d4b60',
+  email: 'reader@example.test',
+  displayName: null,
+  timezone: 'UTC',
+};
+
+function stubWidth(wide: boolean) {
+  vi.stubGlobal('matchMedia', () => ({
+    matches: wide,
+    addEventListener: vi.fn(),
+    removeEventListener: vi.fn(),
+  }));
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+beforeEach(() => {
+  pathname = `/studies/${STUDY_ID}`;
+  fetchMock = vi.fn((input: string) => {
+    if (input.endsWith('/graph')) return Promise.resolve(jsonResponse(200, GRAPH));
+    const item = {
+      id: STUDY.id,
+      title: STUDY.title,
+      lifecycle: STUDY.lifecycle,
+      pinned: false,
+      startingReference: null,
+      tags: [],
+      matchedInNotes: false,
+      lastActivityAt: STUDY.createdAt,
+      createdAt: STUDY.createdAt,
+      purgeAt: null,
+    };
+    return Promise.resolve(jsonResponse(200, { items: [item], nextCursor: null }));
+  });
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  act(() => resetSaveStatus());
+  vi.unstubAllGlobals();
+});
+
+const shell = () =>
+  renderWithQuery(
+    <AppShell me={ME}>
+      <main>
+        <h1>Page</h1>
+      </main>
+    </AppShell>,
+  );
+
+describe('AppShell', () => {
+  it("lists the studies on a wide screen, with the open one's questions under it", async () => {
+    stubWidth(true);
+    shell();
+    const side = screen.getByRole('complementary', { name: 'My studies' });
+    const link = await within(side).findByRole('link', { name: 'Conscience' });
+    expect([link.getAttribute('href'), link.getAttribute('aria-current')]).toStrictEqual([
+      `/studies/${STUDY_ID}`,
+      'page',
+    ]);
+    const questions = await within(side).findByRole('list', { name: 'Questions' });
+    expect(within(questions).getByRole('link').getAttribute('href')).toBe(
+      `/studies/${STUDY_ID}?node=${Q}`,
+    );
+    await expectNoA11yViolations(document.body);
+  });
+
+  it('asks for no list where there is no room for it, and keeps the places behind Menu', () => {
+    stubWidth(false);
+    pathname = '/studies';
+    const view = shell();
+    expect(screen.queryByRole('complementary')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    expect(menu.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(menu);
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    const nav = screen.getByRole('navigation', { name: 'Menu' });
+    expect(within(nav).getByRole('link', { name: 'Studies' }).getAttribute('aria-current')).toBe(
+      'page',
+    );
+    expect(within(nav).getByRole('link', { name: 'New study' })).toBeTruthy();
+    // Going somewhere closes it.
+    pathname = '/settings';
+    view.rerender(
+      <AppShell me={ME}>
+        <main />
+      </AppShell>,
+    );
+    expect(screen.queryByRole('navigation', { name: 'Menu' })).toBeNull();
+  });
+
+  it('says Saved only after the server confirmed, and says when it did not', () => {
+    stubWidth(false);
+    shell();
+    expect(screen.queryByText('Saved')).toBeNull();
+    let done!: (ok: boolean) => void;
+    act(() => {
+      done = trackWrite('PATCH', `/studies/${STUDY_ID}`);
+    });
+    expect(screen.getByText('Saving…')).toBeTruthy();
+    act(() => done(false));
+    expect(screen.getByText('Not saved')).toBeTruthy();
+    act(() => trackWrite('PATCH', `/studies/${STUDY_ID}`)(true));
+    expect(screen.getByText('Saved')).toBeTruthy();
+  });
+});

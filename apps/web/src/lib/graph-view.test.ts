@@ -1,19 +1,21 @@
 import type { EdgeType, GraphResponse, NodeSummary, StudyNodeType } from '@bible-artisan/contracts';
-import { MarkerType } from '@xyflow/react';
 import { describe, expect, it } from 'vitest';
 import {
   arrange,
   fallbackPositions,
   fitNodeIds,
   focusStart,
-  NODE_HEIGHT,
   NODE_WIDTH,
   nodeData,
+  onGrid,
+  storedPositions,
   toFlowEdges,
   toFlowNodes,
+  toStored,
   visibility,
   visibilityText,
 } from './graph-view';
+import { GRID_X, GRID_Y } from './scene';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const STUDY = id(999);
@@ -27,7 +29,7 @@ function node(
     id: id(n),
     type,
     origin: type === 'scripture' ? 'scripture' : type === 'source' ? 'external' : 'user',
-    label: `Node ${n}`,
+    label: `Item ${n}`,
     status: type === 'question' ? 'open' : null,
     observationKind: null,
     referenceId: null,
@@ -60,6 +62,7 @@ function graph(partial: Partial<GraphResponse>): GraphResponse {
     edges: [],
     branches: [],
     positions: [],
+    pictures: [],
     ...partial,
   };
 }
@@ -183,9 +186,10 @@ describe('toFlowNodes / toFlowEdges', () => {
     expect(
       toFlowEdges(g, all).map((e) => ({
         id: e.id,
-        label: e.label,
+        label: e.data?.phrase,
         ariaLabel: e.ariaLabel,
-        markerEnd: e.markerEnd,
+        arrowhead: e.data?.directed,
+        opposes: e.data?.opposes,
       })),
     ).toStrictEqual([
       {
@@ -193,13 +197,15 @@ describe('toFlowNodes / toFlowEdges', () => {
         label: 'raises the question',
         ariaLabel:
           'Scripture: Romans 9:1 (duplicate) raises the question Question: What is conscience?',
-        markerEnd: { type: MarkerType.ArrowClosed },
+        arrowhead: true,
+        opposes: false,
       },
       {
         id: id(502),
         label: 'parallels',
         ariaLabel: 'Scripture: Romans 9:1 (duplicate) parallels Scripture: Romans 9:1',
-        markerEnd: undefined,
+        arrowhead: false,
+        opposes: false,
       },
     ]);
   });
@@ -223,9 +229,9 @@ describe('visibility', () => {
     const view = visibility(g, { hiddenTypes: new Set(['source', 'scripture']), focus: null });
     expect([...view.visible].sort()).toStrictEqual([id(1), id(3), id(4), id(5)]);
     expect(toFlowEdges(g, view.visible).map((e) => e.id)).toStrictEqual([id(503), id(504)]);
-    expect(visibilityText(6, view, false)).toBe('Showing 4 of 6 nodes · 2 hidden by filters');
+    expect(visibilityText(6, view, false)).toBe('Showing 4 of 6 items · 2 hidden by filters');
     expect(visibilityText(6, visibility(g, { hiddenTypes: NONE, focus: null }), false)).toBe(
-      'Showing 6 of 6 nodes',
+      'Showing 6 of 6 items',
     );
   });
 
@@ -237,7 +243,7 @@ describe('visibility', () => {
       nearby: 1,
     });
     expect(visibilityText(6, two, true)).toBe(
-      'Showing 4 of 6 nodes · 2 hidden by focus · 1 more nearby',
+      'Showing 4 of 6 items · 2 hidden by focus · 1 more nearby',
     );
     const three = visibility(g, { hiddenTypes: NONE, focus: { nodeId: id(1), depth: 3 } });
     expect([...three.visible].sort()).toStrictEqual([id(1), id(2), id(3), id(4), id(6)]);
@@ -259,36 +265,72 @@ describe('visibility', () => {
 describe('fallbackPositions', () => {
   const nodes = Array.from({ length: 12 }, (_, i) => node(i + 1));
 
-  it('places unpositioned nodes in rows below the positioned ones, deterministically and without overlap', () => {
-    const placed = { [id(1)]: { x: 100, y: 50 }, [id(2)]: { x: 400, y: 300 } };
-    const first = fallbackPositions(nodes, placed);
-    expect(fallbackPositions([...nodes].reverse(), placed)).toStrictEqual(first);
+  const content = (list: NodeSummary[], more: Partial<GraphResponse> = {}) =>
+    graph({ nodes: list, ...more });
+  /** No two items closer than a block's own room, both ways. */
+  const expectApart = (all: { x: number; y: number }[]) => {
+    for (const [i, a] of all.entries()) {
+      for (const b of all.slice(i + 1)) {
+        expect(Math.abs(a.x - b.x) < NODE_WIDTH && Math.abs(a.y - b.y) < 290).toBe(false);
+      }
+    }
+  };
+
+  it('places unpositioned nodes on the angled grid around the others, deterministically and without overlap', () => {
+    const placed = { [id(1)]: { x: 130, y: 75 }, [id(2)]: { x: 390, y: 375 } };
+    const first = fallbackPositions(content(nodes), placed);
+    expect(fallbackPositions(content([...nodes].reverse()), placed)).toStrictEqual(first);
     expect(Object.keys(first).sort()).toStrictEqual(
       nodes
         .slice(2)
         .map((n) => n.id)
         .sort(),
     );
-    const boxes = [...Object.values(placed), ...Object.values(first)];
-    for (let i = 0; i < boxes.length; i += 1) {
-      for (let j = i + 1; j < boxes.length; j += 1) {
-        const [a, b] = [boxes[i], boxes[j]];
-        if (!a || !b) continue;
-        const overlap = Math.abs(a.x - b.x) < NODE_WIDTH && Math.abs(a.y - b.y) < NODE_HEIGHT;
-        expect(overlap).toBe(false);
-      }
+    const all = [...Object.values(placed), ...Object.values(first)];
+    expectApart(all);
+    expect(onGrid(all)).toBe(true);
+  });
+
+  it('puts an item beside what it is linked to, and a chain along the canvas rather than up or down it', () => {
+    const chain = nodes.slice(0, 6);
+    const edges = [1, 2, 3, 4, 5].map((n) => edge(n, n + 1, n));
+    const at = fallbackPositions(content(chain, { edges }), {});
+    for (let n = 1; n < 6; n += 1) {
+      const [a, b] = [at[id(n)], at[id(n + 1)]];
+      // Neighbours along one axis of the grid.
+      expect([
+        Math.abs((a?.x ?? 0) - (b?.x ?? 0)),
+        Math.abs((a?.y ?? 0) - (b?.y ?? 0)),
+      ]).toStrictEqual([GRID_X * 2, GRID_Y * 2]);
     }
-    expect(first[id(3)]).toStrictEqual({ x: 100, y: 300 + NODE_HEIGHT + 40 });
+    const xs = Object.values(at).map((p) => p.x);
+    const ys = Object.values(at).map((p) => p.y);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeGreaterThan(Math.max(...ys) - Math.min(...ys));
+  });
+
+  it('stays apart and quick with every item linked to one hub', () => {
+    const many = Array.from({ length: 300 }, (_, i) => node(i + 1));
+    const edges = many.slice(1).map((n, i) => ({ ...edge(1000 + i, 1, 1), sourceNodeId: n.id }));
+    expectApart(Object.values(fallbackPositions(content(many, { edges }), {})));
   });
 
   it('keeps a node in its slot for the session when another node moves', () => {
-    const first = fallbackPositions(nodes, { [id(1)]: { x: 0, y: 0 } });
-    const after = fallbackPositions(nodes, { [id(1)]: { x: 0, y: 9000 } }, first);
+    const first = fallbackPositions(content(nodes), { [id(1)]: { x: 0, y: 0 } });
+    const after = fallbackPositions(content(nodes), { [id(1)]: { x: 0, y: 9000 } }, first);
     expect(after).toStrictEqual(first);
   });
 
   it('starts at the origin when nothing is positioned', () => {
-    expect(fallbackPositions([node(1)], {})).toStrictEqual({ [id(1)]: { x: 0, y: 0 } });
+    expect(fallbackPositions(content([node(1)]), {})).toStrictEqual({ [id(1)]: { x: 0, y: 0 } });
+  });
+});
+
+describe('stored positions', () => {
+  it('are drawn at twice their height and saved back exactly as they were', () => {
+    const stored = [{ nodeId: id(1), x: 10, y: -37.5 }];
+    const shown = storedPositions(stored);
+    expect(shown).toStrictEqual({ [id(1)]: { x: 10, y: -75 } });
+    expect(toStored(shown[id(1)] ?? { x: 0, y: 0 })).toStrictEqual({ x: 10, y: -37.5 });
   });
 });
 
@@ -305,16 +347,23 @@ describe('arrange', () => {
     [id(9)]: { x: 2000, y: 2000 },
   };
 
-  it('is deterministic, covers only the set, keeps its top-left corner, and handles a cycle', () => {
+  it('is deterministic, covers only the set, starts near its top-left corner on the grid, and handles a cycle', () => {
     const ids = [id(3), id(1), id(2)];
     const first = arrange(ids, g, current);
     expect(arrange([...ids].reverse(), g, current)).toStrictEqual(first);
     expect(Object.keys(first).sort()).toStrictEqual([id(1), id(2), id(3)]);
-    const xs = Object.values(first).map((p) => p.x);
-    const ys = Object.values(first).map((p) => p.y);
-    expect({ x: Math.min(...xs), y: Math.min(...ys) }).toStrictEqual({ x: 50, y: 40 });
-    // Layered: the question (target of supports) and its supporter are on different ranks.
-    expect(first[id(1)]?.y).not.toBe(first[id(2)]?.y);
+    // The oldest first: the grid point nearest the set's corner (50, 40) is under item 4, which is
+    // not in the set, so it stands beside that.
+    expect(first[id(1)]).toStrictEqual({ x: 260, y: 225 });
+    expect(onGrid(Object.values(first))).toBe(true);
+    // Nothing lands on an item outside the set.
+    for (const at of Object.values(first)) {
+      for (const other of [current[id(4)], current[id(9)]]) {
+        expect(
+          Math.abs(at.x - (other?.x ?? 0)) < NODE_WIDTH && Math.abs(at.y - (other?.y ?? 0)) < 290,
+        ).toBe(false);
+      }
+    }
   });
 });
 
@@ -350,8 +399,8 @@ describe('branch view options (BIB-60)', () => {
   it('shows only one branch (root and members), intersected with type filters and focus, and counts the rest', () => {
     const solo = visibility(g, { hiddenTypes: NONE, focus: null, soloBranchId: B });
     expect(sorted(solo.visible)).toStrictEqual([id(2), id(5), id(6)]);
-    expect(visibilityText(7, solo, false, 'Branch: Question: Node 2')).toBe(
-      'Showing 3 of 7 nodes · 4 outside Branch: Question: Node 2',
+    expect(visibilityText(7, solo, false, 'Branch: Question: Item 2')).toBe(
+      'Showing 3 of 7 items · 4 outside Branch: Question: Item 2',
     );
     const filtered = visibility(g, {
       hiddenTypes: new Set(['source']),
@@ -378,7 +427,7 @@ describe('branch view options (BIB-60)', () => {
     // 5 is shared with open B, 2 roots B: both stay. 3 and 4 hide.
     expect(sorted(one.visible)).toStrictEqual([id(1), id(2), id(5), id(6), id(7)]);
     expect(one.collapsedByRoot).toStrictEqual(new Map([[id(1), 2]]));
-    expect(visibilityText(7, one, false)).toBe('Showing 5 of 7 nodes · 2 in collapsed branches');
+    expect(visibilityText(7, one, false)).toBe('Showing 5 of 7 items · 2 in collapsed branches');
 
     const both = visibility(g, { hiddenTypes: NONE, focus: null, collapsedBranchIds: [A, B] });
     // 5 is now in two collapsed branches: hidden, and counted on both roots. Roots 1 and 2 stay.
@@ -397,47 +446,32 @@ describe('branch view options (BIB-60)', () => {
     expect(data.get(id(1))?.hiddenCount).toBe(3);
     const positions = Object.fromEntries(g.nodes.map((n, i) => [n.id, { x: i * 300, y: 0 }]));
     const [root] = toFlowNodes(g.nodes, data, positions, both.visible, new Set(), false);
-    expect(root?.ariaLabel).toBe('Question: Node 1, Open, 3 hidden');
+    expect(root?.ariaLabel).toBe('Question: Item 1, Open, 3 hidden');
   });
 
-  it('places an unpositioned member beside its oldest branch root, deterministically and without overlap; other nodes keep the rows rule', () => {
-    const placed = {
-      [id(1)]: { x: 1000, y: 1000 },
-      [id(2)]: { x: -500, y: -500 },
-      // A node in the first slot right of root 1, so the member skips it.
-      [id(7)]: { x: 1000 + NODE_WIDTH + 40, y: 1000 },
-    };
-    const first = fallbackPositions(g.nodes, placed, {}, g.branches);
+  it('places an unpositioned member near its oldest branch root, deterministically', () => {
+    const placed = { [id(1)]: { x: 2600, y: 3000 }, [id(2)]: { x: 0, y: 0 } };
+    const members = graph({ nodes: g.nodes.filter((n) => n.id !== id(7)), branches: g.branches });
+    const first = fallbackPositions(members, placed);
     expect(
-      fallbackPositions([...g.nodes].reverse(), placed, {}, [...g.branches].reverse()),
+      fallbackPositions(
+        { ...members, nodes: [...members.nodes].reverse(), branches: [...g.branches].reverse() },
+        placed,
+      ),
     ).toStrictEqual(first);
+    const near = (n: number, root: number) => {
+      const [a, b] = [first[id(n)], placed[id(root) as keyof typeof placed]];
+      return (
+        Math.abs((a?.x ?? 0) - (b?.x ?? 0)) <= 520 && Math.abs((a?.y ?? 0) - (b?.y ?? 0)) <= 600
+      );
+    };
     // 3, 4, 5 are members of A (the oldest branch of 5 too); 6 only of B.
-    expect(first).toStrictEqual({
-      [id(3)]: { x: 1000 + 2 * (NODE_WIDTH + 40), y: 1000 },
-      [id(4)]: { x: 1000 + 3 * (NODE_WIDTH + 40), y: 1000 },
-      [id(5)]: { x: 1000 + 4 * (NODE_WIDTH + 40), y: 1000 },
-      [id(6)]: { x: -500 + (NODE_WIDTH + 40), y: -500 },
-    });
-    const boxes = [...Object.values(placed), ...Object.values(first)];
-    for (let i = 0; i < boxes.length; i += 1) {
-      for (let j = i + 1; j < boxes.length; j += 1) {
-        const [a, b] = [boxes[i], boxes[j]];
-        if (!a || !b) continue;
-        expect(Math.abs(a.x - b.x) < NODE_WIDTH && Math.abs(a.y - b.y) < NODE_HEIGHT).toBe(false);
-      }
-    }
-    // A full row beside the root wraps to the next row down.
-    const crowded = graph({
-      nodes: Array.from({ length: 7 }, (_, i) => node(i + 1)),
-      branches: [branch(9, 1, [2, 3, 4, 5, 6, 7])],
-    });
-    const wrapped = fallbackPositions(
-      crowded.nodes,
-      { [id(1)]: { x: 0, y: 0 } },
-      {},
-      crowded.branches,
-    );
-    expect(wrapped[id(7)]).toStrictEqual({ x: NODE_WIDTH + 40, y: NODE_HEIGHT + 40 });
+    expect([near(3, 1), near(4, 1), near(5, 1), near(6, 2)]).toStrictEqual([
+      true,
+      true,
+      true,
+      true,
+    ]);
   });
 
   it('arranges a branch around its root: the root keeps its position and only branch nodes are returned', () => {

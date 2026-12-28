@@ -44,7 +44,7 @@ export function ExportControls({
 
   return (
     <section aria-label={label} className="flex flex-col gap-2">
-      <h2 className="font-serif text-xl">{label}</h2>
+      <h2 className="text-xl">{label}</h2>
       {description ? <p className="text-sm text-muted">{description}</p> : null}
       <div className="flex flex-wrap gap-3">
         {(['markdown', 'json'] as const).map((format) => (

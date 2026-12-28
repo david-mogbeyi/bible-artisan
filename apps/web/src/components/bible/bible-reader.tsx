@@ -359,7 +359,7 @@ export function BibleReader({
       {shown ? (
         <article aria-labelledby="passage-heading" className="flex flex-col gap-3">
           <header className="flex flex-col gap-1">
-            <h2 id="passage-heading" ref={headingRef} tabIndex={-1} className="font-serif text-3xl">
+            <h2 id="passage-heading" ref={headingRef} tabIndex={-1} className="text-3xl">
               {chapterTitle(shown)}
             </h2>
             <Attribution edition={shown.edition} />
@@ -707,22 +707,14 @@ function ChapterLinks({
   return (
     <nav aria-label="Chapters" className="flex flex-wrap justify-between gap-3">
       {previous ? (
-        <button
-          type="button"
-          onClick={() => onGo(previous)}
-          className="btn"
-        >
+        <button type="button" onClick={() => onGo(previous)} className="btn">
           Previous chapter: {previous.bookName} {previous.chapter}
         </button>
       ) : (
         <span />
       )}
       {next ? (
-        <button
-          type="button"
-          onClick={() => onGo(next)}
-          className="btn"
-        >
+        <button type="button" onClick={() => onGo(next)} className="btn">
           Next chapter: {next.bookName} {next.chapter}
         </button>
       ) : null}

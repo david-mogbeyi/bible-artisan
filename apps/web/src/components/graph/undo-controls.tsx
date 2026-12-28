@@ -2,6 +2,7 @@
 
 import { STUDY_ARCHIVED, STUDY_TRASHED } from '@bible-artisan/contracts';
 import { useQueryClient } from '@tanstack/react-query';
+import { Redo2, Undo2 } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { classifyError, isRetryable } from '@/lib/api-errors';
@@ -108,23 +109,25 @@ export function UndoControls({ studyId, editable }: { studyId: string; editable:
   }
 
   return (
-    <div className="flex flex-col gap-1">
-      <div role="group" aria-label="Undo and redo" className="flex flex-wrap items-center gap-2">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+      <div role="group" aria-label="Undo and redo" className="flex flex-wrap items-center gap-1.5">
         <button
           type="button"
           aria-disabled={!nextUndo || busy}
           onClick={() => void step('undo')}
-          className="btn btn-sm"
+          className="btn btn-sm max-w-[16rem]"
         >
-          {nextUndo ? `Undo: ${nextUndo.label}` : 'Undo'}
+          <Undo2 aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{nextUndo ? `Undo: ${nextUndo.label}` : 'Undo'}</span>
         </button>
         <button
           type="button"
           aria-disabled={!nextRedo || busy}
           onClick={() => void step('redo')}
-          className="btn btn-sm"
+          className="btn btn-sm max-w-[16rem]"
         >
-          {nextRedo ? `Redo: ${nextRedo.label}` : 'Redo'}
+          <Redo2 aria-hidden="true" className="size-3.5 shrink-0" />
+          <span className="truncate">{nextRedo ? `Redo: ${nextRedo.label}` : 'Redo'}</span>
         </button>
       </div>
       <p role={outcome?.alert ? 'alert' : 'status'} aria-live="polite" className="text-sm">

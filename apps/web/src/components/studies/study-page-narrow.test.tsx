@@ -34,6 +34,7 @@ const EMPTY_GRAPH = {
   edges: [],
   branches: [],
   positions: [],
+  pictures: [],
 };
 const ME = {
   id: '0b7c0a8e-5d7b-4c1e-9a3f-2f7e1c9d4b60',
@@ -205,8 +206,8 @@ afterEach(() => {
 
 const tab = (name: string | RegExp) => screen.getByRole('tab', { name });
 
-describe('StudyPage below 900 px (BIB-38)', () => {
-  it('shows Reader, Notes, Thread, Summary and Graph Preview tabs, one panel at a time', async () => {
+describe('StudyPage side panel (BIB-38)', () => {
+  it("shows one tab's panel at a time under the scene below 900 px", async () => {
     stubViewport(true);
     renderWithQuery(<StudyPage />);
     const tablist = await screen.findByRole('tablist', { name: 'Study workspace' });
@@ -214,14 +215,14 @@ describe('StudyPage below 900 px (BIB-38)', () => {
       within(tablist)
         .getAllByRole('tab')
         .map((t) => t.textContent),
-    ).toStrictEqual(['Reader', 'Notes', 'Thread', 'Summary', 'Graph Preview']);
-    expect(tab('Reader').getAttribute('aria-selected')).toBe('true');
+    ).toStrictEqual(['Step', 'Read', 'Notes', 'Items', 'Summary', 'Thread', 'Study']);
+    expect(tab('Step').getAttribute('aria-selected')).toBe('true');
     // Only the selected panel is exposed; the others stay mounted but hidden.
     const panel = screen.getByRole('tabpanel');
-    expect(panel.getAttribute('aria-labelledby')).toBe(tab('Reader').id);
-    expect(within(panel).getByText('Starting passage')).toBeTruthy();
-    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(5);
-    expect(screen.queryByRole('heading', { name: 'Nodes' })).toBeNull();
+    expect(panel.getAttribute('aria-labelledby')).toBe(tab('Step').id);
+    expect(within(panel).getByRole('region', { name: 'Current step' })).toBeTruthy();
+    expect(screen.getAllByRole('tabpanel', { hidden: true })).toHaveLength(7);
+    expect(screen.queryByRole('heading', { name: 'Items' })).toBeNull();
     await expectNoA11yViolations(document.body);
 
     fireEvent.click(tab('Thread'));
@@ -285,37 +286,36 @@ describe('StudyPage below 900 px (BIB-38)', () => {
     stubViewport(true);
     renderWithQuery(<StudyPage />);
     const tablist = await screen.findByRole('tablist', { name: 'Study workspace' });
-    tab('Reader').focus();
+    tab('Step').focus();
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(tab('Notes'));
-    expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
+    expect(document.activeElement).toBe(tab('Read'));
+    expect(tab('Read').getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(tablist, { key: 'End' });
-    expect(document.activeElement).toBe(tab('Graph Preview'));
+    expect(document.activeElement).toBe(tab('Study'));
     fireEvent.keyDown(tablist, { key: 'ArrowRight' });
-    expect(document.activeElement).toBe(tab('Reader'));
+    expect(document.activeElement).toBe(tab('Step'));
     fireEvent.keyDown(tablist, { key: 'ArrowLeft' });
-    expect(document.activeElement).toBe(tab('Graph Preview'));
+    expect(document.activeElement).toBe(tab('Study'));
     fireEvent.keyDown(tablist, { key: 'Home' });
-    expect(document.activeElement).toBe(tab('Reader'));
+    expect(document.activeElement).toBe(tab('Step'));
     expect(
       within(tablist)
         .getAllByRole('tab')
         .map((t) => t.tabIndex),
-    ).toStrictEqual([0, -1, -1, -1, -1]);
+    ).toStrictEqual([0, -1, -1, -1, -1, -1, -1]);
   });
 
-  it('captures a question from the Notes tab without the canvas', async () => {
+  it('captures a question from the Items tab without the canvas', async () => {
     stubViewport(true);
     renderWithQuery(<StudyPage />);
     await screen.findByRole('tablist', { name: 'Study workspace' });
-    // The graph preview has no canvas to drag (an empty study; List View is graph-list-view's).
-    fireEvent.click(tab('Graph Preview'));
-    expect(await within(screen.getByRole('tabpanel')).findByText(GRAPH_COPY.empty)).toBeTruthy();
+    // An empty study has no canvas (List View is graph-list-view's).
+    expect(await screen.findByText(GRAPH_COPY.empty)).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'Study graph', hidden: true })).toBeNull();
 
-    fireEvent.click(tab('Notes'));
+    fireEvent.click(tab('Items'));
     const panel = screen.getByRole('tabpanel');
-    fireEvent.click(await within(panel).findByRole('button', { name: 'Add node' }));
+    fireEvent.click(await within(panel).findByRole('button', { name: 'Add item' }));
     fireEvent.click(within(panel).getByRole('radio', { name: 'Question' }));
     fireEvent.change(within(panel).getByLabelText('Statement'), {
       target: { value: 'What is conscience?' },
@@ -342,15 +342,15 @@ describe('StudyPage below 900 px (BIB-38)', () => {
     ).toBeTruthy();
     expect(screen.queryByText('Asked "What is conscience?"')).toBeNull();
 
-    fireEvent.click(tab('Notes'));
-    const notes = screen.getByRole('tabpanel');
-    fireEvent.click(await within(notes).findByRole('button', { name: 'Add node' }));
-    fireEvent.click(within(notes).getByRole('radio', { name: 'Question' }));
-    fireEvent.change(within(notes).getByLabelText('Statement'), {
+    fireEvent.click(tab('Items'));
+    const items = screen.getByRole('tabpanel');
+    fireEvent.click(await within(items).findByRole('button', { name: 'Add item' }));
+    fireEvent.click(within(items).getByRole('radio', { name: 'Question' }));
+    fireEvent.change(within(items).getByLabelText('Statement'), {
       target: { value: 'What is conscience?' },
     });
-    fireEvent.click(within(notes).getByRole('button', { name: 'Create' }));
-    expect(await within(notes).findByText(/Added .* to the study\.|Question added/)).toBeTruthy();
+    fireEvent.click(within(items).getByRole('button', { name: 'Create' }));
+    expect(await within(items).findByText(/Added .* to the study\.|Question added/)).toBeTruthy();
 
     fireEvent.click(tab('Thread'));
     expect(
@@ -358,34 +358,35 @@ describe('StudyPage below 900 px (BIB-38)', () => {
     ).toBeTruthy();
   });
 
-  it("switches to the Notes tab when Graph Preview's List View opens a node's detail", async () => {
+  it("switches to the Items tab when List View opens an item's detail", async () => {
     stubViewport(true);
     graph = GRAPH;
     renderWithQuery(<StudyPage />);
     await screen.findByRole('tablist', { name: 'Study workspace' });
-    fireEvent.click(tab('Graph Preview'));
-    const panel = screen.getByRole('tabpanel');
-    fireEvent.click(await within(panel).findByRole('button', { name: /^Open Question/ }));
-    expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Notes').id);
+    fireEvent.click(await screen.findByRole('button', { name: 'List', pressed: false }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Open Question/ }));
+    expect(tab('Items').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tabpanel').getAttribute('aria-labelledby')).toBe(tab('Items').id);
   });
 
-  it('opens on the Notes tab when the link names a node', async () => {
+  it('opens on the Items tab when the link names an item', async () => {
     stubViewport(true);
     search = new URLSearchParams({ node: NODE_ID });
     renderWithQuery(<StudyPage />);
     await screen.findByRole('tablist', { name: 'Study workspace' });
-    expect(tab('Notes').getAttribute('aria-selected')).toBe('true');
+    expect(tab('Items').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('keeps the desktop layout at 900 px and wider: no tabs, every region shown', async () => {
+  it('has the same tabs beside the scene at 900 px and wider, and they never stick', async () => {
     stubViewport(false);
     renderWithQuery(<StudyPage />);
     await screen.findByRole('heading', { level: 1, name: 'Conscience and the Holy Spirit' });
-    expect(screen.queryByRole('tablist')).toBeNull();
-    expect(screen.queryByRole('tabpanel')).toBeNull();
+    expect(screen.getAllByRole('tab')).toHaveLength(7);
+    expect(screen.getByRole('tablist').className).not.toMatch(/\bsticky\b/);
+    fireEvent.click(tab('Study'));
     expect(screen.getByText('Starting passage')).toBeTruthy();
-    expect(await screen.findByRole('heading', { name: 'Nodes' })).toBeTruthy();
+    fireEvent.click(tab('Items'));
+    expect(await screen.findByRole('heading', { name: 'Items (0)' })).toBeTruthy();
     await expectNoA11yViolations(document.body);
   });
 });

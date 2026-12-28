@@ -1,15 +1,19 @@
 import type { Metadata } from 'next';
-import { Inter, Source_Serif_4 } from 'next/font/google';
+import { JetBrains_Mono, Literata } from 'next/font/google';
 import type { ReactNode } from 'react';
 import { Providers } from './providers';
 import './globals.css';
 
-// Interface text in Inter; Scripture, reading and headings in Source Serif 4
+// The interface is JetBrains Mono; Scripture, and only Scripture, is Literata
 // (docs/design/design-system.md). Exposed as CSS variables that the theme's font stacks use.
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter', display: 'swap' });
-const sourceSerif = Source_Serif_4({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ['latin'],
-  variable: '--font-source-serif',
+  variable: '--font-jetbrains-mono',
+  display: 'swap',
+});
+const literata = Literata({
+  subsets: ['latin'],
+  variable: '--font-literata',
   display: 'swap',
   style: ['normal', 'italic'],
 });
@@ -21,7 +25,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${sourceSerif.variable}`}>
+    <html lang="en" className={`${jetbrainsMono.variable} ${literata.variable}`}>
       <body className="min-h-dvh antialiased">
         <Providers>{children}</Providers>
       </body>

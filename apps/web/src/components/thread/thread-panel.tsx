@@ -31,6 +31,7 @@ const FILTER_LABELS: Record<ThreadFilter, string> = {
   questions: 'Questions',
   conclusions: 'Conclusions',
   navigation: 'Navigation',
+  path: 'Steps',
 };
 
 const timeFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
@@ -65,7 +66,7 @@ export function ThreadPanel({ study }: { study: StudyResponse }) {
 
   return (
     <section aria-labelledby={ids.heading} className="flex flex-col gap-4">
-      <h2 id={ids.heading} className="font-serif text-2xl">
+      <h2 id={ids.heading} className="text-2xl">
         Study thread
       </h2>
       <div className="flex flex-wrap items-end gap-4">

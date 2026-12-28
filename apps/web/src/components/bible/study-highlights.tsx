@@ -221,11 +221,7 @@ function StudyConflict({ thing, onRetry }: { thing: 'highlight' | 'note'; onRetr
           ? 'This study changed somewhere else, so the note was not added yet.'
           : 'This study changed somewhere else, so the highlight was not saved yet. Your color and label are kept.'}
       </p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="btn btn-sm"
-      >
+      <button type="button" onClick={onRetry} className="btn btn-sm">
         Retry
       </button>
     </div>
@@ -674,12 +670,7 @@ function HighlightItem({
           >
             Edit <span className="sr-only">{highlightName(item)}</span>
           </button>
-          <button
-            type="button"
-            ref={deleteRef}
-            onClick={openDialog}
-            className="btn btn-sm text-sm"
-          >
+          <button type="button" ref={deleteRef} onClick={openDialog} className="btn btn-sm text-sm">
             Delete <span className="sr-only">{highlightName(item)}</span>
           </button>
         </div>
@@ -758,12 +749,7 @@ function HighlightItem({
           changed.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
-          <button
-            type="button"
-            ref={cancelRef}
-            onClick={closeDialog}
-            className="btn btn-sm"
-          >
+          <button type="button" ref={cancelRef} onClick={closeDialog} className="btn btn-sm">
             Cancel
           </button>
           <button

@@ -39,7 +39,7 @@ export const NOTES_COPY = {
   createConflict:
     'This study changed somewhere else, so the note was not created. Reload, then try again.',
   createUnknown: "Couldn't confirm the note was created. Retry won't create it twice.",
-  createTarget: "That node isn't part of this study any more. Reload the study.",
+  createTarget: "That item isn't part of this study any more. Reload the study.",
   createLimit: 'This study has the most notes it can hold. Move some to the note trash first.',
   restoreLimit:
     'This study has the most notes it can hold, so the note stays in the trash. Move another note to the note trash first.',
@@ -290,7 +290,7 @@ export function NotesPanel({
 
   return (
     <section aria-labelledby={`${ids.target}-heading`} className="flex flex-col gap-4">
-      <h2 id={`${ids.target}-heading`} className="font-serif text-2xl">
+      <h2 id={`${ids.target}-heading`} className="text-2xl">
         Notes
       </h2>
       {!editable ? <p className="text-muted">{NOTES_COPY.readOnly}</p> : null}
@@ -363,7 +363,7 @@ export function NotesPanel({
           )}
           {orphaned.length > 0 ? (
             <div className="flex flex-col gap-2">
-              <h3 className="font-serif text-xl">Orphaned notes</h3>
+              <h3 className="text-xl">Orphaned notes</h3>
               <p className="text-sm text-muted">{NOTES_COPY.orphanedHelp}</p>
               <ul aria-label="Orphaned notes" className="flex flex-col gap-2">
                 {orphaned.map(noteItem)}

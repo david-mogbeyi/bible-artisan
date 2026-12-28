@@ -84,7 +84,7 @@ function DeleteAccount({ me }: { me: MeResponse }) {
 
   return (
     <section aria-labelledby={`${codeId}-heading`} className="flex flex-col gap-3">
-      <h2 id={`${codeId}-heading`} className="font-serif text-xl">
+      <h2 id={`${codeId}-heading`} className="text-xl">
         Delete your account
       </h2>
       <p>

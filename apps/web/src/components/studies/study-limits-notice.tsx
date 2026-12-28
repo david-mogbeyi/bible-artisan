@@ -13,8 +13,8 @@ const megabytes = (bytes: number) =>
 /** Fixed copy per resource and state; counts only, never content. */
 const COPY: Record<Resource, (usage: LimitUsage) => { near: string; reached: string }> = {
   nodes: ({ used, limit }) => ({
-    near: `Near the node limit: ${count(used)} of ${count(limit)} nodes in this study.`,
-    reached: `Node limit reached: this study has ${count(limit)} nodes. Delete nodes you no longer need before adding more.`,
+    near: `Near the item limit: ${count(used)} of ${count(limit)} items in this study.`,
+    reached: `Item limit reached: this study has ${count(limit)} items. Delete items you no longer need before adding more.`,
   }),
   edges: ({ used, limit }) => ({
     near: `Near the relationship limit: ${count(used)} of ${count(limit)} relationships in this study.`,
@@ -58,10 +58,7 @@ export function StudyLimitsNotice({ studyId }: { studyId: string }) {
   if (lines.length === 0) return null;
   const anyReached = lines.some((line) => line.reached);
   return (
-    <section
-      aria-labelledby="study-limits-heading"
-      className="panel flex flex-col gap-2 px-4 py-3"
-    >
+    <section aria-labelledby="study-limits-heading" className="panel flex flex-col gap-2 px-4 py-3">
       <h2 id="study-limits-heading" className="font-medium">
         {anyReached ? 'Study limit reached' : 'Approaching a study limit'}
       </h2>

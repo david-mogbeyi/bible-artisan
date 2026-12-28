@@ -34,7 +34,7 @@ export function RecentStudies() {
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 id={headingId} className="font-serif text-xl">
+        <h2 id={headingId} className="text-xl">
           Recent studies
         </h2>
         <Link href="/studies" className="text-sm text-link underline">

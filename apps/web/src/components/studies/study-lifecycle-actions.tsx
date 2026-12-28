@@ -240,9 +240,7 @@ export function StudyLifecycleActions({
 
   return (
     <section aria-label="Study status" className="flex flex-col gap-3">
-      {study.lifecycle === 'archived' ? (
-        <p className="panel px-3 py-2">{ARCHIVED_BANNER}</p>
-      ) : null}
+      {study.lifecycle === 'archived' ? <p className="panel px-3 py-2">{ARCHIVED_BANNER}</p> : null}
       {study.lifecycle === 'trashed' && study.purgeAt !== null ? (
         <p className="panel px-3 py-2">
           In trash. It will be permanently deleted on {formatPurgeDate(study.purgeAt)}.
@@ -303,10 +301,7 @@ export function StudyLifecycleActions({
 
       <div ref={alertRef} tabIndex={-1} className="flex flex-col gap-2 outline-none">
         {stale ? (
-          <div
-            role="alert"
-            className="panel flex flex-wrap items-center gap-3 px-3 py-2"
-          >
+          <div role="alert" className="panel flex flex-wrap items-center gap-3 px-3 py-2">
             <p>{stale}</p>
             <button
               type="button"
@@ -346,7 +341,7 @@ export function StudyLifecycleActions({
         }}
         className="m-auto max-w-md rounded border border-line bg-canvas p-6 text-ink backdrop:bg-black/40"
       >
-        <h2 id={dialogTitleId} className="font-serif text-2xl">
+        <h2 id={dialogTitleId} className="text-2xl">
           Move this study to trash?
         </h2>
         <p id={dialogTextId} className="mt-2">
@@ -357,11 +352,7 @@ export function StudyLifecycleActions({
           <button ref={cancelRef} type="button" onClick={closeTrashDialog} className={buttonClass}>
             Cancel
           </button>
-          <button
-            type="button"
-            onClick={confirmTrash}
-            className="btn btn-primary btn-sm"
-          >
+          <button type="button" onClick={confirmTrash} className="btn btn-primary btn-sm">
             Move to trash
           </button>
         </div>

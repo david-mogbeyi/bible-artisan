@@ -64,7 +64,7 @@ function ResumeCard({ resume }: { resume: ResumeResponse }) {
         <h2 id={headingId} className="section-label">
           Continue studying
         </h2>
-        <p className="break-words font-serif text-2xl font-semibold">{resume.title}</p>
+        <p className="break-words text-xl font-extrabold tracking-tight">{resume.title}</p>
         <p className="text-sm text-muted">Last activity {formatNodeTime(resume.lastActivityAt)}</p>
       </div>
       <dl className="grid gap-x-8 gap-y-4 text-[15px] sm:grid-cols-2">

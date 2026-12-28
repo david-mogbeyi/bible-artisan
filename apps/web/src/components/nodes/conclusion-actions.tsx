@@ -51,7 +51,7 @@ export const CONCLUSION_COPY = {
   reviseHelp:
     'Revising saves a new version and sets the status to Revised. Earlier versions stay in History.',
   clearsMarker: "This clears 'Established by me'.",
-  conflict: 'This node changed somewhere else, so your change was not saved.',
+  conflict: 'This item changed somewhere else, so your change was not saved.',
   unknown: "Couldn't confirm the change was saved. Retry won't save it twice.",
   unchanged: 'No changes to save.',
   failed: "Couldn't save the change.",
@@ -752,7 +752,7 @@ function VersionItem({ conclusionId, version }: { conclusionId: string; version:
               {evidenceSentence(conclusionId, evidence)}
               {evidence.role === 'challenging' ? ' (challenging)' : ''}
               {!evidence.edgeLive ? ' (relationship changed or removed since)' : ''}
-              {!evidence.nodeLive ? ' (node deleted)' : ''}
+              {!evidence.nodeLive ? ' (item deleted)' : ''}
               {evidence.nodeLive && evidence.nodeChangedSince ? ' (edited since this version)' : ''}
             </li>
           ))}

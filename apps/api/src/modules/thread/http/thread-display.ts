@@ -1,4 +1,4 @@
-import { NODE_STATUS_NAMES } from '@bible-artisan/contracts';
+import { EDGE_TYPE_NAMES, NODE_STATUS_NAMES } from '@bible-artisan/contracts';
 
 /**
  * Deterministic, human-readable thread copy (BIB-32; PRD section 13). Built only from what the
@@ -49,7 +49,7 @@ function visitText({ payload, origin, branch }: DisplayInput): string {
   const investigating = branch?.label ? ` while investigating “${branch.label}”` : '';
   if (kind === 'node' || (kind === 'reader' && typeof payload.originReferenceLabel === 'string')) {
     const from =
-      kind === 'node' ? name(origin, 'a node') : (payload.originReferenceLabel as string);
+      kind === 'node' ? name(origin, 'an item') : (payload.originReferenceLabel as string);
     return `From ${from}, followed ${opened}${investigating}`;
   }
   if (kind === 'event') return `Reopened ${opened} from an earlier thread event${investigating}`;
@@ -76,7 +76,7 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
     return `Changed the status of ${name(i.target, 'a question')}${status}`;
   },
   scripture_added_to_graph: (i) =>
-    `Added ${passage(i.payload.referenceLabel, i.target)} to the graph`,
+    `Added ${passage(i.payload.referenceLabel, i.target)} to the study`,
   scripture_revisited: (i) => `Returned to ${passage(i.payload.referenceLabel, i.target)}`,
   scripture_opened: visitText,
   observation_created: (i) => `Recorded ${name(i.target, 'an observation')}`,
@@ -85,8 +85,8 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
       ? `Edited ${name(i.target, 'an observation')} (“Established by me” cleared)`
       : `Edited ${name(i.target, 'an observation')}`,
   observation_established: (i) => `Marked ${name(i.target, 'an observation')} “Established by me”`,
-  node_deleted: (i) => `Deleted ${name(i.target, 'a node')}`,
-  node_restored: (i) => `Restored ${name(i.target, 'a node')}`,
+  node_deleted: (i) => `Deleted ${name(i.target, 'an item')}`,
+  node_restored: (i) => `Restored ${name(i.target, 'an item')}`,
   thought_created: (i) => `Wrote ${name(i.target, 'a thought')}`,
   thought_updated: (i) => `Edited ${name(i.target, 'a thought')}`,
   source_created: (i) => `Added the source ${name(i.target, 'a source')}`,
@@ -112,40 +112,44 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   conclusion_establishment_cleared: (i) =>
     `Cleared “Established by me” on ${name(i.target, 'a conclusion')}`,
   node_connected: (i) => {
-    const type = typeof i.payload.edgeType === 'string' ? ` (${i.payload.edgeType})` : '';
-    return `Connected ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}${type}`;
+    const type = i.payload.edgeType;
+    const named =
+      typeof type === 'string'
+        ? ` (${((EDGE_TYPE_NAMES as Record<string, string | undefined>)[type] ?? type).toLowerCase()})`
+        : '';
+    return `Connected ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}${named}`;
   },
   edge_updated: () => 'Changed a relationship',
   ai_suggestion_accepted: (i) => {
     switch (i.payload.capability) {
       case 'tensions':
-        return `Accepted an AI-suggested tension from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
+        return `Accepted an AI-suggested tension from ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}`;
       case 'questions':
         return `Added the AI-suggested question ${name(i.target, 'a question')}`;
       case 'passages':
         return `Added the AI-suggested passage ${name(i.target, 'a passage')}`;
       default:
-        return `Accepted an AI-suggested relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
+        return `Accepted an AI-suggested relationship from ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}`;
     }
   },
   ai_suggestion_rejected: (i) => {
     switch (i.payload.capability) {
       case 'tensions':
-        return `Dismissed an AI-suggested tension between ${name(i.origin, 'a node')} and ${name(i.target, 'a node')}`;
+        return `Dismissed an AI-suggested tension between ${name(i.origin, 'an item')} and ${name(i.target, 'an item')}`;
       case 'questions':
         return 'Dismissed an AI-suggested question';
       case 'passages':
         return 'Dismissed an AI-suggested passage';
       default:
-        return `Dismissed an AI-suggested relationship between ${name(i.origin, 'a node')} and ${name(i.target, 'a node')}`;
+        return `Dismissed an AI-suggested relationship between ${name(i.origin, 'an item')} and ${name(i.target, 'an item')}`;
     }
   },
   edge_removed: (i) =>
-    `Removed the relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`,
+    `Removed the relationship from ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}`,
   edge_restored: (i) =>
-    `Restored the relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`,
-  branch_created: (i) => `Started a branch at ${name(i.target, 'a node')}`,
-  branch_members_changed: () => 'Changed which nodes are in a branch',
+    `Restored the relationship from ${name(i.origin, 'an item')} to ${name(i.target, 'an item')}`,
+  branch_created: (i) => `Started a branch at ${name(i.target, 'an item')}`,
+  branch_members_changed: () => 'Changed which items are in a branch',
   note_created: () => 'Wrote a note',
   note_autosaved: () => 'Saved a note',
   note_trashed: () => 'Moved a note to the trash',
@@ -153,7 +157,7 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   highlight_created: () => 'Highlighted a passage',
   highlight_updated: () => 'Changed a highlight',
   highlight_deleted: () => 'Removed a highlight',
-  node_position_saved: () => 'Moved nodes on the canvas',
+  node_position_saved: () => 'Moved items in the scene',
   node_picture_saved: () => 'Changed a picture',
   phrase_selected: (i) => `Selected text in ${passage(i.payload.referenceLabel, null)}`,
   search_performed: () => 'Searched the Bible',

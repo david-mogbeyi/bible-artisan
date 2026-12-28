@@ -75,6 +75,7 @@ const GRAPH: GraphResponse = {
     { nodeId: O, x: 0, y: 200 },
     { nodeId: S, x: 300, y: 0 },
   ],
+  pictures: [],
 };
 
 type Reply = Response | Error | Promise<Response>;
@@ -175,7 +176,7 @@ const OBS = 'Observation: Paul appeals to conscience, Textual observation';
 const canvas = () => screen.getByRole('group', { name: 'Study graph' });
 /** A canvas node by its accessible name (type, label and status as text). */
 const canvasNode = (name: string | RegExp) => within(canvas()).getByRole('group', { name });
-const status = () => screen.getByText(/^Showing \d+ of \d+ nodes/);
+const status = () => screen.getByText(/^Showing \d+ of \d+ items/);
 /** The canvas's accessible description: the text of every element its aria-describedby names. */
 const description = () =>
   (canvas().getAttribute('aria-describedby') ?? '')
@@ -196,7 +197,7 @@ async function openGraph(study: StudyResponse = STUDY, graph: GraphResponse = GR
 }
 
 describe('GraphSection (BIB-28)', () => {
-  it('shows a loading status, then every node with its type, label, origin and status as text, and each relationship in words', async () => {
+  it('shows a loading status, then every node with its type, label and status as text, and each relationship in words', async () => {
     let answer!: (response: Response) => void;
     const pending = new Promise<Response>((resolve) => (answer = resolve));
     graphReplies.push(() => pending);
@@ -208,12 +209,13 @@ describe('GraphSection (BIB-28)', () => {
     ).findByRole('group', { name: 'Question: What is conscience?, Open' });
     expect(textOf(question)).toContain('Question');
     expect(textOf(question)).toContain('What is conscience?');
-    expect(textOf(question)).toContain('You');
+    // The reader's own items say nothing about whose they are; anything else does.
+    expect(textOf(question)).not.toContain('You');
     expect(textOf(question)).toContain('Open');
     expect(textOf(question)).toContain('Branch root');
     expect(textOf(canvasNode(OBS))).toContain('Textual observation');
     expect(within(canvas()).getByText('supports')).toBeTruthy();
-    expect(textOf(status())).toContain('Showing 3 of 3 nodes');
+    expect(textOf(status())).toContain('Showing 3 of 3 items');
     await expectNoA11yViolations(document.body);
     // BIB-53: one step past every node and edge Tab stop.
     fireEvent.click(screen.getByRole('button', { name: GRAPH_COPY.skipCanvas }));
@@ -231,9 +233,7 @@ describe('GraphSection (BIB-28)', () => {
       </>,
     );
     expect(
-      await screen.findByText(
-        /Couldn't load the graph\. The Nodes list below still has everything\./,
-      ),
+      await screen.findByText(/Couldn't load the graph\. The Items tab still has everything\./),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
     expect(await screen.findByRole('button', { name: /What is conscience\?/ })).toBeTruthy();
@@ -283,13 +283,57 @@ describe('GraphSection (BIB-28)', () => {
     expect(await screen.findByText('Layout saved')).toBeTruthy();
     expect(saves()).toStrictEqual([
       {
-        body: { expectedRevision: 5, positions: [{ nodeId: Q, x: 10, y: 0 }] },
+        body: { expectedRevision: 5, positions: [{ nodeId: Q, x: 260, y: 0 }] },
         key: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
       },
     ]);
   });
 
-  it('describes nodes and edges as this canvas works (no Delete), announces a move without stale coordinates, and draws arrowheads in the muted token (BIB-53)', async () => {
+  it('keeps everything where it is seen: the first move also saves the items the scene placed itself', async () => {
+    patchReplies.push(
+      jsonResponse(200, { viewRevision: 6, lastEventSequence: '9' }),
+      jsonResponse(200, { viewRevision: 7, lastEventSequence: '10' }),
+    );
+    await openGraph(STUDY, { ...GRAPH, positions: GRAPH.positions.slice(0, 1) });
+    const question = 'Question: What is conscience?, Open';
+    fireEvent.keyDown(canvasNode(question), { key: 'Enter' });
+    await waitFor(() => expect(textOf(canvasNode(question))).toContain('Selected'));
+    fireEvent.keyDown(canvasNode(question), { key: 'ArrowRight' });
+    expect(await screen.findByText('Layout saved')).toBeTruthy();
+    const sent = (index: number) =>
+      (saves()[index]?.body as { positions: { nodeId: string }[] }).positions
+        .map((p) => p.nodeId)
+        .sort();
+    expect(sent(0)).toStrictEqual([Q, O, S].sort());
+    // From then on only what moves.
+    fireEvent.keyDown(canvasNode(question), { key: 'ArrowRight' });
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    expect(sent(1)).toStrictEqual([Q]);
+    expect(await screen.findByText('Layout saved')).toBeTruthy();
+  });
+
+  it('opens where the scene was left, unless that would not show the current item', async () => {
+    const camera = () =>
+      document.querySelector<HTMLElement>('.react-flow__viewport')?.style.transform;
+    const open = async (savedViewport: { x: number; y: number; zoom: number }) => {
+      graphReplies.push(() => jsonResponse(200, GRAPH));
+      const view = renderWithQuery(
+        <GraphSection study={STUDY} savedViewport={savedViewport} openedNodeId={Q} />,
+      );
+      await screen.findByRole('group', { name: 'Study graph' });
+      await waitFor(() => expect(camera()).toBeTruthy());
+      return view;
+    };
+    const kept = await open({ x: 120, y: 90, zoom: 0.5 });
+    await waitFor(() => expect(camera()).toBe('translate(120px,90px) scale(0.5)'));
+    kept.unmount();
+    // Saved on another screen: everything would be out of sight.
+    await open({ x: -9000, y: -9000, zoom: 0.5 });
+    await waitFor(() => expect(camera()).not.toContain('translate(0px,0px)'));
+    expect(camera()).not.toContain('-9000px');
+  });
+
+  it('describes nodes and edges as this canvas works (no Delete), announces a move without stale coordinates (BIB-53)', async () => {
     patchReplies.push(jsonResponse(200, { viewRevision: 6, lastEventSequence: '9' }));
     await openGraph();
     const described = (element: Element) =>
@@ -299,11 +343,11 @@ describe('GraphSection (BIB-28)', () => {
         .join(' ');
     const node = canvasNode('Question: What is conscience?, Open');
     expect(described(node)).toBe(
-      'Enter or Space selects this node and opens it in the Nodes list. Arrow keys then move it. Escape clears the selection.',
+      'Enter or Space selects this item and opens it in the Items tab. Arrow keys then move it. Escape clears the selection.',
     );
     const edge = canvas().querySelector('.react-flow__edge');
     expect(edge && described(edge)).toBe(
-      'A relationship. Change or remove it from either node in the Nodes list.',
+      'A relationship. Change or remove it from either item in the Items tab.',
     );
     expect(canvas().textContent).not.toMatch(/delete/i);
     node.focus();
@@ -314,9 +358,6 @@ describe('GraphSection (BIB-28)', () => {
     fireEvent.keyDown(canvasNode('Question: What is conscience?, Open'), { key: 'ArrowRight' });
     const live = canvas().querySelector('[aria-live="assertive"]');
     await waitFor(() => expect(live?.textContent).toBe('Moved right.'));
-    // React Flow writes the arrowhead colour inline; its default is #b1b1b7 (2:1 on the canvas).
-    const arrowhead = canvas().querySelector('marker polyline');
-    expect(arrowhead?.getAttribute('style')).toContain('var(--color-muted)');
     await screen.findByText('Layout saved');
   });
 
@@ -343,11 +384,11 @@ describe('GraphSection (BIB-28)', () => {
     const [first, second] = saves();
     expect(first?.body).toStrictEqual({
       expectedRevision: 5,
-      positions: [{ nodeId: Q, x: 0, y: 5 }],
+      positions: [{ nodeId: Q, x: 0, y: 37.5 }],
     });
     expect(second?.body).toStrictEqual({
       expectedRevision: 7,
-      positions: [{ nodeId: Q, x: 0, y: 5 }],
+      positions: [{ nodeId: Q, x: 0, y: 37.5 }],
     });
     expect(second?.key).not.toBe(first?.key);
     expect(saves()).toHaveLength(2);
@@ -386,9 +427,9 @@ describe('GraphSection (BIB-28)', () => {
     act(() => answer(jsonResponse(200, { ...GRAPH, viewRevision: 7 })));
     await waitFor(() => expect(saves()).toHaveLength(3));
     expect(saves().map((s) => s.body)).toStrictEqual([
-      { expectedRevision: 5, positions: [{ nodeId: Q, x: 0, y: 5 }] },
-      { expectedRevision: 7, positions: [{ nodeId: Q, x: 0, y: 5 }] },
-      { expectedRevision: 8, positions: [{ nodeId: O, x: 0, y: 205 }] },
+      { expectedRevision: 5, positions: [{ nodeId: Q, x: 0, y: 37.5 }] },
+      { expectedRevision: 7, positions: [{ nodeId: Q, x: 0, y: 37.5 }] },
+      { expectedRevision: 8, positions: [{ nodeId: O, x: 0, y: 225 }] },
     ]);
     expect(await screen.findByText('Layout saved')).toBeTruthy();
   });
@@ -461,7 +502,7 @@ describe('GraphSection (BIB-28)', () => {
       expect(textOf(canvasNode('Question: What is conscience?, Open'))).toContain('Selected'),
     );
     fireEvent.keyDown(canvasNode('Question: What is conscience?, Open'), { key: 'ArrowRight' });
-    expect(await screen.findByText('Some moved nodes were removed elsewhere.')).toBeTruthy();
+    expect(await screen.findByText('Some moved items were removed elsewhere.')).toBeTruthy();
     expect(screen.queryByText('Saving layout…')).toBeNull();
     expect(saves()).toHaveLength(1);
   });
@@ -478,7 +519,7 @@ describe('GraphSection (BIB-28)', () => {
     view.unmount();
     expect(saves()).toStrictEqual([
       {
-        body: { expectedRevision: 5, positions: [{ nodeId: Q, x: 5, y: 0 }] },
+        body: { expectedRevision: 5, positions: [{ nodeId: Q, x: 130, y: 0 }] },
         key: expect.stringMatching(/^[0-9a-f-]{36}$/) as string,
       },
     ]);
@@ -517,7 +558,7 @@ describe('GraphSection (BIB-28)', () => {
       }));
     expect(sent[0]).toStrictEqual({
       path: `/studies/${STUDY_ID}/positions`,
-      body: { expectedRevision: 5, positions: [{ nodeId: Q, x: 5, y: 0 }] },
+      body: { expectedRevision: 5, positions: [{ nodeId: Q, x: 130, y: 0 }] },
       keepalive: true,
     });
     // The view-state save follows once the move settles, leaving the study's view lane idle.
@@ -659,16 +700,16 @@ describe('GraphSection (BIB-28)', () => {
 
   it('filters node types and Sources without changing anything stored, saying how many are hidden', async () => {
     await openGraph();
-    fireEvent.click(screen.getByRole('button', { name: 'Sources', pressed: true }));
-    expect(textOf(status())).toContain('Showing 2 of 3 nodes · 1 hidden by filters');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Source' }));
+    expect(textOf(status())).toContain('Showing 2 of 3 items · 1 hidden by filters');
     expect(within(canvas()).queryByRole('group', { name: /^Source:/ })).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Observation' }));
-    expect(textOf(status())).toContain('Showing 1 of 3 nodes · 2 hidden by filters');
+    expect(textOf(status())).toContain('Showing 1 of 3 items · 2 hidden by filters');
     // The relationship is drawn only while both of its nodes are.
     expect(within(canvas()).queryByText('supports')).toBeNull();
     fireEvent.click(screen.getByRole('checkbox', { name: 'Observation' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sources', pressed: false }));
-    expect(textOf(status())).toContain('Showing 3 of 3 nodes');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Source' }));
+    expect(textOf(status())).toContain('Showing 3 of 3 items');
     expect(saves()).toStrictEqual([]);
   });
 
@@ -678,11 +719,11 @@ describe('GraphSection (BIB-28)', () => {
     fireEvent.click(canvasNode(OBS));
     fireEvent.click(await screen.findByRole('button', { name: 'Focus' }));
     // Observation → Question (1 hop); the Source has no relationship, so it is hidden.
-    expect(textOf(status())).toContain('Showing 2 of 3 nodes · 1 hidden by focus · 0 more nearby');
+    expect(textOf(status())).toContain('Showing 2 of 3 items · 1 hidden by focus · 0 more nearby');
     fireEvent.click(screen.getByRole('button', { name: 'Expand' }));
-    expect(textOf(status())).toContain('Showing 2 of 3 nodes');
+    expect(textOf(status())).toContain('Showing 2 of 3 items');
     fireEvent.click(screen.getByRole('button', { name: 'Exit focus' }));
-    expect(textOf(status())).toContain('Showing 3 of 3 nodes');
+    expect(textOf(status())).toContain('Showing 3 of 3 items');
   });
 
   it('previews an arrangement of the selection, Escape cancels it (nothing saved, focus back), Apply saves exactly those nodes, and Undo restores them', async () => {
@@ -702,7 +743,7 @@ describe('GraphSection (BIB-28)', () => {
     await waitFor(() => expect(textOf(status())).toContain('2 selected'));
 
     fireEvent.click(arrangeButton);
-    expect(screen.getByText('Previewing arrangement of 2 selected nodes.')).toBeTruthy();
+    expect(screen.getByText('Previewing arrangement of 2 selected items.')).toBeTruthy();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Apply' }));
     fireEvent.keyDown(screen.getByRole('button', { name: 'Apply' }), { key: 'Escape' });
     expect(screen.queryByText(/Previewing arrangement/)).toBeNull();
@@ -752,7 +793,7 @@ describe('GraphSection (BIB-28)', () => {
     await new Promise((resolve) => setTimeout(resolve, 400));
     expect(saves()).toStrictEqual([]);
     // Filters still work.
-    fireEvent.click(screen.getByRole('button', { name: 'Sources', pressed: true }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Source' }));
     expect(textOf(status())).toContain('1 hidden by filters');
   });
 
@@ -786,14 +827,11 @@ describe('GraphSection (BIB-28)', () => {
     expect(saves()).toHaveLength(1);
   });
 
-  it('is read-only below 900 px and says the Nodes list has everything', async () => {
+  it('is read-only below 900 px and says the Items tab has everything', async () => {
     Object.defineProperty(window, 'innerWidth', { configurable: true, value: 800 });
     graphReplies.push(() => jsonResponse(200, GRAPH));
     renderWithQuery(<GraphSection study={STUDY} />);
-    // Below 900 px the section opens in List View (BIB-29); the canvas is one press away.
-    fireEvent.click(await screen.findByRole('button', { name: 'Graph', pressed: false }));
     await screen.findByRole('group', { name: 'Study graph' });
-    expect(screen.getByText(GRAPH_COPY.narrow)).toBeTruthy();
     expect(description()).toBe(`${GRAPH_COPY.readOnlyInstructions} ${GRAPH_COPY.narrow}`);
     expect(screen.queryByRole('button', { name: 'Arrange selection' })).toBeNull();
     expect(canvasNode('Question: What is conscience?, Open').classList.contains('draggable')).toBe(
@@ -825,12 +863,13 @@ describe('GraphSection (BIB-28)', () => {
         edges: [],
         branches: [],
         positions: [],
+        pictures: [],
       },
     );
-    expect(screen.getByText('This study has 500 nodes. Showing a focused view.')).toBeTruthy();
-    await waitFor(() => expect(textOf(status())).toContain('Showing 1 of 500 nodes'));
+    expect(screen.getByText('This study has 500 items. Showing a focused view.')).toBeTruthy();
+    await waitFor(() => expect(textOf(status())).toContain('Showing 1 of 500 items'));
     fireEvent.click(screen.getByRole('button', { name: 'Show all' }));
-    expect(textOf(status())).toContain('Showing 500 of 500 nodes');
+    expect(textOf(status())).toContain('Showing 500 of 500 items');
   });
 
   it('gives every viewport action a native button', async () => {
@@ -838,7 +877,72 @@ describe('GraphSection (BIB-28)', () => {
     for (const name of ['Zoom out', 'Zoom in', 'Fit all', 'Fit selection']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    expect(screen.getByLabelText('Graph overview')).toBeTruthy();
     expect(description()).toBe(GRAPH_COPY.instructions);
+  });
+
+  it('offers Tidy up only off the grid, shows it before saving anything, and Undo puts every item back', async () => {
+    patchReplies.push(
+      jsonResponse(200, { viewRevision: 6, lastEventSequence: '9' }),
+      jsonResponse(200, { viewRevision: 7, lastEventSequence: '10' }),
+    );
+    await openGraph();
+    fireEvent.click(screen.getByRole('button', { name: GRAPH_COPY.tidy }));
+    expect(screen.getByText(GRAPH_COPY.tidyPreview)).toBeTruthy();
+    expect(saves()).toStrictEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+    expect(await screen.findByText('Layout saved')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: GRAPH_COPY.tidy })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Undo arrangement' }));
+    await waitFor(() => expect(saves()).toHaveLength(2));
+    const undone = saves()[1]?.body as { positions: { nodeId: string }[] };
+    expect([...undone.positions].sort((a, b) => (a.nodeId < b.nodeId ? -1 : 1))).toStrictEqual([
+      { nodeId: Q, x: 0, y: 0 },
+      { nodeId: O, x: 0, y: 200 },
+      { nodeId: S, x: 300, y: 0 },
+    ]);
+    expect(await screen.findByRole('button', { name: GRAPH_COPY.tidy })).toBeTruthy();
+  });
+
+  it('plays the study one step at a time, hides later items only while it plays, and saves nothing', async () => {
+    const events = [Q, O, S].map((nodeId, i) => ({
+      id: `event-${i}`,
+      nodeId,
+      node: GRAPH.nodes.find((n) => n.id === nodeId) as GraphResponse['nodes'][number],
+      change: null,
+      text: 'Added',
+      occurredAt: T,
+      links: nodeId === O ? [{ id: 'l', text: 'Connected', nodeIds: [O, Q] }] : [],
+    }));
+    graphReplies.push(() => jsonResponse(200, GRAPH));
+    renderWithQuery(<GraphSection study={STUDY} steps={events} />);
+    await screen.findByRole('group', { name: 'Study graph' });
+    const shown = () => within(canvas()).getAllByRole('group').length;
+    const all = shown();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    fireEvent.click(screen.getByRole('button', { name: GRAPH_COPY.play }));
+    expect(screen.getByText('Step 1 of 3. Later items are hidden.')).toBeTruthy();
+    expect(within(canvas()).queryByRole('group', { name: OBS })).toBeNull();
+    await act(() => vi.advanceTimersByTimeAsync(2200));
+    expect(canvasNode(OBS)).toBeTruthy();
+    expect(within(canvas()).queryByRole('group', { name: /^Source:/ })).toBeNull();
+
+    // Paused, it stays where it is.
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(screen.getByText('Step 2 of 3. Later items are hidden.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    await act(() => vi.advanceTimersByTimeAsync(4400));
+    vi.useRealTimers();
+    // It ends by itself with everything back.
+    expect(screen.getByText(GRAPH_COPY.replayDone)).toBeTruthy();
+    expect(shown()).toBe(all);
+    expect(textOf(status())).not.toContain('selected');
+
+    // Escape ends it at once.
+    fireEvent.click(screen.getByRole('button', { name: GRAPH_COPY.play }));
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Pause' }), { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(shown()).toBe(all);
+    expect(saves()).toStrictEqual([]);
   });
 });

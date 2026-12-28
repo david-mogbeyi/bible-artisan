@@ -13,6 +13,7 @@ const EMPTY_GRAPH = {
   edges: [],
   branches: [],
   positions: [],
+  pictures: [],
 };
 const LIMITS_OK = {
   nodes: { used: 0, limit: 2000, state: 'ok' },
@@ -120,16 +121,17 @@ describe('StudyPage', () => {
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Conscience and the Holy Spirit' }),
     ).toBeTruthy();
-    // BIB-24: the passage and "Read in this study" open the reader in this study (ids only).
-    expect(
-      ['Romans 9:1', 'Read in this study'].map((name) =>
-        screen.getByRole('link', { name }).getAttribute('href'),
-      ),
-    ).toStrictEqual([
+    // BIB-24: the starting passage opens the reader in this study (ids only).
+    fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
+    expect(screen.getByRole('link', { name: 'Romans 9:1' }).getAttribute('href')).toBe(
       `/bible?ref=${ROMANS.id}&study=${STUDY.id}`,
+    );
+    // The main question, under the title and among the study's details.
+    expect(screen.getAllByText('What is conscience?')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('tab', { name: 'Read' }));
+    expect(screen.getByRole('link', { name: 'Read in this study' }).getAttribute('href')).toBe(
       `/bible?ref=${ROMANS.id}&study=${STUDY.id}`,
-    ]);
-    expect(screen.getByText('What is conscience?')).toBeTruthy();
+    );
   });
 
   it("opens the reader at the passage saved in the study's view state (BIB-34)", async () => {
@@ -159,6 +161,7 @@ describe('StudyPage', () => {
       });
     studyReplies.push(jsonResponse(200, STUDY));
     renderWithQuery(<StudyPage />);
+    fireEvent.click(await screen.findByRole('tab', { name: 'Read' }));
     await waitFor(() =>
       expect(screen.getByRole('link', { name: 'Read in this study' }).getAttribute('href')).toBe(
         `/bible?ref=${JOHN_ID}&study=${STUDY.id}`,
@@ -179,6 +182,7 @@ describe('StudyPage', () => {
     );
     renderWithQuery(<StudyPage />);
     expect(await screen.findByRole('heading', { name: 'Untitled study' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('tab', { name: 'Study' }));
     expect(screen.getAllByText('None yet')).toHaveLength(3);
   });
 

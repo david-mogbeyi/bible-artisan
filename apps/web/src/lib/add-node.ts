@@ -30,14 +30,14 @@ export const NODE_ADD_COPY = {
   separateCopy: 'Add a separate copy',
   /** `action`: the button that makes a new request on the study's current revision. */
   conflict: (action: string) =>
-    `The study changed somewhere else, so the node was not added. Press ${action} again.`,
-  unknown: "Couldn't confirm the node was added. Retry won't add it twice.",
-  limit: 'This study holds the most nodes it can (2,000), so the node was not added.',
+    `The study changed somewhere else, so the item was not added. Press ${action} again.`,
+  unknown: "Couldn't confirm the item was added. Retry won't add it twice.",
+  limit: 'This study holds the most items it can (2,000), so the item was not added.',
   reference: "That passage isn't available in an active translation.",
-  archived: 'This study is archived, so nodes can’t be added.',
-  trashed: 'This study is in the trash, so nodes can’t be added.',
+  archived: 'This study is archived, so items can’t be added.',
+  trashed: 'This study is in the trash, so items can’t be added.',
   notFound: "This study isn't available.",
-  failed: "Couldn't add the node.",
+  failed: "Couldn't add the item.",
 } as const;
 
 /** The outcome of an add, in words, by the passage's label. */

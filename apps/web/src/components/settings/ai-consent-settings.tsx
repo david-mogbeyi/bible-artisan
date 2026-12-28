@@ -61,7 +61,7 @@ export function AiConsentSettings() {
 
   return (
     <section aria-labelledby="ai-settings-heading" className="flex flex-col gap-4">
-      <h2 id="ai-settings-heading" className="font-serif text-2xl">
+      <h2 id="ai-settings-heading" className="text-2xl">
         AI features
       </h2>
       {consent.isPending ? <p>Loading your AI settings…</p> : null}

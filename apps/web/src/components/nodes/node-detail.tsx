@@ -62,7 +62,7 @@ import {
 import { Relationships } from './relationships';
 
 export const NODE_DETAIL_COPY = {
-  conflict: 'This node changed somewhere else, so your edit was not saved.',
+  conflict: 'This item changed somewhere else, so your edit was not saved.',
   unknown: "Couldn't confirm the edit was saved. Retry won't save it twice.",
   unchanged: 'No changes to save.',
   failed: "Couldn't save the edit.",
@@ -70,9 +70,9 @@ export const NODE_DETAIL_COPY = {
 } as const;
 
 const LOAD_COPY: ProblemCopy = {
-  notFound: "This node isn't available.",
-  refused: "Couldn't load this node.",
-  unavailable: "Couldn't load this node.",
+  notFound: "This item isn't available.",
+  refused: "Couldn't load this item.",
+  unavailable: "Couldn't load this item.",
 };
 
 type EditableNode = Extract<NodeResponse, { type: 'observation' | 'thought' | 'source' }>;
@@ -180,7 +180,7 @@ export function NodeDetail({
   if (!node.data) {
     return (
       <p role="status" className="text-muted">
-        Loading the node…
+        Loading the item…
       </p>
     );
   }
@@ -197,7 +197,7 @@ export function NodeDetail({
       aria-labelledby={headingId}
       className="flex flex-col gap-3 rounded border border-line p-4"
     >
-      <h3 id={headingId} ref={heading} tabIndex={-1} className="font-serif text-xl">
+      <h3 id={headingId} ref={heading} tabIndex={-1} className="text-xl">
         {NODE_TYPE_NAMES[data.type]}
       </h3>
       {data.canonicalNodeId ? (
@@ -349,14 +349,9 @@ function DuplicateOf({
   return (
     <div className="flex flex-wrap items-center gap-3">
       <p>
-        <span className="chip">Duplicate</span> of{' '}
-        {label ?? 'another node in this study'}
+        <span className="chip">Duplicate</span> of {label ?? 'another item in this study'}
       </p>
-      <button
-        type="button"
-        onClick={() => onShow(canonicalNodeId)}
-        className="btn btn-sm"
-      >
+      <button type="button" onClick={() => onShow(canonicalNodeId)} className="btn btn-sm">
         Show the original
       </button>
     </div>
@@ -625,12 +620,7 @@ function EditNode({
   if (!editing) {
     return (
       <div>
-        <button
-          type="button"
-          ref={editButton}
-          onClick={open}
-          className="btn btn-sm"
-        >
+        <button type="button" ref={editButton} onClick={open} className="btn btn-sm">
           Edit
         </button>
       </div>
