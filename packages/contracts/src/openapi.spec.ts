@@ -101,6 +101,115 @@ describe('buildOpenApiDocument', () => {
       required: false,
       schema: { type: 'string', format: 'uuid' },
     };
+    /** The account's own settings: each description checked by the rules it must state. */
+    const account = (
+      rules: string[],
+      success: Record<string, unknown>,
+      more: Record<string, unknown> = {},
+    ): Record<string, unknown> => ({
+      description: phrases(rules),
+      security: [{ sessionCookie: [] }],
+      ...more,
+      responses: { ...success, default: errorResponse },
+    });
+    const body = (name: string) => ({ requestBody: { required: true, content: json(name) } });
+    const PASSWORD_AGAIN = ['422 INVALID_CREDENTIALS', '429 with Retry-After'];
+    const accountPaths = {
+      '/me/security': {
+        get: account(['confirmed', 'devices'], {
+          200: {
+            description: 'How the account signs in',
+            content: json('AccountSecurityResponse'),
+          },
+        }),
+      },
+      '/me/preferences': {
+        get: account(['time zone', 'revision'], {
+          200: { description: 'The preferences', content: json('PreferencesResponse') },
+        }),
+        put: account(
+          ['428', '409 with currentRevision', 'Idempotency-Key'],
+          { 200: { description: 'The preferences', content: json('PreferencesResponse') } },
+          { parameters: [idempotencyKey], ...body('UpdatePreferencesRequest') },
+        ),
+      },
+      '/me/password': {
+        put: account(
+          ['signs out every other device', ...PASSWORD_AGAIN],
+          { 204: { description: 'Password changed' } },
+          body('ChangePasswordRequest'),
+        ),
+      },
+      '/me/email/start': {
+        post: account(
+          ['422 EMAIL_TAKEN', ...PASSWORD_AGAIN],
+          { 202: { description: 'Code sent', content: json('OtpStartResponse') } },
+          body('StartEmailChangeRequest'),
+        ),
+      },
+      '/me/email': {
+        put: account(
+          PASSWORD_AGAIN,
+          { 200: { description: 'The user with the new email', content: json('MeResponse') } },
+          body('ChangeEmailRequest'),
+        ),
+      },
+      '/me/email/confirm': {
+        post: account(
+          ['422 OTP_EXPIRED'],
+          { 204: { description: 'Email confirmed' } },
+          body('ConfirmEmailRequest'),
+        ),
+      },
+      '/me/two-step/start': {
+        post: account(
+          ['422 EMAIL_NOT_CONFIRMED', 'TWO_STEP_ALREADY_ON', ...PASSWORD_AGAIN],
+          {
+            200: {
+              description: 'The secret, and the URI a QR code holds',
+              content: json('StartTwoStepResponse'),
+            },
+          },
+          body('StartTwoStepRequest'),
+        ),
+      },
+      '/me/two-step': {
+        put: account(
+          [
+            'never shown again',
+            'signs out every other device',
+            '422 TWO_STEP_INVALID',
+            '429 with Retry-After',
+          ],
+          { 200: { description: 'It is on', content: json('RecoveryCodesResponse') } },
+          body('EnableTwoStepRequest'),
+        ),
+        delete: account(
+          ['422 TWO_STEP_INVALID', ...PASSWORD_AGAIN],
+          { 204: { description: 'It is off' } },
+          body('TwoStepProofRequest'),
+        ),
+      },
+      '/me/two-step/recovery-codes': {
+        post: account(
+          ['the old ones stop working', '422 TWO_STEP_INVALID', ...PASSWORD_AGAIN],
+          {
+            200: { description: 'The new recovery codes', content: json('RecoveryCodesResponse') },
+          },
+          body('TwoStepProofRequest'),
+        ),
+      },
+      '/me/devices': {
+        delete: account(['every device but this one'], { 204: { description: 'Signed out' } }),
+      },
+      '/me/devices/{deviceId}': {
+        delete: account(
+          [SAME_404],
+          { 204: { description: 'Signed out' } },
+          { parameters: [uuidParam('deviceId')] },
+        ),
+      },
+    };
     const exportPaths = {
       '/studies/{studyId}/exports': {
         post: {
@@ -233,7 +342,7 @@ describe('buildOpenApiDocument', () => {
         '/auth/password/sign-in': {
           post: {
             description: expect.stringMatching(
-              /(?=[\s\S]*INVALID_CREDENTIALS)(?=[\s\S]*Retry-After)/,
+              /(?=[\s\S]*INVALID_CREDENTIALS)(?=[\s\S]*Retry-After)(?=[\s\S]*TWO_STEP_REQUIRED)/,
             ),
             requestBody: {
               required: true,
@@ -262,6 +371,7 @@ describe('buildOpenApiDocument', () => {
                 description: 'Password set; Set-Cookie carries the session',
                 content: { 'application/json': { schema: ref('MeResponse') } },
               },
+              204: { description: 'Password set; sign in with it and a two-step code' },
               default: errorResponse,
             },
           },
@@ -269,7 +379,7 @@ describe('buildOpenApiDocument', () => {
         '/auth/otp/start': {
           post: {
             description:
-              'Emails a 10-minute code, to choose a new password (POST /auth/password/reset) or to confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).',
+              "Emails a 10-minute code, to choose a new password (POST /auth/password/reset), confirm the account's email (POST /me/email/confirm) or confirm deleting the account (DELETE /me). Resend for the same email is allowed after 60 s (429 with Retry-After before that).",
             requestBody: {
               required: true,
               content: { 'application/json': { schema: ref('OtpStartRequest') } },
@@ -801,6 +911,16 @@ describe('buildOpenApiDocument', () => {
             'DuplicateNodeRequest',
           ),
         },
+        '/studies/{studyId}/nodes/{nodeId}/convert': {
+          post: noteOperation(
+            ['keepOriginal', 'derived_from', 'NODE_TYPE_UNCHANGED', 'inPlaceOf', ...MUTATION],
+            [idempotencyHeader, studyId, uuidParam('nodeId')],
+            201,
+            'The new node, without its text',
+            'ConvertNodeResponse',
+            'ConvertNodeRequest',
+          ),
+        },
         '/studies/{studyId}/nodes/{nodeId}/restore': {
           post: noteOperation(
             ['skippedEdges', 'NODE_NOT_DELETED', 'node_restored', ...MUTATION],
@@ -808,7 +928,7 @@ describe('buildOpenApiDocument', () => {
             200,
             'The restored node, without its text',
             'NodeRestoreResponse',
-            'NodeStateRequest',
+            'RestoreNodeRequest',
           ),
         },
         '/studies/{studyId}/nodes/{nodeId}': {
@@ -1079,6 +1199,7 @@ describe('buildOpenApiDocument', () => {
             },
           },
         },
+        ...accountPaths,
         ...exportPaths,
       },
     });
@@ -1155,6 +1276,18 @@ describe('buildOpenApiDocument', () => {
       'OtpStartRequest',
       'OtpStartResponse',
       'MeResponse',
+      'AccountSecurityResponse',
+      'ChangePasswordRequest',
+      'StartEmailChangeRequest',
+      'ChangeEmailRequest',
+      'ConfirmEmailRequest',
+      'StartTwoStepRequest',
+      'StartTwoStepResponse',
+      'EnableTwoStepRequest',
+      'TwoStepProofRequest',
+      'RecoveryCodesResponse',
+      'PreferencesResponse',
+      'UpdatePreferencesRequest',
       'ResolveReferenceRequest',
       'ResolveReferenceResponse',
       'SearchBibleResponse',
@@ -1197,7 +1330,10 @@ describe('buildOpenApiDocument', () => {
       'NodeVersionListResponse',
       'DuplicateNodeRequest',
       'DuplicateNodeResponse',
+      'ConvertNodeRequest',
+      'ConvertNodeResponse',
       'NodeStateRequest',
+      'RestoreNodeRequest',
       'NodeDeleteResponse',
       'NodeRestoreResponse',
       'DeletedNodeListResponse',

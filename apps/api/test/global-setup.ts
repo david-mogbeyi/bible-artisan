@@ -2,15 +2,11 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createDatabase } from '../src/database/database';
 import { migrateToLatest } from '../src/database/migrator';
-import {
-  importCorpus,
-  readCorpusArtifact,
-} from '../src/modules/bible-content/corpus/corpus-importer';
-import { ENGWEBP_RELEASE } from '../src/modules/bible-content/corpus/engwebp-release';
+import { importCorpora } from './support/corpora';
 
 /**
  * Points the integration suite at DATABASE_URL_TEST, migrates it, and imports the pinned Bible
- * corpus (a no-op when already active), once per run.
+ * translations (a no-op when already active), once per run.
  */
 export default async function setup(): Promise<void> {
   const envFile = resolve(__dirname, '../../../.env');
@@ -24,7 +20,7 @@ export default async function setup(): Promise<void> {
   const db = createDatabase(url);
   try {
     await migrateToLatest(db);
-    await importCorpus(db, readCorpusArtifact(ENGWEBP_RELEASE), ENGWEBP_RELEASE);
+    await importCorpora(db);
   } finally {
     await db.close();
   }

@@ -441,8 +441,8 @@ describe('NotesPanel (BIB-23)', () => {
       'Quote',
       'Link',
       'Resolve reference',
-      'Make item…',
-      'Mention item…',
+      'Make node…',
+      'Mention node…',
       'Undo',
       'Redo',
     ]);
@@ -1139,7 +1139,7 @@ describe('Make node from a note excerpt (BIB-57)', () => {
       editor.commands.setTextSelection({ from: start + 1, to: start + 1 + text.length });
     });
   }
-  const makeNodeButton = () => screen.getByRole('button', { name: 'Make item…' });
+  const makeNodeButton = () => screen.getByRole('button', { name: 'Make node…' });
   const makeNodeStatus = () =>
     within(screen.getByRole('region', { name: 'Note editor' })).getAllByRole('status')[2];
 
@@ -1148,7 +1148,7 @@ describe('Make node from a note excerpt (BIB-57)', () => {
     expect(makeNodeButton().getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(makeNodeButton());
     expect(textOf(makeNodeStatus())).toBe('Select some text in the note first.');
-    expect(screen.queryByLabelText('Item text')).toBeNull();
+    expect(screen.queryByLabelText('Node text')).toBeNull();
   });
 
   it('creates an Observation from the selection with the note as provenance, announces it and leaves the note alone', async () => {
@@ -1159,16 +1159,16 @@ describe('Make node from a note excerpt (BIB-57)', () => {
     fireEvent.click(makeNodeButton());
 
     expect(document.activeElement).toBe(screen.getByRole('radio', { name: 'Observation' }));
-    expect(screen.getByLabelText<HTMLTextAreaElement>('Item text').value).toBe(
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Node text').value).toBe(
       'written on their hearts',
     );
     fireEvent.click(screen.getByRole('radio', { name: 'Interpretation' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Create item' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create node' }));
 
     await waitFor(() =>
       expect(textOf(makeNodeStatus())).toBe('Created an Observation from this note.'),
     );
-    expect(screen.queryByLabelText('Item text')).toBeNull();
+    expect(screen.queryByLabelText('Node text')).toBeNull();
     expect(document.activeElement).toBe(makeNodeButton());
     expect(
       requests.filter((r) => r.method !== 'GET').map((r) => [r.method, r.path, r.body]),
@@ -1203,18 +1203,18 @@ describe('Make node from a note excerpt (BIB-57)', () => {
     select(editor, 'thought worth');
     fireEvent.click(makeNodeButton());
     fireEvent.click(screen.getByRole('radio', { name: 'Thought' }));
-    fireEvent.change(screen.getByLabelText('Item text'), { target: { value: 'Edited thought' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Create item' }));
+    fireEvent.change(screen.getByLabelText('Node text'), { target: { value: 'Edited thought' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Create node' }));
     await waitFor(() =>
-      expect(textOf(screen.getByRole('alert'))).toContain("Couldn't confirm the item was created"),
+      expect(textOf(screen.getByRole('alert'))).toContain("Couldn't confirm the node was created"),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     await waitFor(() =>
       expect(textOf(screen.getByRole('alert'))).toContain(
-        'This study changed somewhere else, so the item was not created.',
+        'This study changed somewhere else, so the node was not created.',
       ),
     );
-    expect(screen.getByLabelText<HTMLTextAreaElement>('Item text').value).toBe('Edited thought');
+    expect(screen.getByLabelText<HTMLTextAreaElement>('Node text').value).toBe('Edited thought');
     const posts = requests.filter((r) => r.method === 'POST');
     expect(posts).toHaveLength(2);
     expect(posts[1]?.key).toBe(posts[0]?.key);
@@ -1230,8 +1230,8 @@ describe('Make node from a note excerpt (BIB-57)', () => {
     const editor = await openNote('Some text');
     select(editor, 'Some');
     fireEvent.click(makeNodeButton());
-    fireEvent.keyDown(screen.getByLabelText('Item text'), { key: 'Escape' });
-    expect(screen.queryByLabelText('Item text')).toBeNull();
+    fireEvent.keyDown(screen.getByLabelText('Node text'), { key: 'Escape' });
+    expect(screen.queryByLabelText('Node text')).toBeNull();
     expect(document.activeElement).toBe(makeNodeButton());
   });
 });
@@ -1263,9 +1263,9 @@ describe('Mentioning study nodes in a note (BIB-58)', () => {
     act(() => {
       editor.commands.setTextSelection(5);
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Mention item…' }));
-    const picker = await screen.findByRole('form', { name: 'Mention an item' });
-    const select = await within(picker).findByLabelText('Item');
+    fireEvent.click(screen.getByRole('button', { name: 'Mention node…' }));
+    const picker = await screen.findByRole('form', { name: 'Mention a node' });
+    const select = await within(picker).findByLabelText('Node');
     expect(document.activeElement).toBe(select);
     fireEvent.change(select, { target: { value: QUESTION_ID } });
     fireEvent.click(within(picker).getByRole('button', { name: 'Insert mention' }));
@@ -1287,14 +1287,14 @@ describe('Mentioning study nodes in a note (BIB-58)', () => {
 
   it('asks to choose a node before inserting, and Escape closes the picker', async () => {
     await openNote(doc('See '));
-    fireEvent.click(screen.getByRole('button', { name: 'Mention item…' }));
-    const picker = await screen.findByRole('form', { name: 'Mention an item' });
-    await within(picker).findByLabelText('Item');
+    fireEvent.click(screen.getByRole('button', { name: 'Mention node…' }));
+    const picker = await screen.findByRole('form', { name: 'Mention a node' });
+    await within(picker).findByLabelText('Node');
     fireEvent.click(within(picker).getByRole('button', { name: 'Insert mention' }));
-    expect(textOf(within(picker).getByRole('alert'))).toBe('Choose an item to mention.');
-    fireEvent.keyDown(within(picker).getByLabelText('Item'), { key: 'Escape' });
-    expect(screen.queryByRole('form', { name: 'Mention an item' })).toBeNull();
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mention item…' }));
+    expect(textOf(within(picker).getByRole('alert'))).toBe('Choose a node to mention.');
+    fireEvent.keyDown(within(picker).getByLabelText('Node'), { key: 'Escape' });
+    expect(screen.queryByRole('form', { name: 'Mention a node' })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Mention node…' }));
   });
 
   it('says when a mentioned node was deleted, and a refused mention keeps the draft', async () => {
@@ -1302,14 +1302,14 @@ describe('Mentioning study nodes in a note (BIB-58)', () => {
       `PATCH ${NOTE}`,
       jsonResponse(422, {
         code: 'NOTE_MENTION_INVALID',
-        message: 'An item mentioned in this note is not part of this study',
+        message: 'A node mentioned in this note is not part of this study',
         retryable: false,
         correlationId: 'c',
       }),
     );
     const editor = await openNote(mentioned('See '), { deletedMentionNodeIds: [QUESTION_ID] });
     expect(
-      screen.getByText('This note mentions an item deleted since: What is conscience?.'),
+      screen.getByText('This note mentions a node deleted since: What is conscience?.'),
     ).toBeTruthy();
     typeText(editor, 'Changed');
     await waitFor(() => expect(textOf(saveStatus())).toBe(INVALID_COPY.mention), {
@@ -1349,7 +1349,7 @@ describe('Mentioning study nodes in a note (BIB-58)', () => {
       `/studies/${STUDY_ID}?node=${QUESTION_ID}`,
     );
     expect(within(content).queryByRole('link', { name: /Gone one/ })).toBeNull();
-    expect(textOf(content)).toContain('Gone one (deleted item)');
+    expect(textOf(content)).toContain('Gone one (deleted node)');
   });
 });
 

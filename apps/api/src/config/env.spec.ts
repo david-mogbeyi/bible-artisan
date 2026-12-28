@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cursorSecret, httpAllowedOrigins, loadEnv } from './env';
+import { cursorSecret, httpAllowedOrigins, loadEnv, twoStepKey } from './env';
 
 describe('loadEnv', () => {
   it('splits CORS origins and applies defaults', () => {
@@ -141,6 +141,47 @@ describe('loadEnv: email OTP and session settings', () => {
     });
     expect(env.OTP_PROVIDER).toBe('stytch');
     expect(env.CORS_ALLOWED_ORIGINS).toEqual(['https://app.example.com']);
+  });
+
+  it('sends no emails by default, and needs a key, a sender and a safe link to send them', () => {
+    expect(loadEnv(base).EMAIL_PROVIDER).toBe('disabled');
+    expect(() => loadEnv({ ...base, EMAIL_PROVIDER: 'resend' })).toThrow(
+      /RESEND_API_KEY is required.*EMAIL_FROM is required/s,
+    );
+    const resend = {
+      ...base,
+      EMAIL_PROVIDER: 'resend',
+      RESEND_API_KEY: 'key-1',
+      EMAIL_FROM: 'app@example.test',
+    };
+    expect(loadEnv({ ...resend, WEB_APP_URL: 'https://app.example.test/' }).WEB_APP_URL).toBe(
+      'https://app.example.test',
+    );
+    const production = {
+      ...resend,
+      NODE_ENV: 'production',
+      OTP_PROVIDER: 'stytch',
+      STYTCH_PROJECT_ID: 'p',
+      STYTCH_SECRET: 's',
+    };
+    expect(() => loadEnv(production)).toThrow(/WEB_APP_URL: must be the https address/);
+  });
+
+  it('has a two-step key in production only when one is set, and then of 32 bytes', () => {
+    const production = {
+      ...base,
+      NODE_ENV: 'production',
+      OTP_PROVIDER: 'stytch',
+      STYTCH_PROJECT_ID: 'p',
+      STYTCH_SECRET: 's',
+    };
+    const key = Buffer.alloc(32, 7);
+    expect(twoStepKey(loadEnv(base))).toHaveLength(32);
+    expect(twoStepKey(loadEnv(production))).toBeNull();
+    expect(
+      twoStepKey(loadEnv({ ...production, TWO_STEP_KEY: key.toString('base64') })),
+    ).toStrictEqual(key);
+    expect(() => loadEnv({ ...base, TWO_STEP_KEY: 'c2hvcnQ=' })).toThrow(/TWO_STEP_KEY/);
   });
 
   it('allows non-Secure cookies only outside production', () => {

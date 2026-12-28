@@ -132,10 +132,11 @@ describe('study thread (BIB-55, BIB-32)', () => {
     john = await resolve('John 3:16');
   });
 
+  // Deletes the study with 10,000 events too, which can outlast the default 10 s on a slow runner.
   afterAll(async () => {
     await User.destroy({ where: { id: userIds } });
     await app.close();
-  });
+  }, 60_000);
 
   describe('POST /activity', () => {
     it('records three deliberate visits to one verse as three events with distinct origins and sequences, without a revision and without moving the study revisions', async () => {

@@ -26,7 +26,7 @@ export function Home() {
   );
 }
 
-/** The kinds of item a study moves through, standing either side of the greeting on a wide screen. */
+/** The kinds of node a study moves through, standing either side of the greeting on a wide screen. */
 const AROUND: { type: StudyNodeType; place: string }[] = [
   { type: 'question', place: 'left-[1%] top-8 w-36' },
   { type: 'scripture', place: 'left-[17%] bottom-0 w-32' },

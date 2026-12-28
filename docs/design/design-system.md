@@ -9,11 +9,11 @@ values themselves live in `apps/web/src/app/globals.css` (`@theme`); this page s
 ## Principles
 
 1. **The study is the illustration.** Everything around the scene stays quiet. Outside a study a block stands
-   for the reader's own item (Home's last passage, question and conclusion; what New study will open with)
-   or, round Home's greeting and on the sign-in page, for the kinds of item a study is made of. An item that
+   for the reader's own node (Home's last passage, question and conclusion; what New study will open with)
+   or, round Home's greeting and on the sign-in page, for the kinds of node a study is made of. A node that
    does not exist yet is faint and says so.
 2. **Space and hairlines before boxes.** Content sits straight on the page. A box is for something that is one
-   thing among others (a study, an item, a record) or that opens over the page, and never holds another box
+   thing among others (a study, a node, a record) or that opens over the page, and never holds another box
    just to group it. Only controls and things that float have a shadow.
 3. **Ink means "do this", grey means "here".** The primary action is black, with one per panel. The current
    place, tab or option is on grey, in ink and a little bolder.
@@ -23,21 +23,21 @@ values themselves live in `apps/web/src/app/globals.css` (`@theme`); this page s
 
 ## Colour
 
-| Token                             | Use                                                      |
-| --------------------------------- | -------------------------------------------------------- |
-| `canvas`, `surface`, `raise`      | the page, boxes on it, buttons and fields: all white     |
-| `sheet`, `subtle`                 | the sidebar and inset groups, tags and hover             |
-| `line`                            | separators and boxes (decorative)                        |
-| `edge`                            | a control that its words or icon already show            |
-| `line-strong`                     | the edge of an empty field or tick box (at least 3:1)    |
-| `ink`, `muted`                    | text, secondary text                                     |
-| `accent`, `accent-hover`          | primary action (under white text) and the current step   |
-| `current`, `accent-soft`          | a chosen thing that keeps its ink text                   |
-| `link`                            | links inside the reader's own notes, nothing else        |
-| `danger`, `danger-soft`           | errors, deleting, and relationships that disagree        |
-| `focus`                           | the focus ring, 3px, nothing else                        |
-| `verse`, `note`                   | Scripture's paper, the reader's own words                |
-| `node-<type>`, `node-<type>-soft` | an item type in lists and tags, beside its icon and name |
+| Token                             | Use                                                     |
+| --------------------------------- | ------------------------------------------------------- |
+| `canvas`, `surface`, `raise`      | the page, boxes on it, buttons and fields: all white    |
+| `sheet`, `subtle`                 | the sidebar and inset groups, tags and hover            |
+| `line`                            | separators and boxes (decorative)                       |
+| `edge`                            | a control that its words or icon already show           |
+| `line-strong`                     | the edge of an empty field or tick box (at least 3:1)   |
+| `ink`, `muted`                    | text, secondary text                                    |
+| `accent`, `accent-hover`          | primary action (under white text) and the current step  |
+| `current`, `accent-soft`          | a chosen thing that keeps its ink text                  |
+| `link`                            | links inside the reader's own notes, nothing else       |
+| `danger`, `danger-soft`           | errors, deleting, and relationships that disagree       |
+| `focus`                           | the focus ring, 3px, nothing else                       |
+| `verse`, `note`                   | Scripture's paper, the reader's own words               |
+| `node-<type>`, `node-<type>-soft` | a node type in lists and tags, beside its icon and name |
 
 Text keeps 4.5:1 on whatever is behind it, and the edge of an empty field 3:1. `contrast-tokens.test.ts` checks the
 pairs in use; a new pair is added there.
@@ -55,7 +55,7 @@ size and grey rather than bold. No all-caps labels. Literata only for Scripture,
 sidebar), `search-field` (a field with a magnifier), `settings-section` (what it is, beside what you can do), `pick` (a radio button with its picture),
 `scene-float` (a small panel over the scene), `card`, `panel` (a card with padding), `well` (an inset group), `tag`,
 `chip`, `verse-card`, `note-card`, `workspace-tab`, `section-label`, `page` (the column of every page but the
-study). `StillBlock` with `scene-ground` and `still-label` draws an item outside the canvas, and
+study). `StillBlock` with `scene-ground` and `still-label` draws a node outside the canvas, and
 `StudyCard` a study in a list, with a folder that keeps its colour everywhere. Icons are lucide, 16px beside text (18px in the sidebar),
 hidden from screen readers when the words are there.
 
@@ -69,16 +69,16 @@ books out in columns by testament. `select-numbers` lays chapters and verses out
 ## The scene
 
 - `apps/web/src/lib/scene.ts` holds the geometry: the block, the angled grid (130 by 75) and how a wire runs.
-  `apps/web/src/lib/graph-view.ts` places new items. Both are plain functions with unit tests.
+  `apps/web/src/lib/graph-view.ts` places new nodes. Both are plain functions with unit tests.
 - Pictures are 3D models made from code in `scripts/scene-art` and rendered to `apps/web/public/scene`, so
   they are ours and all lit the same way. To add one, add a model, run `node scripts/scene-art/render.mjs`,
   and add its name to `NODE_PICTURES` with a migration for the CHECK.
-- An item's label is always in front of the picture below it.
-- Item types differ by block colour, block height, picture and written name.
+- A node's label is always in front of the picture below it.
+- Node types differ by block colour, block height, picture and written name.
 
 ## Motion
 
-Motion shows what changed: a new block drops in, dots run along the selected item's wires twice, the camera
+Motion shows what changed: a new block drops in, dots run along the selected node's wires twice, the camera
 glides to the chosen step. Nothing loops. With reduced motion the camera jumps and nothing else moves.
 
 ## Layout
@@ -96,6 +96,6 @@ Nothing scrolls sideways at 320px or at 200% text.
 
 ## Words
 
-Plain and short. The user has "items", "relationships", "steps" and "studies"; "node", "edge" and "graph
+Plain and short. The user has "nodes", "relationships", "steps" and "studies"; "item", "edge" and "graph
 snapshot" stay in the code. A button says what happens, and says the same word when it is done. Errors say
 what was not done and what to do next.

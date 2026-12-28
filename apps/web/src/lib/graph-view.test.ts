@@ -30,7 +30,7 @@ function node(
     id: id(n),
     type,
     origin: type === 'scripture' ? 'scripture' : type === 'source' ? 'external' : 'user',
-    label: `Item ${n}`,
+    label: `Node ${n}`,
     status: type === 'question' ? 'open' : null,
     observationKind: null,
     referenceId: null,
@@ -230,9 +230,9 @@ describe('visibility', () => {
     const view = visibility(g, { hiddenTypes: new Set(['source', 'scripture']), focus: null });
     expect([...view.visible].sort()).toStrictEqual([id(1), id(3), id(4), id(5)]);
     expect(toFlowEdges(g, view.visible).map((e) => e.id)).toStrictEqual([id(503), id(504)]);
-    expect(visibilityText(6, view, false)).toBe('Showing 4 of 6 items · 2 hidden by filters');
+    expect(visibilityText(6, view, false)).toBe('Showing 4 of 6 nodes · 2 hidden by filters');
     expect(visibilityText(6, visibility(g, { hiddenTypes: NONE, focus: null }), false)).toBe(
-      'Showing 6 of 6 items',
+      'Showing 6 of 6 nodes',
     );
   });
 
@@ -244,7 +244,7 @@ describe('visibility', () => {
       nearby: 1,
     });
     expect(visibilityText(6, two, true)).toBe(
-      'Showing 4 of 6 items · 2 hidden by focus · 1 more nearby',
+      'Showing 4 of 6 nodes · 2 hidden by focus · 1 more nearby',
     );
     const three = visibility(g, { hiddenTypes: NONE, focus: { nodeId: id(1), depth: 3 } });
     expect([...three.visible].sort()).toStrictEqual([id(1), id(2), id(3), id(4), id(6)]);
@@ -432,8 +432,8 @@ describe('branch view options (BIB-60)', () => {
   it('shows only one branch (root and members), intersected with type filters and focus, and counts the rest', () => {
     const solo = visibility(g, { hiddenTypes: NONE, focus: null, soloBranchId: B });
     expect(sorted(solo.visible)).toStrictEqual([id(2), id(5), id(6)]);
-    expect(visibilityText(7, solo, false, 'Branch: Question: Item 2')).toBe(
-      'Showing 3 of 7 items · 4 outside Branch: Question: Item 2',
+    expect(visibilityText(7, solo, false, 'Branch: Question: Node 2')).toBe(
+      'Showing 3 of 7 nodes · 4 outside Branch: Question: Node 2',
     );
     const filtered = visibility(g, {
       hiddenTypes: new Set(['source']),
@@ -460,7 +460,7 @@ describe('branch view options (BIB-60)', () => {
     // 5 is shared with open B, 2 roots B: both stay. 3 and 4 hide.
     expect(sorted(one.visible)).toStrictEqual([id(1), id(2), id(5), id(6), id(7)]);
     expect(one.collapsedByRoot).toStrictEqual(new Map([[id(1), 2]]));
-    expect(visibilityText(7, one, false)).toBe('Showing 5 of 7 items · 2 in collapsed branches');
+    expect(visibilityText(7, one, false)).toBe('Showing 5 of 7 nodes · 2 in collapsed branches');
 
     const both = visibility(g, { hiddenTypes: NONE, focus: null, collapsedBranchIds: [A, B] });
     // 5 is now in two collapsed branches: hidden, and counted on both roots. Roots 1 and 2 stay.
@@ -479,7 +479,7 @@ describe('branch view options (BIB-60)', () => {
     expect(data.get(id(1))?.hiddenCount).toBe(3);
     const positions = Object.fromEntries(g.nodes.map((n, i) => [n.id, { x: i * 300, y: 0 }]));
     const [root] = toFlowNodes(g.nodes, data, positions, both.visible, new Set(), false);
-    expect(root?.ariaLabel).toBe('Question: Item 1, Open, 3 hidden');
+    expect(root?.ariaLabel).toBe('Question: Node 1, Open, 3 hidden');
   });
 
   it('places an unpositioned member near its oldest branch root, deterministically', () => {

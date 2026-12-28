@@ -31,7 +31,7 @@ export const WORKSPACE_TAB_LABELS: Record<WorkspaceTab, string> = {
   step: 'Step',
   read: 'Read',
   notes: 'Notes',
-  items: 'Items',
+  items: 'Nodes',
   summary: 'Summary',
   thread: 'Thread',
   study: 'Details',
@@ -42,7 +42,7 @@ const TAB_ABOUT: Record<WorkspaceTab, { icon: LucideIcon; title: string }> = {
   step: { icon: Footprints, title: 'The step you are on, and what it changed' },
   read: { icon: BookOpen, title: 'Read the Bible beside your study' },
   notes: { icon: NotebookPen, title: 'Write and find your notes' },
-  items: { icon: LayoutList, title: 'Every item in the study: add, open and edit' },
+  items: { icon: LayoutList, title: 'Every node in the study: add, open and edit' },
   summary: { icon: Sparkles, title: 'A summary of where the study stands' },
   thread: { icon: History, title: 'Everything that happened, newest first' },
   study: { icon: Info, title: 'Title, tags, export, archive and delete' },
@@ -220,8 +220,8 @@ export function WorkspacePanel({
 }
 
 /**
- * An item's detail lives on the Items tab. When a selection asks for that detail to take focus (List
- * View's Open, a link, the step panel's Open), switch to Items in the same update, so the detail is
+ * A node's detail lives on the Nodes tab. When a selection asks for that detail to take focus (List
+ * View's Open, a link, the step panel's Open), switch to Nodes in the same update, so the detail is
  * visible before its heading is focused. Renders nothing.
  */
 export function FollowNodeDetail({ onOpen }: { onOpen: () => void }) {

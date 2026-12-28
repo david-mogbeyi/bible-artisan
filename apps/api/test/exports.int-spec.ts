@@ -457,7 +457,11 @@ describe('study and account exports (BIB-47, BIB-48)', () => {
       id: alice.user.id,
       email: alice.user.normalizedEmail,
       displayName: null,
-      timezone: 'UTC',
+      timezone: null,
+      readingSize: 'standard',
+      defaultEditionId: null,
+      signInEmails: true,
+      reminderEmails: false,
       createdAt: anyTime,
     });
     const aliceStudies = await Study.findAll({ where: { ownerId: alice.user.id } });

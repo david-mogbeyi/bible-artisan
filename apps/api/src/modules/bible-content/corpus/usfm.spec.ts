@@ -255,6 +255,32 @@ describe('parseUsfmBook superscriptions (synthetic input)', () => {
   });
 });
 
+describe('parseUsfmBook with what one release does its own way (synthetic input)', () => {
+  const wrap = (body: string): string => `\\id TST\n\\toc2 Test\n\\toc3 Tst\n\\c 1\n\\p\n${body}`;
+
+  it('takes another marker for a superscription only when the release says so', () => {
+    const source = wrap('\\qc a\n\\q1\n\\v 1 b');
+    expect(() => parseUsfmBook(source)).toThrow(UsfmFormatError);
+    const book = parseUsfmBook(source, { superscriptionMarkers: ['d', 'qc'] });
+    expect(book.superscriptions).toStrictEqual([{ chapter: 1, beforeVerse: 1, text: 'a' }]);
+    expect(book.verses).toStrictEqual([{ chapter: 1, verse: 1, text: 'b' }]);
+  });
+
+  it('ends a verse with the closing line of its book only when the release says which verse', () => {
+    const source = wrap('\\v 1 a\n\\v 2 b  \n\\d c\n');
+    expect(() => parseUsfmBook(source)).toThrow(UsfmFormatError);
+    expect(() => parseUsfmBook(source, { closingLineOf: '1:1' })).toThrow(UsfmFormatError);
+    const book = parseUsfmBook(source, { closingLineOf: '1:2' });
+    expect(book.verses.map((v) => v.text)).toStrictEqual(['a', 'b c']);
+    expect(book.superscriptions).toStrictEqual([]);
+  });
+
+  it('keeps supplied words, joined to the punctuation after them', () => {
+    const [verse] = parseUsfmBook(wrap('\\v 1 a \\add b c\\add*, d')).verses;
+    expect(verse?.text).toBe('a b c, d');
+  });
+});
+
 describe('collapseAsciiWhitespace', () => {
   it('collapses ASCII whitespace runs and trims, keeping U+00A0', () => {
     expect(collapseAsciiWhitespace(' a \n\t b  ')).toBe('a b ');

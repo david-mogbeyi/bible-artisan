@@ -36,3 +36,22 @@ describe('displayText: conclusion_updated', () => {
     );
   });
 });
+
+describe('displayText: a node changed into another type', () => {
+  const made = (type: string, payload: Record<string, unknown>) =>
+    displayText({ type, payload, target: conclusion, origin: null, branch: null });
+
+  it('says what the new node was, and whether the original was kept', () => {
+    expect(made('conclusion_created', { convertedFromType: 'thought', originalKept: false })).toBe(
+      'Changed a thought into the conclusion “Conscience is a witness”',
+    );
+    expect(
+      made('scripture_added_to_graph', {
+        convertedFromType: 'observation',
+        originalKept: true,
+        referenceLabel: 'Romans 9:1',
+      }),
+    ).toBe('Made Romans 9:1 from an observation');
+    expect(made('conclusion_created', {})).toBe('Drafted the conclusion “Conscience is a witness”');
+  });
+});

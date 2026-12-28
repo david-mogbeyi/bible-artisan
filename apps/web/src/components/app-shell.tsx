@@ -193,7 +193,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
             className="mb-1 text-muted min-[1240px]:truncate min-[1240px]:px-2.5 min-[1240px]:text-[13px]"
             title={me.email}
           >
-            {me.email}
+            {me.displayName ?? me.email}
           </p>
           <SignOut accountId={me.id} />
         </div>
@@ -208,7 +208,9 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
             </ul>
             <NewStudyLink />
             <div className="border-t border-line pt-3">
-              <p className="px-2.5 pb-1 text-[13px] break-words text-muted">{me.email}</p>
+              <p className="px-2.5 pb-1 text-[13px] break-words text-muted">
+                {me.displayName ?? me.email}
+              </p>
               <SignOut accountId={me.id} />
             </div>
           </nav>

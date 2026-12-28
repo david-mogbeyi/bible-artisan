@@ -32,8 +32,18 @@ export interface SearchRequest {
 
 export const TRANSLATIONS_QUERY_KEY = ['bible', 'translations'] as const;
 
-export function fetchTranslations(): Promise<BibleTranslationsResponse> {
-  return apiFetch('/bible/translations', bibleTranslationsResponseSchema);
+let preferredEditionId: string | null = null;
+
+/** The translation chosen in Settings, which `fetchTranslations` then lists first. */
+export function preferTranslation(editionId: string | null): void {
+  preferredEditionId = editionId;
+}
+
+/** Every translation. The first is the one to open with when nothing else decides it. */
+export async function fetchTranslations(): Promise<BibleTranslationsResponse> {
+  const { translations } = await apiFetch('/bible/translations', bibleTranslationsResponseSchema);
+  const preferred = translations.filter((t) => t.id === preferredEditionId);
+  return { translations: [...preferred, ...translations.filter((t) => !preferred.includes(t))] };
 }
 
 export function passageQueryKey(referenceId: string) {

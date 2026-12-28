@@ -39,7 +39,7 @@ export const NOTES_COPY = {
   createConflict:
     'This study changed somewhere else, so the note was not created. Reload, then try again.',
   createUnknown: "Couldn't confirm the note was created. Retry won't create it twice.",
-  createTarget: "That item isn't part of this study any more. Reload the study.",
+  createTarget: "That node isn't part of this study any more. Reload the study.",
   createLimit: 'This study has the most notes it can hold. Move some to the note trash first.',
   restoreLimit:
     'This study has the most notes it can hold, so the note stays in the trash. Move another note to the note trash first.',

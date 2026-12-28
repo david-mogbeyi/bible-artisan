@@ -3,6 +3,7 @@
 import {
   type Annotation,
   type BiblePassageResponse,
+  type ConvertNodeResponse,
   type EdgeType,
   type GraphResponse,
   MAX_QUESTION_LENGTH,
@@ -25,6 +26,7 @@ import {
   highlightRanges,
   useChapterHighlights,
 } from '@/components/bible/study-highlights';
+import { ChangeTypeButton, convertedText, useNodeConverted } from '@/components/nodes/change-type';
 import { ProblemLine } from '@/components/nodes/relationship-controls';
 import { addProblemText, useAddNode } from '@/lib/add-node';
 import { createEdge, edgeSentence, invalidateEdgeChange } from '@/lib/edges';
@@ -60,7 +62,7 @@ export const STEP_COPY = {
   notLinked:
     'The question was added, but it could not be linked to this step. You can connect them from the scene.',
   pictureFailed: "The picture wasn't changed. Try again.",
-  loadFailed: "Couldn't load this item.",
+  loadFailed: "Couldn't load this node.",
 } as const;
 
 /** A passage longer than this many verses is cut short here; the reader has all of it. */
@@ -100,6 +102,10 @@ export function StepPanel({
   });
   const editable = study.lifecycle === 'active';
   const panel = useRef<HTMLElement>(null);
+  const refreshConverted = useNodeConverted(study.id);
+  /** What "Change to…" did, shown while the node it made is the current one. */
+  const [changed, setChanged] = useState<{ nodeId: string; text: string } | null>(null);
+  const changedText = changed && changed.nodeId === step?.nodeId ? changed.text : null;
   const go = (to: number) => {
     const target = steps[to];
     if (target) store.getState().goToStep(target.id, target.nodeId);
@@ -115,9 +121,10 @@ export function StepPanel({
       >
         <p role="status" className="sr-only">
           {step
-            ? `Step ${index + 1} of ${steps.length}: ${stepName(step)}, ${step.node.label}`
+            ? `${changedText ? `${changedText} ` : ''}Step ${index + 1} of ${steps.length}: ${stepName(step)}, ${step.node.label}`
             : ''}
         </p>
+        {changedText ? <p className="text-sm break-words">{changedText}</p> : null}
         {step ? (
           <>
             <StepContent
@@ -132,6 +139,15 @@ export function StepPanel({
               onRead={onRead}
               onOpenItem={onOpenItem}
               onOpenNote={onOpenNote}
+              onConverted={(result, label) => {
+                setChanged({
+                  nodeId: result.id,
+                  text: convertedText(result, label, graph.data?.nodes ?? []),
+                });
+                panel.current?.focus();
+                store.getState().select([result.id], 'graph');
+                refreshConverted(result);
+              }}
             />
             <div className="flex gap-2.5">
               <button
@@ -195,6 +211,7 @@ function StepContent({
   onRead,
   onOpenItem,
   onOpenNote,
+  onConverted,
 }: {
   study: StudyResponse;
   graph: GraphResponse | null;
@@ -206,7 +223,9 @@ function StepContent({
   onRead: (referenceId: string) => void;
   onOpenItem: (nodeId: string) => void;
   onOpenNote: (noteId: string) => void;
+  onConverted: (result: ConvertNodeResponse, label: string) => void;
 }) {
+  const queryClient = useQueryClient();
   const { node } = step;
   const detail = useQuery({
     queryKey: nodeQueryKey(study.id, node.id),
@@ -270,6 +289,19 @@ function StepContent({
           {editable ? 'Open and edit' : 'Open'}
           <span className="sr-only"> {node.label}</span>
         </button>
+        {editable && data ? (
+          <ChangeTypeButton
+            study={study}
+            node={data}
+            label={node.label}
+            onConverted={onConverted}
+            // Archived or trashed somewhere else: the refreshed study turns this panel read-only.
+            onLocked={() =>
+              void queryClient.invalidateQueries({ queryKey: studyQueryKey(study.id), exact: true })
+            }
+            refetch={() => detail.refetch()}
+          />
+        ) : null}
       </div>
       {node.type === 'scripture' && editable && graph ? (
         <PictureChooser studyId={study.id} node={node} graph={graph} />

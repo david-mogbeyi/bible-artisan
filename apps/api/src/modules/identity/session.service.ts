@@ -26,11 +26,19 @@ export class SessionService {
     userId: string,
     transaction: Transaction,
     now: Date = new Date(),
+    deviceLabel: string | null = null,
   ): Promise<{ token: string }> {
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(now.getTime() + SESSION_ABSOLUTE_TTL_MS);
     await AuthSession.create(
-      { userId, tokenHash: hashToken(token), createdAt: now, lastSeenAt: now, expiresAt },
+      {
+        userId,
+        tokenHash: hashToken(token),
+        createdAt: now,
+        lastSeenAt: now,
+        expiresAt,
+        deviceLabel,
+      },
       { transaction },
     );
     return { token };
@@ -70,6 +78,53 @@ export class SessionService {
       { revokedAt: now },
       { where: { userId, revokedAt: null }, transaction },
     );
+  }
+
+  /** Whether the user has ever signed in on a device of this name. */
+  async knowsDevice(
+    userId: string,
+    deviceLabel: string | null,
+    transaction: Transaction,
+  ): Promise<boolean> {
+    return (await AuthSession.count({ where: { userId, deviceLabel }, transaction })) > 0;
+  }
+
+  /** The user's live sessions, the most recently used first. */
+  async list(userId: string, now: Date = new Date()): Promise<AuthSession[]> {
+    return AuthSession.findAll({
+      where: {
+        userId,
+        revokedAt: null,
+        expiresAt: { [Op.gt]: now },
+        lastSeenAt: { [Op.gt]: new Date(now.getTime() - SESSION_IDLE_TTL_MS) },
+      },
+      order: [
+        ['lastSeenAt', 'DESC'],
+        ['id', 'ASC'],
+      ],
+    });
+  }
+
+  /** Revokes every live session of the user but `keepSessionId`: the device asking stays in. */
+  async revokeOthers(
+    userId: string,
+    keepSessionId: string,
+    transaction?: Transaction,
+    now: Date = new Date(),
+  ): Promise<void> {
+    await AuthSession.update(
+      { revokedAt: now },
+      { where: { userId, revokedAt: null, id: { [Op.ne]: keepSessionId } }, transaction },
+    );
+  }
+
+  /** Revokes one of the user's own live sessions; false when they have no such session. */
+  async revokeOwned(userId: string, sessionId: string, now: Date = new Date()): Promise<boolean> {
+    const [revoked] = await AuthSession.update(
+      { revokedAt: now },
+      { where: { id: sessionId, userId, revokedAt: null } },
+    );
+    return revoked > 0;
   }
 
   /** Revokes the session for `token` if it exists and is not already revoked. */

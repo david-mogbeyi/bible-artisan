@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { type ReactNode, useEffect } from 'react';
 import { ApiError } from '@/lib/api-client';
 import { fetchMe, ME_QUERY_KEY } from '@/lib/auth';
+import { fetchPreferences, PREFERENCES_QUERY_KEY } from '@/lib/preferences';
 import { AppShell } from './app-shell';
 import { OfflineSync } from './offline-sync';
 
@@ -24,6 +25,15 @@ export function RequireAuth({ children }: { children: (me: MeResponse) => ReactN
     retry: (failureCount, error) => !isUnauthenticated(error) && failureCount < 1,
   });
 
+  // Asked for at the same time, and waited for: they decide which translation a page opens and
+  // how it shows times. If they can't be loaded, the page opens as if nothing had been chosen.
+  const preferences = useQuery({
+    queryKey: PREFERENCES_QUERY_KEY,
+    queryFn: fetchPreferences,
+    staleTime: Infinity,
+    retry: false,
+  });
+
   const unauthenticated = isUnauthenticated(me.error);
   useEffect(() => {
     if (!unauthenticated) return;
@@ -31,7 +41,7 @@ export function RequireAuth({ children }: { children: (me: MeResponse) => ReactN
     router.replace(`/sign-in?next=${encodeURIComponent(next)}`);
   }, [unauthenticated, router]);
 
-  if (me.data) {
+  if (me.data && !preferences.isPending) {
     return (
       <>
         <AppShell me={me.data}>{children(me.data)}</AppShell>

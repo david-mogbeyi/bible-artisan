@@ -31,6 +31,16 @@ export const passwordSignUpRequestSchema = z.object({
 
 export type PasswordSignUpRequest = z.infer<typeof passwordSignUpRequestSchema>;
 
+/**
+ * A code for two-step sign-in: six digits from an authenticator app, or a recovery code. Spaces,
+ * hyphens and case don't matter.
+ */
+export const twoStepCodeSchema = z
+  .string()
+  .trim()
+  .min(1, { message: 'Enter a code' })
+  .max(40, { message: "That's too long for a code" });
+
 /** Signing in only asks that something was typed: the length rule is for choosing a password. */
 export const passwordSignInRequestSchema = z.object({
   email: emailSchema,
@@ -40,6 +50,8 @@ export const passwordSignInRequestSchema = z.object({
     .max(PASSWORD_MAX_LENGTH, {
       message: `Use a password of at most ${PASSWORD_MAX_LENGTH} characters`,
     }),
+  /** Needed once two-step sign-in is on: without it the right password is 422 TWO_STEP_REQUIRED. */
+  code: twoStepCodeSchema.optional(),
 });
 
 export type PasswordSignInRequest = z.infer<typeof passwordSignInRequestSchema>;
@@ -74,11 +86,109 @@ export const passwordResetRequestSchema = z.object({
 
 export type PasswordResetRequest = z.infer<typeof passwordResetRequestSchema>;
 
+/** A password being checked, not chosen: only that something was typed. */
+const typedPasswordSchema = passwordSignInRequestSchema.shape.password;
+
+/** `PUT /me/password`. */
+export const changePasswordRequestSchema = z.object({
+  currentPassword: typedPasswordSchema,
+  newPassword: newPasswordSchema,
+});
+
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
+
+/** `POST /me/email/start`: a code for the new address. */
+export const startEmailChangeRequestSchema = z.object({
+  email: emailSchema,
+  password: typedPasswordSchema,
+});
+
+export type StartEmailChangeRequest = z.infer<typeof startEmailChangeRequestSchema>;
+
+/** `PUT /me/email`: the new address is the one the code was sent to. */
+export const changeEmailRequestSchema = z.object({
+  challengeId: z.uuid(),
+  code: otpCodeSchema,
+  password: typedPasswordSchema,
+});
+
+export type ChangeEmailRequest = z.infer<typeof changeEmailRequestSchema>;
+
+/** `POST /me/email/confirm`: a code sent to the account's own email. */
+export const confirmEmailRequestSchema = z.object({ challengeId: z.uuid(), code: otpCodeSchema });
+
+export type ConfirmEmailRequest = z.infer<typeof confirmEmailRequestSchema>;
+
+/** `POST /me/two-step/start`. */
+export const startTwoStepRequestSchema = z.object({ password: typedPasswordSchema });
+
+export type StartTwoStepRequest = z.infer<typeof startTwoStepRequestSchema>;
+
+/** What to give an authenticator app: `uri` as a QR code, or `secret` (base32) typed by hand. */
+export const startTwoStepResponseSchema = z.object({ secret: z.string(), uri: z.string() });
+
+export type StartTwoStepResponse = z.infer<typeof startTwoStepResponseSchema>;
+
+/** `PUT /me/two-step`: the first code from the app. */
+export const enableTwoStepRequestSchema = z.object({ code: twoStepCodeSchema });
+
+export type EnableTwoStepRequest = z.infer<typeof enableTwoStepRequestSchema>;
+
+/** `DELETE /me/two-step` and `POST /me/two-step/recovery-codes`. */
+export const twoStepProofRequestSchema = z.object({
+  password: typedPasswordSchema,
+  code: twoStepCodeSchema,
+});
+
+export type TwoStepProofRequest = z.infer<typeof twoStepProofRequestSchema>;
+
+export const RECOVERY_CODE_COUNT = 10;
+
+/** Single-use codes for signing in without the app. Only this answer ever holds them. */
+export const recoveryCodesResponseSchema = z.object({
+  recoveryCodes: z.array(z.string()).length(RECOVERY_CODE_COUNT),
+});
+
+export type RecoveryCodesResponse = z.infer<typeof recoveryCodesResponseSchema>;
+
+export const twoStepStatusSchema = z.object({
+  /** False where the server has no key to keep secrets with: it can't be turned on. */
+  available: z.boolean(),
+  enabled: z.boolean(),
+  recoveryCodesLeft: z.number().int().nonnegative(),
+});
+
+export type TwoStepStatus = z.infer<typeof twoStepStatusSchema>;
+
+/** One place the account is signed in. `label` is e.g. "Chrome on Mac"; null when unknown. */
+export const signedInDeviceSchema = z.object({
+  id: z.uuid(),
+  label: z.string().nullable(),
+  signedInAt: z.iso.datetime(),
+  lastSeenAt: z.iso.datetime(),
+  current: z.boolean(),
+});
+
+export type SignedInDevice = z.infer<typeof signedInDeviceSchema>;
+
+/** `GET /me/security`. */
+export const accountSecurityResponseSchema = z.object({
+  /** A code sent to the account's email has been entered at least once. Signing up does not ask. */
+  emailConfirmed: z.boolean(),
+  /** False for an account that signed in with emailed codes and never chose a password. */
+  hasPassword: z.boolean(),
+  twoStep: twoStepStatusSchema,
+  devices: z.array(signedInDeviceSchema),
+});
+
+export type AccountSecurityResponse = z.infer<typeof accountSecurityResponseSchema>;
+
 export const meResponseSchema = z.object({
   id: z.uuid(),
   email: z.string(),
   displayName: z.string().nullable(),
-  timezone: z.string(),
+  /** Null: the user chose none, and the browser's is used. */
+  timezone: z.string().nullable(),
 });
 
 export type MeResponse = z.infer<typeof meResponseSchema>;
@@ -92,4 +202,6 @@ export const AUTH_ERROR_CODES = {
   otpExpired: 'OTP_EXPIRED',
   otpAttemptsExhausted: 'OTP_ATTEMPTS_EXHAUSTED',
   rateLimited: 'RATE_LIMITED',
+  twoStepRequired: 'TWO_STEP_REQUIRED',
+  twoStepInvalid: 'TWO_STEP_INVALID',
 } as const;

@@ -236,7 +236,7 @@ describe('AI study insights (BIB-43, BIB-44, BIB-45)', () => {
           promptVersion: 'summary-prompt-v1',
           modelId: 'fake-model-1',
           contextManifestId: anyId,
-          focus: 'A study of 3 items',
+          focus: 'A study of 3 nodes',
           originalQuestionId: question,
           currentQuestionId: question,
           keyPassages: [],
@@ -253,7 +253,7 @@ describe('AI study insights (BIB-43, BIB-44, BIB-45)', () => {
           ],
           tentativeFindings: [
             item(
-              'These items may be connected.',
+              'These nodes may be connected.',
               'ai_synthesis',
               // Context order: questions, then conclusions, then other nodes.
               [
