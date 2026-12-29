@@ -8,6 +8,7 @@ import {
 } from '@bible-artisan/contracts';
 import { apiFetch, apiHref } from './api-client';
 import { clearOfflineQueue } from './offline-queue';
+import { collapseSidebar, sidebarCollapsed } from './sidebar';
 import { chooseTheme, storedTheme } from './theme';
 
 /**
@@ -62,8 +63,9 @@ export function deleteAccount(challengeId: string, code: string): Promise<Delete
  */
 export async function clearLocalAccountData(): Promise<void> {
   await clearOfflineQueue();
-  // Light or dark is this browser's, not the account's.
+  // Light or dark, and a collapsed sidebar, are this browser's, not the account's.
   const theme = storedTheme();
+  const collapsed = sidebarCollapsed();
   for (const storage of [() => window.localStorage, () => window.sessionStorage]) {
     try {
       storage().clear();
@@ -72,4 +74,5 @@ export async function clearLocalAccountData(): Promise<void> {
     }
   }
   if (theme !== 'light') chooseTheme(theme);
+  if (collapsed) collapseSidebar(true);
 }

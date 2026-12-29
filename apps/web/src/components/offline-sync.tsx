@@ -132,7 +132,7 @@ export function OfflineSync({ accountId }: { accountId: string }) {
     <section
       aria-label="Offline edits"
       // Beside the sidebar, never over it: Sign out is at its foot, and in the menu on a phone.
-      className="fixed inset-x-4 bottom-4 z-30 flex max-w-md flex-col gap-2 rounded border bg-canvas p-3 text-sm shadow sm:right-auto min-[900px]:left-[112px] min-[1240px]:left-[280px]"
+      className="fixed inset-x-4 bottom-4 z-30 flex max-w-md flex-col gap-2 rounded border bg-canvas p-3 text-sm shadow sm:right-auto min-[900px]:left-[calc(var(--shell-side-width)+1.25rem)]"
     >
       <div role="status" aria-live="polite" className="flex flex-col gap-1">
         {waiting > 0 ? <p>{OFFLINE_SYNC_COPY.waiting(waiting)}</p> : null}

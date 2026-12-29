@@ -96,7 +96,8 @@ A chapter is no wider than 48rem, to stay easy to read.
 From 900px the sidebar stands on the left with each place as an icon over its name, and the bar over the page
 holds search, what is being saved, and New study. The study fills the rest of the window edge to edge: the
 scene, and beside a hairline a side panel of tabs, each an icon over a word. From 1240px the sidebar is wide
-enough for the list of studies, which scrolls by itself. The account and Sign out are always at its foot.
+enough for the list of studies, which scrolls by itself; the button at the left of the bar collapses it to
+the places and back, and this browser remembers which. The account and Sign out are always at its foot.
 Below 900px the sidebar is a bar across the top with the places, New study and Sign out behind Menu, and
 everything stacks in one column.
 Nothing scrolls sideways at 320px or at 200% text.

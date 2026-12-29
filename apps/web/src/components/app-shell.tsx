@@ -11,6 +11,7 @@ import {
   House,
   Loader,
   Menu,
+  PanelLeft,
   Pencil,
   Plus,
   Search,
@@ -26,6 +27,7 @@ import { showItem } from '@/lib/show-item';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { studyNodeHref } from '@/lib/nodes';
 import { type SaveStatus, useSaveStatus } from '@/lib/save-status';
+import { collapseSidebar, useSidebarCollapsed } from '@/lib/sidebar';
 import { type LibraryRequest, libraryQueryKey, listStudies, studyHref } from '@/lib/studies';
 
 /**
@@ -55,7 +57,7 @@ const NAV = [
 
 /** The sidebar and the bar over the page; below it, one bar across the top. */
 const DESKTOP_QUERY = '(min-width: 900px)';
-/** From here on there is room for the list of studies beside the page. */
+/** From here on there is room for the list of studies beside the page, unless it was collapsed. */
 const SIDEBAR_QUERY = '(min-width: 1240px)';
 
 function useMedia(query: string): boolean {
@@ -70,7 +72,7 @@ function useMedia(query: string): boolean {
   );
 }
 
-function Wordmark() {
+function Wordmark({ full }: { full: boolean }) {
   return (
     <Link
       href="/"
@@ -79,7 +81,7 @@ function Wordmark() {
       {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
       <img src="/scene/cairn.webp" alt="" width={28} height={28} />
       {/* The mark stands for the name on the narrow sidebar. */}
-      <span className="min-[900px]:max-[1239px]:sr-only">Bible Artisan</span>
+      <span className={full ? undefined : 'min-[900px]:sr-only'}>Bible Artisan</span>
     </Link>
   );
 }
@@ -130,7 +132,7 @@ function SaveIndicator() {
 
 /**
  * The signed-in frame around every page (docs/design/design-system.md): a sidebar with the places, on
- * wide screens your studies, and Sign out; and over the page a bar with Bible search, whether work is
+ * wide screens your studies (unless collapsed to the places), and Sign out; and over the page a bar with Bible search, whether work is
  * saved, and New study. Below 900 px it is one bar across the top with the places behind Menu. Pages
  * keep their own <main>; the skip link jumps to it.
  */
@@ -142,10 +144,12 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
   const menuId = useId();
   const menuButton = useRef<HTMLButtonElement>(null);
   const desktop = useMedia(DESKTOP_QUERY);
-  const sidebar = useMedia(SIDEBAR_QUERY);
+  const roomy = useMedia(SIDEBAR_QUERY);
+  const collapsed = useSidebarCollapsed();
+  const full = roomy && !collapsed;
 
   return (
-    <div className="shell">
+    <div className="shell" data-sidebar={full ? 'full' : 'places'}>
       <a
         href="#main"
         className="sr-only z-50 rounded-control border border-line-strong bg-raise px-3 py-2 focus:not-sr-only focus:fixed focus:top-3 focus:left-3"
@@ -162,7 +166,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
         }}
       >
         <header className="shell-head">
-          <Wordmark />
+          <Wordmark full={full} />
           {desktop ? null : <SaveIndicator />}
           <button
             type="button"
@@ -187,12 +191,9 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
             </ul>
           </nav>
         </div>
-        {sidebar ? <StudiesSidebar pathname={pathname ?? ''} /> : null}
+        {full ? <StudiesSidebar pathname={pathname ?? ''} /> : null}
         <div className="shell-account pt-3 max-[899px]:hidden">
-          <p
-            className="mb-1 text-muted min-[1240px]:truncate min-[1240px]:px-2.5 min-[1240px]:text-[13px]"
-            title={me.email}
-          >
+          <p className="mb-1 text-muted" title={me.email}>
             {me.displayName ?? me.email}
           </p>
           <SignOut accountId={me.id} />
@@ -217,7 +218,7 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
         ) : null}
       </div>
       <div className="min-w-0 flex-1">
-        {desktop ? <TopBar /> : null}
+        {desktop ? <TopBar sidebar={roomy ? full : null} /> : null}
         {/* An open menu stays over the top of the page, so it closes once the keyboard is in the page.
           Not on a click, which would move the page from under the pointer. */}
         <div id="main" tabIndex={-1} onKeyUp={() => setOpenOn(null)} className="outline-none">
@@ -228,10 +229,26 @@ export function AppShell({ me, children }: { me: MeResponse; children: ReactNode
   );
 }
 
-/** Over every page: Bible search in the middle, saving and the one thing to start on the right. */
-function TopBar() {
+/**
+ * Over every page: Bible search in the middle, saving and the one thing to start on the right. On the
+ * left, where it stays put either way, what collapses the sidebar; `sidebar` is null where the window
+ * has room only for the places.
+ */
+function TopBar({ sidebar }: { sidebar: boolean | null }) {
   return (
     <div className="shell-top">
+      {sidebar === null ? null : (
+        <button
+          type="button"
+          className="btn btn-ghost btn-sm -ml-2 justify-self-start !px-2 text-muted hover:text-ink"
+          aria-label="Sidebar"
+          aria-expanded={sidebar}
+          title={sidebar ? 'Collapse sidebar' : 'Expand sidebar'}
+          onClick={() => collapseSidebar(sidebar)}
+        >
+          <PanelLeft aria-hidden="true" className="size-[18px]" />
+        </button>
+      )}
       <Link
         href="/bible"
         className="col-start-2 flex h-9 items-center gap-2 rounded-full border border-edge bg-raise px-3.5 text-muted no-underline shadow-(--shadow-control) transition-colors hover:bg-sheet hover:text-ink"
