@@ -1,6 +1,6 @@
 # ADR 0002: AI provider gate, consent and leased jobs
 
-- Status: accepted (provider terms review pending)
+- Status: accepted (provider terms reviewed and approved by the owner for local use, 2026-12-28)
 - Tickets: BIB-39 (jobs, context manifests, quotas), BIB-40 (provider terms, consent)
 - PRD: sections 16, 21 (FR-AI-001, FR-AI-012), 22 (NFR-PERF-006, NFR-PRIV-002), 24, 25, 29, 38
 
@@ -16,12 +16,13 @@
    region, deletion terms, and the cost per request at the configured model. Until that record
    exists, AI stays off in every deployment.
 
-   | Item                                     | Status                                                                                                                                                                               |
-   | ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | Training on submitted content prohibited | Required by product (2026-11-15). Anthropic Commercial Terms: "Anthropic may not train models on Customer Content from Services". Use the commercial API only, never a consumer plan |
-   | Retention / zero-retention eligibility   | to verify; do not promise zero retention                                                                                                                                             |
-   | Processing region                        | to verify                                                                                                                                                                            |
-   | Cost                                     | Sonnet 5.5: $2 / $10 per million input / output tokens; capped by `AI_MONTHLY_SPEND_CAP_USD`                                                                                         |
+   | Item                                     | Status                                                                                                                                                                                                                                                                        |
+   | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | Training on submitted content prohibited | Required by product (2026-11-15). Anthropic Commercial Terms: "Anthropic may not train models on Customer Content from Services". Use the commercial API only, never a consumer plan                                                                                          |
+   | Retention / zero-retention eligibility   | Deleted within 30 days by default. Exceptions: flagged content up to 2 years, legal requirements. Zero retention needs an agreement with Anthropic; do not promise it ([policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data)) |
+   | Processing region                        | Any available region by default (`inference_geo` "global"); US-only costs 1.1x. "us" is the only storage region offered; the default is not stated outright ([docs](https://platform.claude.com/docs/en/build-with-claude/data-residency))                                    |
+   | Deletion                                 | Automatic, as above. No self-serve deletion of API content found                                                                                                                                                                                                              |
+   | Cost                                     | Sonnet 5.5: $2 / $10 per million input / output tokens; capped by `AI_MONTHLY_SPEND_CAP_USD`                                                                                                                                                                                  |
 
 3. **Consent is explicit, versioned and revocable.** `AI_CONSENT_VERSION` and `AI_CONSENT_COPY`
    live in `@bible-artisan/contracts`. `user.ai_enabled` can be true only with a recorded consent

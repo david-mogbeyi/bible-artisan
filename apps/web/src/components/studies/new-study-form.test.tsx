@@ -170,16 +170,49 @@ describe('NewStudyForm', () => {
     expect(stale()).toStrictEqual([true, true]);
   });
 
-  it('explains the start rule inline and sends nothing when there is no question or passage', async () => {
+  it('creates a study from only a title', async () => {
+    createReplies.push(jsonResponse(201, { ...CREATED, questionNodeId: null, branchId: null }));
+    await renderForm();
+    type(/^Title/, '  Only a title  ');
+    fireEvent.click(createButton());
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/studies/${STUDY_ID}`));
+    expect(createCalls()).toStrictEqual([
+      { body: { blank: true, title: 'Only a title' }, key: expect.stringMatching(UUID) },
+    ]);
+  });
+
+  it('retries a title-only study with the same body and key', async () => {
+    createReplies.push(new TypeError('Failed to fetch'), jsonResponse(201, CREATED));
     await renderForm();
     type(/^Title/, 'Only a title');
     fireEvent.click(createButton());
     const alert = await screen.findByRole('alert');
-    expect(alert.textContent).toContain(START_RULE);
-    await waitFor(() => expect(document.activeElement).toBe(alert.parentElement));
-    expect((field(/^Title/) as HTMLInputElement).value).toBe('Only a title');
+    fireEvent.click(within(alert).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(push).toHaveBeenCalledWith(`/studies/${STUDY_ID}`));
+    const [first, retried] = createCalls();
+    expect(first?.body).toStrictEqual({ blank: true, title: 'Only a title' });
+    expect(retried).toStrictEqual(first);
+  });
+
+  it('explains the start rule at the question and passage when everything is empty', async () => {
+    await renderForm();
+    type(/^Title/, '   ');
+    fireEvent.click(createButton());
+    const message = await screen.findByText(START_RULE);
+    for (const name of [/^Question/, /^Passage$/]) {
+      expect(field(name).getAttribute('aria-invalid')).toBe('true');
+      expect(field(name).getAttribute('aria-describedby')?.split(' ')).toContain(message.id);
+    }
+    expect(document.activeElement).toBe(field(/^Question/));
+    expect(screen.queryByRole('alert')).toBeNull();
     expect(createCalls()).toStrictEqual([]);
     await expectNoA11yViolations(document.body);
+
+    // Any one of the three is enough, so the message goes as soon as one is given.
+    type(/^Title/, 'Only a title');
+    expect(screen.queryByText(START_RULE)).toBeNull();
+    expect(field(/^Question/).getAttribute('aria-invalid')).toBeNull();
+    expect(field(/^Passage$/).getAttribute('aria-invalid')).toBeNull();
   });
 
   it('offers the candidate books for an ambiguous passage and resolves the one picked', async () => {

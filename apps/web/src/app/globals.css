@@ -165,11 +165,16 @@
      isn't sticky (200% text on a phone). */
   scroll-padding-top: calc(var(--shell-header-height) + var(--workspace-tabs-height, 0px) + 8px);
   --shell-header-height: 3.5rem;
+  /* From 900 px: only the places, or with the studies. */
+  --shell-side-width: 92px;
   /* Drawn marks can't read a token, so their colours are written out, here and under dark. */
   --select-arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%235b5b63' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 6 4 4 4-4'/%3E%3C/svg%3E");
   --select-arrow-open: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%232f2f35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 10 4-4 4 4'/%3E%3C/svg%3E");
   --select-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%232f2f35' stroke-width='2.25' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m3.5 8.5 3 3 6-7'/%3E%3C/svg%3E");
   --check-tick: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m4 8.5 2.75 2.75L12 5.5'/%3E%3C/svg%3E");
+}
+:root:has(.shell[data-sidebar='full']) {
+  --shell-side-width: 248px;
 }
 body {
   background: var(--color-canvas);
@@ -696,7 +701,8 @@ body {
   }
 
   /* The frame. On a phone, a bar across the top. From 900 px a sidebar with the places (from 1240 px
-     wide enough for the list of studies), and a bar over the page for search, saving and New study. */
+     wide enough for the list of studies, unless collapsed: `data-sidebar`), and a bar over the page
+     for search, saving and New study. */
   .shell {
     display: flex;
     min-block-size: 100dvh;
@@ -765,7 +771,7 @@ body {
       flex-direction: column;
       flex-shrink: 0;
       block-size: 100dvh;
-      inline-size: 92px;
+      inline-size: var(--shell-side-width);
       overflow-y: auto;
       border-inline-end: 1px solid var(--color-line);
       padding: 0 0.625rem 0.75rem;
@@ -797,9 +803,9 @@ body {
       padding-inline: 1.25rem;
     }
   }
-  @media (min-width: 900px) and (max-width: 1239.98px) {
+  @media (min-width: 900px) {
     /* The address in a narrow column: broken anywhere, and cut after three lines. */
-    .shell-account p {
+    .shell[data-sidebar='places'] .shell-account p {
       display: -webkit-box;
       overflow: hidden;
       -webkit-box-orient: vertical;
@@ -810,20 +816,22 @@ body {
       text-align: center;
       overflow-wrap: anywhere;
     }
-    .shell-side .place {
+    .shell[data-sidebar='places'] .shell-side .place {
       flex-direction: column;
       gap: 0.25rem;
       padding: 0.5rem 0.25rem;
       font-size: 12px;
       text-align: center;
     }
-  }
-  @media (min-width: 1240px) {
-    .shell-side {
-      inline-size: 248px;
-    }
-    .shell-head {
+    .shell[data-sidebar='full'] .shell-head {
       justify-content: flex-start;
+    }
+    .shell[data-sidebar='full'] .shell-account p {
+      overflow: hidden;
+      padding-inline: 0.625rem;
+      font-size: 13px;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
     /* A long list scrolls by itself, so Sign out stays in sight. */
     .shell-studies {

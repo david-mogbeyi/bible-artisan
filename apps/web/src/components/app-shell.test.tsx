@@ -1,6 +1,7 @@
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { clearLocalAccountData } from '@/lib/exports';
 import { resetSaveStatus, trackWrite } from '@/lib/save-status';
 import { useShowItem } from '@/lib/show-item';
 import { expectNoA11yViolations } from '@/test/axe';
@@ -31,6 +32,7 @@ function stubWidth(wide: boolean) {
 
 let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(() => {
+  window.localStorage.clear();
   pathname = `/studies/${STUDY_ID}`;
   fetchMock = vi.fn((input: string) => {
     if (input.endsWith('/graph')) return Promise.resolve(jsonResponse(200, GRAPH));
@@ -102,6 +104,46 @@ describe('AppShell', () => {
     link.addEventListener('click', (event) => event.preventDefault(), { once: true });
     fireEvent.click(link, { metaKey: true });
     expect(show).toHaveBeenCalledTimes(2);
+  });
+
+  it('collapses to the places and back, and is the same the next time, also after signing out', async () => {
+    stubWidth(true);
+    const view = shell();
+    const studies = () => screen.queryByRole('complementary', { name: 'My studies' });
+    const toggle = () => screen.getByRole('button', { name: 'Sidebar' });
+    const state = () => [toggle().getAttribute('aria-expanded'), studies() !== null];
+    expect(state()).toStrictEqual(['true', true]);
+    toggle().focus();
+    fireEvent.click(toggle());
+    expect(state()).toStrictEqual(['false', false]);
+    expect(document.activeElement).toBe(toggle());
+    const main = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(main.getAllByRole('link').map((link) => link.textContent)).toStrictEqual([
+      'Home',
+      'Studies',
+      'Bible',
+      'Settings',
+    ]);
+    expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy();
+    await expectNoA11yViolations(document.body);
+
+    view.unmount();
+    await clearLocalAccountData();
+    shell();
+    expect(state()).toStrictEqual(['false', false]);
+    fireEvent.click(toggle());
+    expect(state()).toStrictEqual(['true', true]);
+  });
+
+  it('has nothing to collapse where there is only room for the places', () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(min-width: 900px)',
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+    shell();
+    expect(screen.getByRole('link', { name: 'Find a verse or a word' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sidebar' })).toBeNull();
   });
 
   it('asks for no list where there is no room for it, and keeps the places behind Menu', () => {

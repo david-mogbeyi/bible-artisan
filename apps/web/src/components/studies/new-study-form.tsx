@@ -23,7 +23,7 @@ import { fetchTranslations, resolveReference, TRANSLATIONS_QUERY_KEY } from '@/l
 import { useUnsavedWork } from '@/lib/save-status';
 import { createStudy, invalidateLibrary, studyHref } from '@/lib/studies';
 
-export const START_RULE = 'Add a question or a starting passage, or start a blank study.';
+export const START_RULE = 'Add a title, a question or a starting passage, or start a blank study.';
 export const BLANK_RULE =
   'A blank study has no question or starting passage. Clear them, or choose Create study.';
 export const OFFLINE =
@@ -122,11 +122,12 @@ export function NewStudyPage() {
 }
 
 /**
- * Starts a study from an optional title, question and starting passage, or an explicit Blank
- * Study (BIB-19). The passage is resolved inline through `POST /bible/resolve`, so only its
- * shared reference id is sent. Every input stays in the form whatever goes wrong, and only page
- * state holds the draft (nothing in the URL or browser storage). A retry of the same draft reuses
- * its Idempotency-Key, so it can never create a second study.
+ * Starts a study from any of a title, a question and a starting passage, or an explicit Blank
+ * Study (BIB-19). A title alone is sent as a titled Blank Study. The passage is resolved inline
+ * through `POST /bible/resolve`, so only its shared reference id is sent. Every input stays in the
+ * form whatever goes wrong, and only page state holds the draft (nothing in the URL or browser
+ * storage). A retry of the same draft reuses its Idempotency-Key, so it can never create a second
+ * study.
  */
 export function NewStudyForm() {
   const router = useRouter();
@@ -311,13 +312,15 @@ export function NewStudyForm() {
     if (q.length > MAX_QUESTION_LENGTH) errors.question = QUESTION_TOO_LONG;
     if (hasForbiddenUserTextCharacter(t)) errors.title = TITLE_BAD_CHARACTERS;
     if (hasForbiddenUserTextCharacter(q)) errors.question = QUESTION_BAD_CHARACTERS;
-    const rule = blank ? (q || p ? BLANK_RULE : null) : !q && !p ? START_RULE : null;
+    if (!blank && !t && !q && !p) errors.question = START_RULE;
+    const rule = blank && (q || p) ? BLANK_RULE : null;
     if (Object.keys(errors).length > 0 || rule) {
       showFieldErrors(errors, rule);
       return;
     }
     const titled = t ? { title: t } : {};
-    if (blank) {
+    // A title alone starts the study the blank button would: the API asks for that explicitly.
+    if (blank || (!q && !p)) {
       send({ blank: true, ...titled });
       return;
     }
@@ -355,6 +358,12 @@ export function NewStudyForm() {
 
   const describedBy = (...parts: (string | false)[]) =>
     parts.filter((part): part is string => Boolean(part)).join(' ') || undefined;
+  // Any one field satisfies the start rule, so it goes as soon as one is given. It is shown once,
+  // between the question and the passage, and describes both.
+  const startMissing =
+    fieldErrors.question === START_RULE && !(title.trim() || question.trim() || passageText.trim());
+  const questionMessage =
+    fieldErrors.question === START_RULE && !startMissing ? null : fieldErrors.question;
   const passageMessage =
     fieldErrors.passage ?? (passage.state === 'invalid' ? passage.message : null);
 
@@ -363,7 +372,7 @@ export function NewStudyForm() {
       <header>
         <h1>New study</h1>
         <p className="mt-1 text-muted">
-          Start from a passage, a question, or both. You can change the title later.
+          Start from a title, a question or a passage. You can change the title later.
         </p>
       </header>
 
@@ -423,10 +432,10 @@ export function NewStudyForm() {
               onChange={(e) => setQuestion(e.target.value)}
               rows={3}
               placeholder="What is conscience?"
-              aria-invalid={fieldErrors.question ? true : undefined}
+              aria-invalid={questionMessage ? true : undefined}
               aria-describedby={describedBy(
                 `${ids.question}-count`,
-                Boolean(fieldErrors.question) && `${ids.question}-error`,
+                Boolean(questionMessage) && `${ids.question}-error`,
               )}
               className="w-full"
             />
@@ -434,9 +443,9 @@ export function NewStudyForm() {
               {question.trim().length.toLocaleString('en-US')}/
               {MAX_QUESTION_LENGTH.toLocaleString('en-US')} characters
             </p>
-            {fieldErrors.question ? (
+            {questionMessage ? (
               <p id={`${ids.question}-error`} className="text-accent">
-                {fieldErrors.question}
+                {questionMessage}
               </p>
             ) : null}
           </div>
@@ -461,10 +470,11 @@ export function NewStudyForm() {
                   }}
                   placeholder="Rom 9:1"
                   autoComplete="off"
-                  aria-invalid={passageMessage ? true : undefined}
+                  aria-invalid={passageMessage || startMissing ? true : undefined}
                   aria-describedby={describedBy(
                     `${ids.passage}-status`,
                     Boolean(passageMessage) && `${ids.passage}-error`,
+                    startMissing && `${ids.question}-error`,
                   )}
                   className="w-full"
                 />
@@ -596,6 +606,6 @@ function serverFieldErrors(body: unknown): { fields: FieldErrors; rule: string |
     fields.question = copy(fieldErrors.question, QUESTION_BAD_CHARACTERS, QUESTION_TOO_LONG);
   }
   if (fieldErrors.startingReferenceId) fields.passage = PASSAGE_UNAVAILABLE;
-  const rule = fieldErrors._ ? START_RULE : fieldErrors.blank ? BLANK_RULE : null;
+  const rule = fieldErrors.blank ? BLANK_RULE : null;
   return Object.keys(fields).length > 0 || rule ? { fields, rule } : null;
 }
