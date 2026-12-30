@@ -937,6 +937,7 @@ describe('content-redacted operational logs', () => {
       privateNodeIds: [],
       journeyStepIds: [],
       lesson: [],
+      setAside: [],
       includedNoteIds: [],
     });
     await expectLogged(saved, { method: 'PUT', route, status: 200 });

@@ -32,6 +32,7 @@ export function defaultChoices(studyTitle: string): PublicationChoices {
     privateNodeIds: [],
     journeyStepIds: [],
     lesson: [],
+    setAside: [],
     includedNoteIds: [],
   };
 }

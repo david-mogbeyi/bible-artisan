@@ -86,6 +86,7 @@ const PUBLICATION: PublicationResponse = {
     }),
   ],
   lesson: [],
+  setAside: [],
   links: [],
   notes: [
     { id: NOTE, nodeId: Q, preview: 'See the commentary', included: false, mentionedNodeIds: [S] },
@@ -198,6 +199,7 @@ describe('PublishPage', () => {
           privateNodeIds: [C],
           journeyStepIds: [STEP_Q, STEP_S],
           lesson: [],
+          setAside: [],
           includedNoteIds: [NOTE],
         },
       ],

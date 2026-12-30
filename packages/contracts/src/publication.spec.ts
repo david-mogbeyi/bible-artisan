@@ -42,6 +42,7 @@ const choices = (values: Partial<PublicationChoices> = {}): PublicationChoices =
   privateNodeIds: [],
   journeyStepIds: [],
   lesson: [],
+  setAside: [],
   includedNoteIds: [],
   ...values,
 });
@@ -85,6 +86,15 @@ describe('publicationChoicesSchema', () => {
     expect(publicationChoicesSchema.safeParse(choices({ journeyStepIds: [ID, ID] })).success).toBe(
       false,
     );
+  });
+
+  it('keeps words for a step out of the lesson, once, and not for one in it', () => {
+    const aside = { stepId: ID, why: 'Kept' };
+    const accepts = (values: Partial<PublicationChoices>) =>
+      publicationChoicesSchema.safeParse(choices(values)).success;
+    expect(accepts({ journeyStepIds: [ID], setAside: [aside] })).toBe(true);
+    expect(accepts({ setAside: [aside, aside] })).toBe(false);
+    expect(accepts({ lesson: [{ stepId: ID, why: '' }], setAside: [aside] })).toBe(false);
   });
 
   it.each([

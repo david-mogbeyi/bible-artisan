@@ -101,6 +101,7 @@ export class PublicationService {
       const lessonIds = new Set(
         steps.filter((step) => step.setting === 'lesson').map((step) => step.id),
       );
+      const stepIds = new Set(steps.map((step) => step.id));
       const included = new Set(choices.includedNoteIds);
       return {
         studyId,
@@ -123,6 +124,10 @@ export class PublicationService {
           setting: step.setting,
         })),
         lesson: choices.lesson.filter((step) => lessonIds.has(step.stepId)),
+        // A lesson step can have become private with its family since it was saved.
+        setAside: [...choices.lesson, ...choices.setAside].filter(
+          ({ stepId, why }) => why !== '' && stepIds.has(stepId) && !lessonIds.has(stepId),
+        ),
         links: material.edges.map((edge) => ({ from: edge.sourceNodeId, to: edge.targetNodeId })),
         notes: material.notes.map((note) => ({
           id: note.id,

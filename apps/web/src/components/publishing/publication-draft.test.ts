@@ -48,6 +48,7 @@ const response = (over: Partial<PublicationResponse> = {}): PublicationResponse 
     step('s3', 'a', 'journey', 'Node a, changed'),
   ],
   lesson: [],
+  setAside: [],
   links: [],
   notes: [
     { id: 'note1', nodeId: 'a', preview: 'One', included: true, mentionedNodeIds: ['b', 'gone'] },
@@ -116,6 +117,7 @@ describe('the publishing choices', () => {
       privateNodeIds: ['a'],
       journeyStepIds: ['s3'],
       lesson: [],
+      setAside: [],
       includedNoteIds: ['note1', 'note2'],
     });
   });
@@ -165,6 +167,18 @@ describe('the lesson', () => {
     expect(toRequest(out, 3)).toMatchObject({
       privateNodeIds: ['b'],
       lesson: [{ stepId: 's1', why: '' }],
+      setAside: [{ stepId: 's2', why: 'It starts here.' }],
+    });
+    // Also once it was saved like that and read again.
+    const { lesson, setAside } = toRequest(out, 3);
+    const again = draftFrom(response({ steps: out.steps, lesson, setAside }), null);
+    expect(isChanged(again, out)).toBe(false);
+    expect(toRequest(setStep(again, 's2', 'lesson'), 3)).toMatchObject({
+      lesson: [
+        { stepId: 's1', why: '' },
+        { stepId: 's2', why: 'It starts here.' },
+      ],
+      setAside: [],
     });
     expect(toRequest(setStep(out, 's2', 'lesson'), 3).lesson).toStrictEqual([
       { stepId: 's1', why: '' },

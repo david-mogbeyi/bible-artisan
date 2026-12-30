@@ -85,7 +85,8 @@ Closing words        [ What to take away…                ]  (optional)
   If an included note mentions a node that isn't shared, the screen points it out, and readers see
   "another node" in its place. That is the one trace a left-out node can leave.
 - **Lesson steps** can be reordered, by dragging or with Move up and Move down buttons, and each can
-  carry a "Why this matters" note.
+  carry a "Why this matters" note. A step taken out of the lesson keeps its note, for the author only, in
+  case it goes back in.
 - **An out-of-order warning, not a block.** When two linked steps are in the opposite order to the journey,
   the screen says "Linked to step 7, which came first in your study". The author decides.
 - **Preview comes before every publish and update.** It shows the real reader page, made by the same server

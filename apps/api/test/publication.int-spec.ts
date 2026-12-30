@@ -207,6 +207,7 @@ describe('published studies (ADR 0004)', () => {
       privateNodeIds: [...new Set(ids('private').map((step) => step.nodeId))],
       journeyStepIds: ids('journey').map((step) => step.id),
       lesson: now.lesson,
+      setAside: now.setAside,
       includedNoteIds: now.notes.filter((note) => note.included).map((note) => note.id),
       ...values,
     });
@@ -486,6 +487,24 @@ describe('published studies (ADR 0004)', () => {
     });
   });
 
+  it('keeps the words of a step taken out of the lesson for the author, and from readers', async () => {
+    const studyId = await newStudy(alice);
+    await thought(studyId, 'First');
+    await thought(studyId, 'Second');
+    const [first, second] = (await publicationOf(studyId)).steps;
+    if (!first || !second) throw new Error('expected two steps');
+    const setAside = [{ stepId: second.id, why: 'SECRET words' }];
+    await save(studyId, {
+      journeyStepIds: [second.id],
+      lesson: [{ stepId: first.id, why: '' }],
+      setAside,
+    });
+    expect((await publicationOf(studyId)).setAside).toStrictEqual(setAside);
+    expect(JSON.stringify(await previewOf(studyId))).not.toContain('SECRET');
+    expect(JSON.stringify(await published(await publish(studyId)))).not.toContain('SECRET');
+    expect((await publicationOf(studyId)).setAside).toStrictEqual(setAside);
+  });
+
   it('keeps a node private through "Change to…", its undo, and a save in between', async () => {
     const studyId = await newStudy(alice);
     await thought(studyId, 'Shared');
@@ -694,6 +713,7 @@ describe('published studies (ADR 0004)', () => {
         },
       ],
       lesson: [],
+      setAside: [],
       links: [],
       notes: [],
     });
@@ -705,6 +725,7 @@ describe('published studies (ADR 0004)', () => {
       privateNodeIds: [],
       journeyStepIds: [],
       lesson: [],
+      setAside: [],
       includedNoteIds: [],
     };
     const key = randomUUID();
@@ -823,6 +844,7 @@ describe('published studies (ADR 0004)', () => {
       privateNodeIds: [],
       journeyStepIds: [],
       lesson: [],
+      setAside: [],
       includedNoteIds: [],
     };
     const attempts = (owner: Owner | null, id: string) =>

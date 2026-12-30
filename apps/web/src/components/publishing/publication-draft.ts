@@ -19,7 +19,8 @@ export interface PublicationDraft {
   steps: PublicationStep[];
   /**
    * The lesson's order, with each step's "Why this matters". A step taken out of the lesson stays
-   * here, so its words are there if it is put back: `lessonOf` is what is in it.
+   * here and is saved with its words, so they are there if it is put back: `lessonOf` is what is
+   * in it.
    */
   lesson: { stepId: string; why: string }[];
   links: PublicationResponse['links'];
@@ -37,7 +38,7 @@ export function draftFrom(
     introduction: response.introduction,
     closingWords: response.closingWords,
     steps: response.steps,
-    lesson: response.lesson,
+    lesson: [...response.lesson, ...response.setAside],
     links: response.links,
     includedNoteIds: response.notes.filter((note) => note.included).map((note) => note.id),
   };
@@ -192,6 +193,8 @@ export function toRequest(
   expectedRevision: number,
 ): SavePublicationRequest {
   const having = (setting: StepSetting) => draft.steps.filter((step) => step.setting === setting);
+  const lesson = lessonOf(draft).map(({ step, why }) => ({ stepId: step.id, why }));
+  const inLesson = new Set(lesson.map((entry) => entry.stepId));
   return {
     expectedRevision,
     title: draft.title,
@@ -200,7 +203,8 @@ export function toRequest(
     closingWords: draft.closingWords,
     privateNodeIds: [...new Set(having('private').map((step) => step.nodeId))],
     journeyStepIds: having('journey').map((step) => step.id),
-    lesson: lessonOf(draft).map(({ step, why }) => ({ stepId: step.id, why })),
+    lesson,
+    setAside: draft.lesson.filter(({ stepId, why }) => !inLesson.has(stepId) && why.trim() !== ''),
     includedNoteIds: draft.includedNoteIds,
   };
 }

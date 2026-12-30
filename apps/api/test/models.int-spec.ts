@@ -209,6 +209,7 @@ describe('Sequelize models against the real schema', () => {
       privateNodeIds: [],
       journeyStepIds: [],
       lesson: [],
+      setAside: [],
       includedNoteIds: [],
     };
     const code = async (create: Promise<unknown>) => {
@@ -251,6 +252,7 @@ describe('Sequelize models against the real schema', () => {
         steps: [],
         journey: [],
         lesson: [],
+        setAside: [],
       },
       snapshotSources: { nodes: [], links: [], steps: [] },
       publishedAt: new Date(),
