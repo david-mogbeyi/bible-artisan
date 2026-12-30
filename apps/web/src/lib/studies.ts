@@ -2,6 +2,8 @@ import {
   type CreateStudyRequest,
   type CreateStudyResponse,
   createStudyResponseSchema,
+  type DuplicateStudyResponse,
+  duplicateStudyResponseSchema,
   IDEMPOTENCY_KEY_HEADER,
   type LibraryState,
   type StudyLifecycleResponse,
@@ -37,6 +39,25 @@ export function createStudy(
     headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
     body: JSON.stringify(body),
   });
+}
+
+/**
+ * `POST /v1/studies/:id/duplicate`: a new active study with everything live in this one. A retry
+ * must reuse `idempotencyKey`, or a lost response could leave two copies.
+ */
+export function duplicateStudy(
+  studyId: string,
+  idempotencyKey: string,
+): Promise<DuplicateStudyResponse> {
+  return apiFetch(
+    `/studies/${encodeURIComponent(studyId)}/duplicate`,
+    duplicateStudyResponseSchema,
+    {
+      method: 'POST',
+      headers: { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey },
+      body: JSON.stringify({}),
+    },
+  );
 }
 
 export function studyQueryKey(studyId: string) {
