@@ -4,7 +4,6 @@ import type {
   AnchorSelection,
   Annotation,
   BibleChapterLink,
-  BibleEditionAttribution,
   BiblePassageResponse,
   BibleTranslation,
 } from '@bible-artisan/contracts';
@@ -15,6 +14,7 @@ import { ApiError } from '@/lib/api-client';
 import { captureAnchor } from '@/lib/anchors';
 import { type ChapterTarget, fetchPassage, passageQueryKey } from '@/lib/bible';
 import { AddToStudy } from './add-to-study';
+import { Attribution } from './attribution';
 import { BookOptions } from './book-options';
 import { type CodePointRange, codePointRuns } from './code-point-runs';
 import { ProblemAlert } from './problem-alert';
@@ -719,23 +719,6 @@ function HighlightNote({ ranges }: { ranges: CodePointRange<Annotation>[] }) {
   const names = [...new Set(ranges.map((range) => highlightName(range.key)))];
   if (names.length === 0) return null;
   return <span className="sr-only select-none"> ({names.join('; ')})</span>;
-}
-
-/** Translation attribution, shown beside every display of Scripture (PRD section 20). */
-export function Attribution({ edition }: { edition: BibleEditionAttribution }) {
-  return (
-    <p className="text-sm text-muted">
-      {edition.attribution}
-      {edition.noticeUrl ? (
-        <>
-          {' '}
-          <a href={edition.noticeUrl} target="_blank" rel="noopener noreferrer" className="link">
-            About this translation <span className="sr-only">(opens in a new tab)</span>
-          </a>
-        </>
-      ) : null}
-    </p>
-  );
 }
 
 function ChapterLinks({

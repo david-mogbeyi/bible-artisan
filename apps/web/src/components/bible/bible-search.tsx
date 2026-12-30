@@ -11,7 +11,7 @@ import { Search } from 'lucide-react';
 import { type FormEvent, useId, useRef, useState } from 'react';
 import { classifyError, REFERENCE_ERROR_COPY } from '@/lib/api-errors';
 import { type ChapterTarget, resolveReference, searchBible, type SearchRequest } from '@/lib/bible';
-import { Attribution } from './bible-reader';
+import { Attribution } from './attribution';
 import { BookOptions } from './book-options';
 import { codePointRuns } from './code-point-runs';
 import { ProblemAlert } from './problem-alert';
