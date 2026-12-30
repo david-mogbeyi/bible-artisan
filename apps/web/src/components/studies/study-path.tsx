@@ -13,6 +13,21 @@ export function useCurrentStep(steps: readonly StudyStep[]): number {
   return currentStepIndex(steps, { stepId, selectedId, replayIndex });
 }
 
+/**
+ * Moves to a step. While the study is being played it is the replay that moves, forward or back, so
+ * later nodes stay hidden; otherwise the step's node is selected.
+ */
+export function useGoToStep(steps: readonly StudyStep[]): (index: number) => void {
+  const store = useGraphViewStore();
+  return (index) => {
+    const step = steps[index];
+    if (!step) return;
+    const { replay, setReplay, goToStep } = store.getState();
+    if (replay) setReplay({ index, playing: false });
+    else goToStep(step.id, step.nodeId);
+  };
+}
+
 /** What a step is called: its item, and what happened to it when it wasn't new. */
 export function stepName(step: StudyStep): string {
   const type = NODE_TYPE_NAMES[step.node.type];
@@ -21,7 +36,7 @@ export function stepName(step: StudyStep): string {
 
 /**
  * "In this study": every step in order, as numbered circles on a line. Choosing one selects its item
- * and moves the scene to it; nothing is hidden. Steps already passed have a filled circle and a
+ * and moves the scene to it; nothing is hidden, unless the study is being played. Steps already passed have a filled circle and a
  * heavier line, and the current one also says so to a screen reader (`aria-current`).
  */
 export function StudyPath({
@@ -35,7 +50,7 @@ export function StudyPath({
   onChoose?: () => void;
 }) {
   const headingId = useId();
-  const store = useGraphViewStore();
+  const goTo = useGoToStep(steps);
   const current = useCurrentStep(steps);
   const scroller = useRef<HTMLDivElement>(null);
   const currentItem = useRef<HTMLLIElement>(null);
@@ -85,7 +100,7 @@ export function StudyPath({
                   type="button"
                   aria-current={isCurrent ? 'step' : undefined}
                   onClick={() => {
-                    store.getState().goToStep(step.id, step.nodeId);
+                    goTo(index);
                     onChoose?.();
                   }}
                   className={`flex w-full flex-col items-center gap-1 group/step rounded-control px-1 py-[3px] text-center text-[13px] leading-snug hover:text-ink ${
