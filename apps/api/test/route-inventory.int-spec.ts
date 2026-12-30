@@ -297,6 +297,13 @@ const ROUTES: Record<string, Access> = {
       test: 'DELETE /v1/studies/:studyId gives another user the same neutral 404 as an absent or malformed id, writing nothing',
     },
   },
+  'POST /v1/studies/:studyId/duplicate': {
+    access: 'private',
+    crossUserTest: {
+      file: 'study-duplicate.int-spec.ts',
+      test: 'POST /v1/studies/:studyId/duplicate gives another user the same neutral 404 as an absent or malformed id, copying nothing',
+    },
+  },
   'POST /v1/studies/:studyId/archive': {
     access: 'private',
     crossUserTest: {

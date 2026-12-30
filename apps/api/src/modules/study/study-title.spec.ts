@@ -1,6 +1,6 @@
 import { MAX_STUDY_TITLE_LENGTH } from '@bible-artisan/contracts';
 import { describe, expect, it } from 'vitest';
-import { deriveStudyTitle } from './study-title';
+import { copyStudyTitle, deriveStudyTitle } from './study-title';
 
 describe('deriveStudyTitle', () => {
   it('prefers the typed title, then the reference label, then the question', () => {
@@ -23,5 +23,13 @@ describe('deriveStudyTitle', () => {
     const title = deriveStudyTitle({ question: words });
     expect(title.length).toBeLessThanOrEqual(MAX_STUDY_TITLE_LENGTH);
     expect(title).toBe(title.trimEnd());
+  });
+});
+
+describe('copyStudyTitle', () => {
+  it('says it is a copy, cutting a long title so the whole still fits', () => {
+    expect(copyStudyTitle('Conscience')).toBe('Conscience (copy)');
+    expect(copyStudyTitle('t'.repeat(200))).toBe(`${'t'.repeat(193)} (copy)`);
+    expect(copyStudyTitle('t'.repeat(200))).toHaveLength(MAX_STUDY_TITLE_LENGTH);
   });
 });

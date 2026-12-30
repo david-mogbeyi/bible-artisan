@@ -1150,6 +1150,16 @@ describe('content-redacted operational logs', () => {
         .set('Idempotency-Key', track(randomUUID()))
         .send({ expectedRevision: revision });
 
+    const duplicated = await withPrivateChannels(
+      http().post(`/v1/studies/${studyId}/duplicate${query()}`),
+      cookie,
+    ).send({});
+    track((duplicated.body as { studyId: string }).studyId);
+    await expectLogged(duplicated, {
+      method: 'POST',
+      route: '/v1/studies/:studyId/duplicate',
+      status: 201,
+    });
     const archived = await send('post', '/archive', 1);
     expect(archived.status).toBe(200);
     await expectLogged(archived, {

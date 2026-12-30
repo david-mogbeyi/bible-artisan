@@ -95,6 +95,20 @@ export class StudiesController {
   }
 
   /**
+   * Copies an active or archived study into a new active one. The original does not change, so
+   * there is no `expectedRevision`; an `Idempotency-Key` makes a retry replay the original 201
+   * instead of making another copy. A trashed study is 422.
+   */
+  @Post(':studyId/duplicate')
+  duplicate(
+    @CurrentUserId() ownerId: string,
+    @Param('studyId', ParseResourceIdPipe) studyId: string,
+    @MutationRequest() mutation: MutationRequestInfo,
+  ): Promise<MutationResult> {
+    return this.studies.duplicate(ownerId, studyId, mutation);
+  }
+
+  /**
    * The owner's library (BIB-21): their own studies only, pinned first, searchable, filterable by
    * one of their tags, in keyset pages. Read-only.
    */
