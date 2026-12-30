@@ -974,6 +974,16 @@ body {
     }
   }
 
+  /* What the keyboard reaches is never under Save and Preview, two lines of them on a phone
+     (WCAG 2.4.11). */
+  :root:has(.publish-actions) {
+    scroll-padding-bottom: 7.5rem;
+  }
+  /* They are in that space themselves, and always in view: focusing one must not move the page. */
+  .publish-actions * {
+    scroll-margin-bottom: -7.5rem;
+  }
+
   /* The author's preview: the reader's page in a frame, under what it would change. */
   .publish-preview {
     display: flex;
@@ -986,6 +996,14 @@ body {
     border-radius: var(--radius-card);
     overflow: clip;
     --player-height: calc(100dvh - var(--shell-header-height) - 9rem);
+  }
+
+  /* Where a dragged lesson step would land. */
+  .lesson-row[data-drop='before'] {
+    box-shadow: 0 -2px 0 var(--color-ink);
+  }
+  .lesson-row[data-drop='after'] {
+    box-shadow: 0 2px 0 var(--color-ink);
   }
 
   /* The scene's ground (docs/design/design-system.md). */

@@ -17,6 +17,7 @@ export const STEP_COPY = {
   established: 'Established by the author',
   whyChanged: 'Why it changed',
   whatChanged: 'What changed',
+  why: 'Why this matters',
 } as const;
 
 /** A step in full, in words: everything the scene shows of it, and more. */
@@ -57,6 +58,12 @@ export function PlayerStepContent({ step, position }: { step: PlayerStep; positi
             {STEP_COPY.whyChanged}
           </h3>
           <p className="break-words whitespace-pre-wrap">{conclusion.reason}</p>
+        </div>
+      ) : null}
+      {step.why ? (
+        <div className="well">
+          <h3 className="mb-1 text-[13px] !font-bold !tracking-normal">{STEP_COPY.why}</h3>
+          <p className="break-words whitespace-pre-wrap">{step.why}</p>
         </div>
       ) : null}
       {node.notes.map((note, index) => (

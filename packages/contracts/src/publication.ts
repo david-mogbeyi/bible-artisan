@@ -195,16 +195,29 @@ const choices = {
   lesson: z
     .array(z.strictObject({ stepId: z.uuid(), why: optionalWords(MAX_PUBLICATION_WHY_LENGTH) }))
     .max(MAX_PUBLICATION_STEPS),
+  /** "Why this matters" for steps taken out of the lesson, kept for the author. Never published. */
+  setAside: z
+    .array(z.strictObject({ stepId: z.uuid(), why: optionalWords(MAX_PUBLICATION_WHY_LENGTH) }))
+    .max(MAX_PUBLICATION_STEPS),
   includedNoteIds: uniqueIds(MAX_NOTES_PER_STUDY),
 };
 
 function eachStepOnce(
-  value: { journeyStepIds: string[]; lesson: { stepId: string }[] },
+  value: {
+    journeyStepIds: string[];
+    lesson: { stepId: string }[];
+    setAside: { stepId: string }[];
+  },
   ctx: z.RefinementCtx,
 ): void {
-  const ids = [...value.journeyStepIds, ...value.lesson.map((step) => step.stepId)];
-  if (new Set(ids).size !== ids.length) {
+  const lesson = value.lesson.map((step) => step.stepId);
+  const setAside = value.setAside.map((step) => step.stepId);
+  const repeats = (ids: string[]) => new Set(ids).size !== ids.length;
+  if (repeats([...value.journeyStepIds, ...lesson])) {
     ctx.addIssue({ code: 'custom', path: ['lesson'], message: PUBLICATION_STEP_REPEATED });
+  }
+  if (repeats([...lesson, ...setAside])) {
+    ctx.addIssue({ code: 'custom', path: ['setAside'], message: PUBLICATION_STEP_REPEATED });
   }
 }
 
@@ -281,6 +294,8 @@ export const publicationResponseSchema = z.object({
   steps: z.array(publicationStepSchema),
   /** The lesson's order and its "Why this matters" texts. Its steps are in `steps`. */
   lesson: z.array(z.object({ stepId: z.uuid(), why: z.string() })),
+  /** The words of steps that aren't in the lesson now, for when the author puts one back. */
+  setAside: z.array(z.object({ stepId: z.uuid(), why: z.string() })),
   /** Which nodes are linked, for the out-of-order warning. */
   links: z.array(z.object({ from: z.uuid(), to: z.uuid() })),
   /** The live notes on live nodes. */

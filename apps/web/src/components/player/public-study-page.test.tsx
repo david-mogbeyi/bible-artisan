@@ -2,7 +2,7 @@ import type { PublishedStudy } from '@bible-artisan/contracts';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectNoA11yViolations } from '@/test/axe';
-import { PUBLISHED } from '@/test/published-fixtures';
+import { PUBLISHED, PUBLISHED_WITH_LESSON } from '@/test/published-fixtures';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
 import { PublicStudyPage } from './public-study-page';
 
@@ -80,7 +80,7 @@ describe('PublicStudyPage', () => {
     expect(textOf(within(card).getByRole('status'))).toContain(
       'Step 2 of 4: Scripture, Romans 2:15-16',
     );
-    expect(window.location.search).toBe('?step=2');
+    expect(window.location.search).toBe('?step=2&view=journey');
   });
 
   it('shows a passage in full with its translation, and what AI added', async () => {
@@ -213,5 +213,69 @@ describe('PublicStudyPage', () => {
       await Promise.resolve();
     });
     expect(await stepCard()).toBeTruthy();
+  });
+});
+
+describe('a published lesson', () => {
+  const view = (name: string) =>
+    within(screen.getByRole('group', { name: 'View' })).getByRole('button', { name });
+  const status = () => textOf(screen.getByRole('status'));
+  beforeEach(() => {
+    replies = [serve(PUBLISHED_WITH_LESSON)];
+  });
+
+  it('opens on the lesson, with the author’s words before its first step and after its last', async () => {
+    const { container } = renderWithQuery(<PublicStudyPage />);
+    const card = await stepCard();
+    expect(status()).toContain('Step 1 of 2: Conclusion established, A witness');
+    expect(view('Lesson').getAttribute('aria-pressed')).toBe('true');
+    expect(textOf(card)).toMatch(/^.*Introduction\s*Where this study goes\..*A witness/);
+    expect(textOf(card)).toContain('Why this mattersStart from the end.');
+    expect(textOf(card)).not.toContain('What to take away.');
+    await expectNoA11yViolations(container);
+    fireEvent.click(next());
+    expect(textOf(card)).toMatch(/What is conscience\?.*Closing words\s*What to take away\./);
+    expect(textOf(card)).not.toContain('Where this study goes.');
+    expect(textOf(card)).not.toContain('Why this matters');
+  });
+
+  it('switches to the full journey and back without losing the node, and keeps both in the address', async () => {
+    renderWithQuery(<PublicStudyPage />);
+    const card = await stepCard();
+    fireEvent.click(view('Full journey'));
+    expect(status()).toContain('Step 4 of 4: Conclusion established, A witness');
+    expect(window.location.search).toBe('?step=4&view=journey');
+    expect(textOf(card)).not.toContain('Why this matters');
+    expect(textOf(card)).not.toContain('What to take away.');
+    expect(outline().getAllByRole('button')).toHaveLength(4);
+    fireEvent.click(view('Lesson'));
+    expect(status()).toContain('Step 1 of 2');
+    expect(window.location.search).toBe('?step=1&view=lesson');
+  });
+
+  it('opens the view and step an address names', async () => {
+    search = 'view=journey&step=2';
+    renderWithQuery(<PublicStudyPage />);
+    await stepCard();
+    expect(status()).toContain('Step 2 of 4: Scripture, Romans 2:15-16');
+  });
+
+  it('opens the journey for a step sent before there was a lesson', async () => {
+    replies = [serve(PUBLISHED), serve(PUBLISHED_WITH_LESSON)];
+    const { unmount } = renderWithQuery(<PublicStudyPage />);
+    await stepCard();
+    fireEvent.click(next());
+    search = window.location.search;
+    unmount();
+    renderWithQuery(<PublicStudyPage />);
+    await stepCard();
+    expect(status()).toContain('Step 2 of 4: Scripture, Romans 2:15-16');
+  });
+
+  it('offers no switch when there is only the journey', async () => {
+    replies = [serve(PUBLISHED)];
+    renderWithQuery(<PublicStudyPage />);
+    await stepCard();
+    expect(screen.queryByRole('group', { name: 'View' })).toBeNull();
   });
 });

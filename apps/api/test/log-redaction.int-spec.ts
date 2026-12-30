@@ -937,6 +937,7 @@ describe('content-redacted operational logs', () => {
       privateNodeIds: [],
       journeyStepIds: [],
       lesson: [],
+      setAside: [{ stepId: track(randomUUID()), why: secret('published-set-aside') }],
       includedNoteIds: [],
     });
     await expectLogged(saved, { method: 'PUT', route, status: 200 });
