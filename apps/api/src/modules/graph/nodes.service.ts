@@ -424,8 +424,8 @@ export class NodesService {
   }
 
   /**
-   * A node from an accepted AI proposal (BIB-44 questions, BIB-45 passages, ADR 0003 drafts from a
-   * chat), inside the AI module's accept mutation (whose revision check is the proposal's). A
+   * A node from an accepted AI proposal (BIB-44 questions, BIB-45 passages) or added by the user's
+   * own Claude (ADR 0003), inside the AI module's mutation (whose revision check is the proposal's). A
    * question becomes an open Question node, a thought a Thought node, with an AI origin (PRD section
    * 16: adopted AI text keeps its AI-origin badge), through the same insert step as `create`. A passage becomes the study's canonical Scripture
    * node for the corpus-verified reference, or focuses the live one it already has (no write).

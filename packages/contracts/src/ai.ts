@@ -87,8 +87,6 @@ export const AI_SPEND_CAP_REACHED = 'AI_SPEND_CAP_REACHED';
 export const AI_SUGGESTION_NOT_PROPOSED = 'AI_SUGGESTION_NOT_PROPOSED';
 /** BIB-42: a node the suggestion connects changed or was removed since it was proposed. */
 export const AI_SUGGESTION_EXPIRED = 'AI_SUGGESTION_EXPIRED';
-/** ADR 0003: a drafted link was added without the drafted node it joins. */
-export const AI_DRAFT_NEEDS_NODE = 'AI_DRAFT_NEEDS_NODE';
 
 /** 422 codes: the request cannot run in the account's or study's current AI state. */
 export type AiRuleErrorCode =
@@ -96,8 +94,7 @@ export type AiRuleErrorCode =
   | typeof AI_DISABLED_FOR_STUDY
   | typeof AI_CONSENT_VERSION_MISMATCH
   | typeof AI_SUGGESTION_NOT_PROPOSED
-  | typeof AI_SUGGESTION_EXPIRED
-  | typeof AI_DRAFT_NEEDS_NODE;
+  | typeof AI_SUGGESTION_EXPIRED;
 
 export const AI_ERROR_MESSAGES: Record<
   AiRuleErrorCode | typeof AI_UNAVAILABLE | typeof AI_QUOTA_EXCEEDED | typeof AI_SPEND_CAP_REACHED,
@@ -112,7 +109,6 @@ export const AI_ERROR_MESSAGES: Record<
   AI_SUGGESTION_NOT_PROPOSED: 'This suggestion is no longer open',
   AI_SUGGESTION_EXPIRED:
     'A node this suggestion connects changed since it was suggested. Ask for a new suggestion',
-  AI_DRAFT_NEEDS_NODE: 'Add the drafted nodes this link joins first',
 };
 
 /** PRD section 25 limits. */

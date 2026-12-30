@@ -1,10 +1,10 @@
-import { type DraftListResponse, nodeLabel, type StudyExport } from '@bible-artisan/contracts';
+import { nodeLabel, type StudyExport } from '@bible-artisan/contracts';
 
 /**
- * A study as Claude reads it: what is in it now, with the ids its links and drafts are made of.
+ * A study as Claude reads it: what is in it now, with the ids its links are made of.
  * Deleted nodes, links, notes and highlights are left out; `renderStudyMarkdown` has the history.
  */
-export function studyForClaude(data: StudyExport, drafts: DraftListResponse['items']) {
+export function studyForClaude(data: StudyExport) {
   const labels = new Map(data.scripture.map((passage) => [passage.referenceId, passage]));
   const label = (id: string | null) => (id === null ? undefined : labels.get(id)?.label);
   return {
@@ -41,17 +41,6 @@ export function studyForClaude(data: StudyExport, drafts: DraftListResponse['ite
       passage: label(highlight.referenceId),
       label: highlight.label ?? undefined,
     })),
-    openDrafts: drafts.map((draft) =>
-      draft.kind === 'node'
-        ? { id: draft.id, type: draft.type, text: draft.label, reason: draft.reason }
-        : {
-            id: draft.id,
-            type: draft.type,
-            from: draft.source.id,
-            to: draft.target.id,
-            reason: draft.reason,
-          },
-    ),
   };
 }
 
