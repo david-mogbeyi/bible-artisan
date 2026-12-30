@@ -4,6 +4,7 @@ import { AiJob } from './models/ai-job.model';
 import { AiSuggestion } from './models/ai-suggestion.model';
 import { AiResult } from './models/ai-result.model';
 import { Annotation } from './models/annotation.model';
+import { ClaudeConnection } from './models/claude-connection.model';
 import { ContextManifest } from './models/context-manifest.model';
 import { ExportFile } from './models/export-file.model';
 import { OperationalRequestMetric } from './models/operational-request-metric.model';
@@ -96,6 +97,7 @@ export function createDatabase(
       StudyTag,
       AuthChallenge,
       AuthSession,
+      ClaudeConnection,
       UserPassword,
       UserTwoStep,
       UserRecoveryCode,
