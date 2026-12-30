@@ -2,9 +2,14 @@ import { Injectable, Logger } from '@nestjs/common';
 import {
   AI_DISABLED_FOR_STUDY,
   CLAUDE_NODE_TYPES,
+  type CreateStudyRequest,
+  type CreateStudyResponse,
   EDGE_PHRASES,
   EDGE_TYPES,
   MAX_CLAUDE_REASON_LENGTH,
+  MAX_QUESTION_LENGTH,
+  MAX_STUDY_TITLE_LENGTH,
+  tagKey,
   userTextSchema,
 } from '@bible-artisan/contracts';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -24,6 +29,7 @@ import { ReferenceService } from '../bible-content/reference/reference.service';
 import { renderStudyMarkdown } from '../exports/markdown';
 import { ExportsService } from '../exports/exports.service';
 import { errorTypeOf } from '../observability/correlation';
+import { StudiesService } from '../study/http/studies.service';
 import { StudyAccessService } from '../study/study-access.service';
 import { studyForClaude } from './study-text';
 
@@ -38,6 +44,7 @@ const INSTRUCTIONS = `Bible Artisan is the user's own Bible study workspace. A s
 
 While you and the user talk about Scripture, draw the conversation into their study as you go, without being asked each time:
 - Find the study first with list_studies. If more than one could fit, ask which. Then call read_study once, so you link to what is already there.
+- If no study fits, offer to start one. Call create_study only when the user has asked for a new study or said yes to it.
 - After each answer that makes a point worth keeping, call add_to_study: the passages discussed, the questions raised, the thoughts reached, and how they connect. Link everything you add to something. A few good nodes beat many.
 - What you add is in the study at once, and the user sees it appear within seconds. You cannot change or remove anything there, so add only what you would stand by. The user removes what they do not want, and what you added and they removed stays out.
 - Never add a conclusion: only the user concludes. Word a thought as an observation from the conversation, not as a settled answer.
@@ -72,8 +79,8 @@ function problemOf(error: unknown): string | null {
 
 /**
  * The tools the user's own Claude has in their account (ADR 0003): it may read every study whose
- * AI switch is on, read the Bible text, and add nodes and links. It has no tool that changes or
- * removes what is in a study, and its key opens no other route.
+ * AI switch is on, read the Bible text, start a study, and add nodes and links. It has no tool that
+ * changes or removes what is in a study, and its key opens no other route.
  */
 @Injectable()
 export class ClaudeToolsService {
@@ -81,6 +88,7 @@ export class ClaudeToolsService {
 
   constructor(
     private readonly access: StudyAccessService,
+    private readonly studies: StudiesService,
     private readonly aiAccess: AiAccessService,
     private readonly additions: ClaudeAdditionsService,
     private readonly exports: ExportsService,
@@ -141,6 +149,38 @@ export class ClaudeToolsService {
         this.answer('read_passage', () =>
           this.readPassage(ownerId, input.studyId, input.reference),
         ),
+    );
+
+    server.registerTool(
+      'create_study',
+      {
+        title: 'Start a study',
+        description:
+          'Starts a new study in the workspace, at once. Only when the user has asked for a new study or agreed to one. If they already have a study with this title, answers with that one and starts nothing. Continue with add_to_study.',
+        inputSchema: {
+          title: userTextSchema({ max: MAX_STUDY_TITLE_LENGTH }).describe('A short, plain title'),
+          passage: z
+            .string()
+            .min(1)
+            .max(100)
+            .optional()
+            .describe(
+              'The passage the study starts from, such as "Isaiah 6:9-10", if there is one',
+            ),
+          question: userTextSchema({ max: MAX_QUESTION_LENGTH })
+            .optional()
+            .describe(
+              "The study's main question, in the user's own words. Leave it out if they have not asked one",
+            ),
+        },
+        annotations: {
+          readOnlyHint: false,
+          destructiveHint: false,
+          idempotentHint: true,
+          openWorldHint: false,
+        },
+      },
+      (input) => this.answer('create_study', () => this.createStudy(ownerId, input, correlationId)),
     );
 
     server.registerTool(
@@ -220,6 +260,57 @@ export class ClaudeToolsService {
     };
   }
 
+  /**
+   * Starts a study exactly as `POST /v1/studies` does. MCP has no Idempotency-Key, so a title the
+   * owner already uses answers with that study: a call sent again starts nothing twice.
+   */
+  private async createStudy(
+    ownerId: string,
+    { title, passage, question }: { title: string; passage?: string; question?: string },
+    correlationId?: string,
+  ) {
+    const taken = (await this.access.ownedStudies(ownerId)).find(
+      (study) => study.lifecycle !== 'trashed' && sameTitle(study.title, title),
+    );
+    if (taken) {
+      return {
+        status: 'already_exists',
+        studyId: taken.id,
+        title: taken.title,
+        state: taken.lifecycle,
+      };
+    }
+    let startingReferenceId: string | undefined;
+    if (passage !== undefined) {
+      const resolved = await this.additions.resolvePassage(
+        await this.references.defaultEditionId(),
+        passage,
+      );
+      if ('problem' in resolved) return { status: 'not_created', problem: resolved.problem };
+      startingReferenceId = resolved.referenceId;
+    }
+    const body: CreateStudyRequest = {
+      title,
+      ...(question === undefined ? {} : { question }),
+      ...(startingReferenceId === undefined ? {} : { startingReferenceId }),
+      ...(question === undefined && startingReferenceId === undefined ? { blank: true } : {}),
+    };
+    const created = await this.studies.create(
+      ownerId,
+      {
+        idempotencyKey: null,
+        method: 'POST',
+        route: '/v1/mcp',
+        params: {},
+        body,
+        correlationId,
+      },
+      { fromClaude: true },
+    );
+    const { studyId: id, rootNodeId, questionNodeId } = created.body as CreateStudyResponse;
+    return { status: 'created', studyId: id, title, passageNodeId: rootNodeId, questionNodeId };
+  }
+
   private async readStudy(ownerId: string, id: string, history = false) {
     await this.readable(ownerId, id);
     const { data, exportedAt } = await this.exports.readStudy(ownerId, id);
@@ -270,4 +361,8 @@ export class ClaudeToolsService {
       };
     }
   }
+}
+
+function sameTitle(a: string, b: string): boolean {
+  return tagKey(a) === tagKey(b);
 }

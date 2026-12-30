@@ -155,6 +155,7 @@ describe("the user's own Claude", () => {
       'list_studies',
       'read_study',
       'read_passage',
+      'create_study',
       'add_to_study',
     ]);
     const report = await add(claude, studyId, CONVERSATION);
@@ -368,6 +369,96 @@ describe("the user's own Claude", () => {
     expect(again.links).toStrictEqual([
       { from: 'isa', to: 'deut', status: 'not_added', problem: REMOVED },
     ]);
+  });
+
+  it('starts a study from its passage and question, which the thread says came from a chat, and can add to it', async () => {
+    const owner = await signedInUser();
+    const claude = await claudeWith(await connect(owner));
+    const created = await use(claude, 'create_study', {
+      title: 'Hearts that cannot see',
+      passage: 'Deut 29:4',
+      question: 'Is Moses blaming God?',
+    });
+    expect(created.failed).toBe(false);
+    const report = JSON.parse(created.text) as { studyId: string; questionNodeId: string };
+    expect(report).toStrictEqual({
+      status: 'created',
+      studyId: anyId,
+      title: 'Hearts that cannot see',
+      passageNodeId: anyId,
+      questionNodeId: anyId,
+    });
+    const { studyId, questionNodeId } = report;
+    const study = await send(owner, 'get', `/v1/studies/${studyId}`);
+    expect(study.body).toMatchObject({
+      title: 'Hearts that cannot see',
+      startingReference: { label: 'Deuteronomy 29:4' },
+      mainQuestion: { nodeId: questionNodeId, text: 'Is Moses blaming God?', status: 'open' },
+    });
+    const said = await send(owner, 'get', `/v1/studies/${studyId}/events?limit=50`);
+    expect(
+      (said.body as { items: { displayText: string }[] }).items.map((item) => item.displayText),
+    ).toStrictEqual(['Started this study from a chat with Claude']);
+
+    const added = await add(claude, studyId, {
+      nodes: [{ key: 't', type: 'thought', text: 'Sight is a gift.', reason: 'So far' }],
+      links: [{ from: 't', to: questionNodeId, type: 'answers', reason: 'A first answer' }],
+    });
+    expect(statuses(added)).toStrictEqual(['added', 'added']);
+  });
+
+  it('starts an empty study from a title alone, and answers with the study there is when the title is taken', async () => {
+    const [owner, other] = [await signedInUser(), await signedInUser()];
+    const claude = await claudeWith(await connect(owner));
+    const first = JSON.parse((await use(claude, 'create_study', { title: 'Romans 9' })).text) as {
+      studyId: string;
+    };
+    expect(first).toStrictEqual({
+      status: 'created',
+      studyId: anyId,
+      title: 'Romans 9',
+      passageNodeId: null,
+      questionNodeId: null,
+    });
+    const again = await use(claude, 'create_study', { title: ' romans 9 ', passage: 'Rom 9:1' });
+    expect(again.failed).toBe(false);
+    expect(JSON.parse(again.text)).toStrictEqual({
+      status: 'already_exists',
+      studyId: first.studyId,
+      title: 'Romans 9',
+      state: 'active',
+    });
+    expect(await Study.count({ where: { ownerId: owner.id } })).toBe(1);
+    // Long titles that differ only at the end are two studies.
+    for (const end of ['one', 'two']) {
+      const long = await use(claude, 'create_study', { title: `${'a'.repeat(190)} ${end}` });
+      expect(JSON.parse(long.text)).toMatchObject({ status: 'created' });
+    }
+
+    // Another account's title is nobody else's business, and a trashed study frees its own.
+    const theirs = await use(await claudeWith(await connect(other)), 'create_study', {
+      title: 'Romans 9',
+    });
+    expect(JSON.parse(theirs.text)).toMatchObject({ status: 'created' });
+    const trashed = await send(owner, 'delete', `/v1/studies/${first.studyId}`, {
+      expectedRevision: 1,
+    });
+    expect(trashed.status).toBe(200);
+    const fresh = await use(claude, 'create_study', { title: 'Romans 9' });
+    expect(JSON.parse(fresh.text)).toMatchObject({ status: 'created' });
+  });
+
+  it('starts no study from a passage that does not exist, or without a title', async () => {
+    const owner = await signedInUser();
+    const claude = await claudeWith(await connect(owner));
+    const wrong = await use(claude, 'create_study', { title: 'Isaiah', passage: 'Isaiah 6:99' });
+    expect(wrong.failed).toBe(false);
+    expect(JSON.parse(wrong.text)).toStrictEqual({
+      status: 'not_created',
+      problem: 'That passage does not exist in the translation of this study.',
+    });
+    expect((await use(claude, 'create_study', { title: '  ' })).failed).toBe(true);
+    expect(await Study.count({ where: { ownerId: owner.id } })).toBe(0);
   });
 
   it('adds all of a batch or none of it, and nothing to a study that is archived', async () => {

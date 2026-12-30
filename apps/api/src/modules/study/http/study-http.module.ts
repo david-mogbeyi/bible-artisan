@@ -13,10 +13,12 @@ import { StudiesService } from './studies.service';
  * Library search over note text goes through Notes' exported `NotesSearchService` (BIB-23).
  * No cycle: `NotesModule` imports `StudyModule` (services only), never this module. Trashing a
  * study cancels its AI jobs through AI's exported `AiJobsService` (AiModule never imports this).
+ * Exports `StudiesService` for `McpModule`: the user's own Claude starts a study as the route does.
  */
 @Module({
   imports: [MutationModule, StudyModule, BibleContentModule, NotesModule, AiModule],
   controllers: [StudiesController],
   providers: [StudiesService],
+  exports: [StudiesService],
 })
 export class StudyHttpModule {}
