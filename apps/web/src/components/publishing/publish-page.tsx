@@ -143,10 +143,11 @@ function PublishView({ studyId, me }: { studyId: string; me: MeResponse }) {
               revision={now.revision}
               published={now.published}
               headingRef={linkHeading}
-              onUnpublished={(answer) => {
+              onUnpublished={(answer, choicesMoved) => {
                 void invalidateThread(queryClient, studyId);
-                // The choices below stay as they are, sent or not.
-                setLatest(answer);
+                // The choices below stay as they are, sent or not. Out-of-date ones keep the revision
+                // they were read at, so saving them can't quietly replace the newer ones.
+                setLatest(choicesMoved ? { ...answer, revision: now.revision } : answer);
                 setNotice(PUBLISH_COPY.unpublished);
                 heading.current?.focus();
               }}

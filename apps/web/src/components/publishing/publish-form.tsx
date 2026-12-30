@@ -24,8 +24,10 @@ import { PublishSteps } from './publish-steps';
 export const FORM_COPY = {
   titleRequired: 'Give readers a title.',
   nothingShared: 'Share at least one step to preview and publish.',
-  conflict: 'Your choices changed in another tab. Reload to see the latest.',
+  conflict:
+    "Your choices changed in another tab. Reload to see the latest. What you haven't saved here will be lost.",
   saved: 'Saved. Nothing changes for readers until you publish.',
+  changedSince: 'You changed something while this was saving. Preview again to include it.',
 } as const;
 
 const SAVE_COPY: ProblemCopy = {
@@ -66,6 +68,11 @@ export function PublishForm({
   const alert = useRef<HTMLParagraphElement>(null);
   const [keys] = useState(() => new RequestKeys());
   const changed = isChanged(draft, saved.draft);
+  /** The choices as they are now, for an answer that arrives after another change. */
+  const current = useRef(draft);
+  useEffect(() => {
+    current.current = draft;
+  }, [draft]);
   useUnsavedWork(changed);
 
   const save = useMutation({
@@ -77,8 +84,9 @@ export function PublishForm({
       keys.settled();
       setSaved({ draft: sent, known: true });
       onSaved(now);
-      if (preview) onPreview();
-      else setNotice(FORM_COPY.saved);
+      const changedSince = isChanged(current.current, sent);
+      if (preview && !changedSince) onPreview();
+      else setNotice(preview ? FORM_COPY.changedSince : FORM_COPY.saved);
     },
   });
   const conflict =

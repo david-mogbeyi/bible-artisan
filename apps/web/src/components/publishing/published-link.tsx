@@ -1,12 +1,16 @@
 'use client';
 
-import type { PublicationMutationResponse } from '@bible-artisan/contracts';
+import {
+  PUBLICATION_NOT_PUBLISHED,
+  type PublicationMutationResponse,
+} from '@bible-artisan/contracts';
 import { useMutation } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { type RefObject, useRef, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { formatNodeTime } from '@/lib/nodes';
-import { publicStudyUrl, RequestKeys, unpublishStudy } from '@/lib/publication';
+import { ApiError } from '@/lib/api-client';
+import { fetchPublication, publicStudyUrl, RequestKeys, unpublishStudy } from '@/lib/publication';
 import { AskDialog } from './ask-dialog';
 
 const UNPUBLISH_COPY: ProblemCopy = {
@@ -27,7 +31,8 @@ export function PublishedLink({
   revision: number;
   published: { publicId: string; publishedAt: string };
   headingRef: RefObject<HTMLHeadingElement | null>;
-  onUnpublished: (now: PublicationMutationResponse) => void;
+  /** `choicesMoved`: the choices were changed elsewhere, so the ones on this page are out of date. */
+  onUnpublished: (now: PublicationMutationResponse, choicesMoved: boolean) => void;
 }) {
   const url = publicStudyUrl(published.publicId);
   const [copied, setCopied] = useState('');
@@ -35,8 +40,22 @@ export function PublishedLink({
   const opener = useRef<HTMLButtonElement>(null);
   const [keys] = useState(() => new RequestKeys());
   const unpublish = useMutation({
-    mutationFn: () => unpublishStudy(studyId, revision, keys.for({ revision })),
-    onSuccess: onUnpublished,
+    mutationFn: async () => {
+      const send = (from: number) => unpublishStudy(studyId, from, keys.for({ revision: from }));
+      try {
+        return { now: await send(revision), choicesMoved: false };
+      } catch (error) {
+        const moved =
+          error instanceof ApiError &&
+          (error.status === 409 || error.code === PUBLICATION_NOT_PUBLISHED);
+        if (!moved) throw error;
+        // Another tab saved, updated or unpublished. Taking it down is still what was asked.
+        const { revision: latest, published: live } = await fetchPublication(studyId);
+        const now = live ? await send(latest) : { studyId, revision: latest, published: null };
+        return { now, choicesMoved: true };
+      }
+    },
+    onSuccess: ({ now, choicesMoved }) => onUnpublished(now, choicesMoved),
   });
 
   async function copy() {

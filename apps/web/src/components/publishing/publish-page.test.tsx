@@ -21,6 +21,7 @@ const [STEP_Q, STEP_S, STEP_C, STEP_C2] = [id(4), id(5), id(6), id(7)];
 const NOTE = id(8);
 const T = '2026-12-30T10:00:00.000Z';
 const PUBLIC_ID = 'AbCdEfGhIjKlMnOpQrStUv';
+const [DIGEST, NEXT_DIGEST] = ['a'.repeat(43), 'b'.repeat(43)];
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -91,8 +92,7 @@ const PUBLICATION: PublicationResponse = {
 };
 const PREVIEW: PublicationPreview = {
   revision: 2,
-  contentRevision: 5,
-  viewRevision: 7,
+  digest: DIGEST,
   study: PUBLISHED,
   changes: null,
 };
@@ -217,11 +217,7 @@ describe('PublishPage', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
     const link = await screen.findByRole('link', { name: new RegExp(`/p/${PUBLIC_ID}`) });
     expect(link.getAttribute('href')).toBe(`http://localhost:3000/p/${PUBLIC_ID}`);
-    expect(sent[1]?.body).toStrictEqual({
-      expectedRevision: 2,
-      contentRevision: 5,
-      viewRevision: 7,
-    });
+    expect(sent[1]?.body).toStrictEqual({ expectedRevision: 2, digest: DIGEST });
     expect(screen.getByText(PUBLISH_COPY.published)).toBeTruthy();
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Published' })),
@@ -249,7 +245,7 @@ describe('PublishPage', () => {
       n === 1 ? problem(409, 'PUBLICATION_PREVIEW_STALE') : ok({ published: LIVE });
     preview = {
       ...PREVIEW,
-      contentRevision: 6,
+      digest: NEXT_DIGEST,
       changes: [{ kind: 'link_added', text: '“A” supports “B”' }],
     };
     press('Update');
@@ -258,7 +254,7 @@ describe('PublishPage', () => {
     expect(textOf(document.body)).not.toContain('secret server words');
     press('Update');
     expect(await screen.findByText(PUBLISH_COPY.updated)).toBeTruthy();
-    expect(sent.map(({ body }) => body['contentRevision'])).toStrictEqual([5, 6]);
+    expect(sent.map(({ body }) => body['digest'])).toStrictEqual([DIGEST, NEXT_DIGEST]);
     expect(sent[0]?.key).not.toBe(sent[1]?.key);
   });
 
@@ -362,6 +358,54 @@ describe('PublishPage', () => {
     expect(pressed(/^Step 1/, 'Private')).toBe(true);
     press('Save');
     await waitFor(() => expect(sent[1]?.body['expectedRevision']).toBe(4));
+  });
+
+  it('unpublishes though another tab changed the choices, and never writes over those', async () => {
+    publication = { ...PUBLICATION, saved: true, revision: 3, published: LIVE };
+    await open();
+    fireEvent.click(group(/^Step 1/).getByRole('button', { name: 'Private' }));
+    publication = { ...publication, revision: 5, title: 'From the other tab' };
+    answer = (method, n) =>
+      n === 2 ? ok({ revision: 6, published: null }) : problem(409, 'REVISION_CONFLICT');
+    press('Unpublish…');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unpublish' }));
+    expect(await screen.findByText(PUBLISH_COPY.unpublished)).toBeTruthy();
+    expect(sent.map(({ method, body }) => [method, body['expectedRevision']])).toStrictEqual([
+      ['DELETE', 3],
+      ['DELETE', 5],
+    ]);
+    press('Save');
+    expect(textOf(await screen.findByRole('alert'))).toContain(FORM_COPY.conflict);
+    expect(sent[2]?.body['expectedRevision']).toBe(3);
+  });
+
+  it('says it is unpublished when another tab already did that', async () => {
+    publication = { ...PUBLICATION, saved: true, revision: 3, published: LIVE };
+    await open();
+    publication = { ...publication, revision: 4, published: null };
+    answer = () => problem(422, 'PUBLICATION_NOT_PUBLISHED');
+    press('Unpublish…');
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unpublish' }));
+    expect(await screen.findByText(PUBLISH_COPY.unpublished)).toBeTruthy();
+    expect(sent).toHaveLength(1);
+  });
+
+  it('keeps a choice made while saving, and does not preview without it', async () => {
+    await open();
+    let finish: (response: Response) => void = () => undefined;
+    answer = () => new Promise((resolve) => (finish = resolve));
+    press('Preview as a reader');
+    await waitFor(() => expect(sent).toHaveLength(1));
+    fireEvent.click(group(/^Step 1/).getByRole('button', { name: 'Private' }));
+    await act(async () => {
+      finish(ok());
+      await Promise.resolve();
+    });
+    expect(await screen.findByText(FORM_COPY.changedSince)).toBeTruthy();
+    expect(pressed(/^Step 1/, 'Private')).toBe(true);
+    answer = () => ok({ revision: 3 });
+    await openPreview();
+    expect(sent[1]?.body).toMatchObject({ expectedRevision: 2, privateNodeIds: [Q] });
   });
 
   it('copies the link', async () => {
