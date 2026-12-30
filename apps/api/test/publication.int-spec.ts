@@ -639,6 +639,33 @@ describe('published studies (ADR 0004)', () => {
     expect((await publicationOf(studyId)).published).toBeNull();
   });
 
+  it("keeps a node private through a save that didn't know it was back", async () => {
+    const studyId = await newStudy(alice);
+    await thought(studyId, 'Shared');
+    const secret = await thought(studyId, 'Kept back');
+    await save(studyId, { privateNodeIds: [secret] });
+    await ok(alice, 'delete', `${STUDIES}/${studyId}/nodes/${secret}`, {
+      expectedRevision: await nodeRevision(secret),
+    });
+    // A publish page opened now doesn't list it; it is restored before that page saves.
+    const open = await publicationOf(studyId);
+    await ok(alice, 'post', `${STUDIES}/${studyId}/nodes/${secret}/restore`, {
+      expectedRevision: await nodeRevision(secret),
+    });
+    const journeyStepIds = open.steps.map((step) => step.id);
+    await save(studyId, { privateNodeIds: [], journeyStepIds });
+    const settings = async () =>
+      (await publicationOf(studyId)).steps.map((step) => [step.label, step.setting]);
+    expect(await settings()).toStrictEqual([
+      ['Shared', 'journey'],
+      ['Kept back', 'private'],
+    ]);
+    // Sharing it by name is what shares it.
+    const all = (await publicationOf(studyId)).steps.map((step) => step.id);
+    await save(studyId, { privateNodeIds: [], journeyStepIds: all });
+    expect((await settings())[1]).toStrictEqual(['Kept back', 'journey']);
+  });
+
   it("checks the publication's own revision, replays a retry, and leaves the study's history alone on a save", async () => {
     const studyId = await newStudy(alice);
     await thought(studyId, 'SECRET');

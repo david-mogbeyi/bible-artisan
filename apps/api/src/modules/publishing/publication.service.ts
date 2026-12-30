@@ -157,8 +157,9 @@ export class PublicationService {
 
   /**
    * `PUT …/publication`: replaces the choices. Nothing public changes. Ids that aren't this
-   * study's nodes are dropped, and the Private marks of nodes the author can't see now (deleted,
-   * or replaced by "Change to…") are kept, so undoing that never shares them.
+   * study's nodes are dropped. A Private mark goes only when the author shares a step of its node:
+   * one they couldn't see when they chose (deleted, replaced by "Change to…", or restored since)
+   * keeps it, so undoing that never shares it.
    */
   save(ownerId: string, studyId: string, mutation: MutationRequestInfo): Promise<MutationResult> {
     requireExpectedRevision(mutation.body);
@@ -175,10 +176,12 @@ export class PublicationService {
           ...row.choices.privateNodeIds,
         ]);
         const asked = new Set(choices.privateNodeIds);
-        const kept = new Set(row.choices.privateNodeIds);
+        const shared = row.choices.privateNodeIds.every((id) => asked.has(id))
+          ? new Set<string>()
+          : await this.nodesShared(m, choices);
         const privateNodeIds = nodes
-          .filter((node) => asked.has(node.id) || (node.deletedAt !== null && kept.has(node.id)))
-          .map((node) => node.id);
+          .map((node) => node.id)
+          .filter((id) => asked.has(id) || !shared.has(id));
         const updated = await m.updateWithExpectedRevision(StudyPublication, {
           id: row.id,
           expectedRevision,
@@ -289,6 +292,13 @@ export class PublicationService {
       throw new NotFoundError();
     }
     return publishedStudySchema.parse(row.snapshot);
+  }
+
+  /** The nodes with a step that `choices` shares by name. */
+  private async nodesShared(m: StudyMutation, choices: PublicationChoices): Promise<Set<string>> {
+    const material = await this.material(m.ownerId, m.studyId);
+    const steps = settledSteps(material, { ...choices, privateNodeIds: [] }, true);
+    return new Set(steps.filter((step) => step.setting !== null).map((step) => step.node.id));
   }
 
   private find(ownerId: string, studyId: string): Promise<StudyPublication | null> {
