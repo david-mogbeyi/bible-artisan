@@ -310,6 +310,43 @@ export async function writeConclusionVersion(
   return version;
 }
 
+/**
+ * Version 1 of each conclusion of a duplicated study: as it stands, with its live evidence. The
+ * copy's nodes and edges are already in. Every version comes before any evidence, so evidence
+ * that is itself a conclusion names the version it was seen at.
+ */
+export async function writeCopiedConclusionVersions(
+  m: StudyMutation,
+  conclusions: readonly StudyNode[],
+): Promise<void> {
+  const versions = await m.createChildren(
+    NodeVersion,
+    conclusions.map((node) => ({
+      nodeId: node.id,
+      versionNumber: 1,
+      action: 'created',
+      statement: required(node.title),
+      conclusionStatus: required(node.conclusionStatus),
+      established: node.establishedAt !== null,
+      changeReason: null,
+    })),
+  );
+  const versionIds = new Map(versions.map((version) => [version.nodeId, version.id]));
+  const evidence = await liveEvidence(scopeOf(m), [...versionIds.keys()]);
+  await m.createChildren(
+    NodeVersionEvidence,
+    evidence.map((row) => ({
+      versionId: required(versionIds.get(row.conclusionId) ?? null),
+      edgeId: row.edgeId,
+      edgeType: row.edgeType,
+      role: row.role,
+      nodeId: row.nodeId,
+      nodeRevision: row.nodeRevision,
+      nodeVersionId: versionIds.get(row.nodeId) ?? null,
+    })),
+  );
+}
+
 function required<T>(value: T | null): T {
   if (value === null) throw new Error('conclusion row is missing a column its type requires');
   return value;
