@@ -97,7 +97,10 @@ and a hard ink shadow that collapses when pressed. The full token list is `docs/
 - The path lists the steps in order. Choosing one selects its item and moves the camera to it. The whole
   scene stays in view, so choosing a step never hides work.
 - **Play my study** is the one mode that hides things: it rebuilds the scene from the first step, one step at
-  a time, and says so with a "Show everything" button. It ends by itself at the last step.
+  a time, and says so with a "Show everything" button. It waits on each step: Back and Forward beside the scene,
+  the left and right arrow keys, the step panel's Back and Next, and the path all move it, and nodes from later
+  steps stay hidden. "Auto-play" moves it on by itself and stops at the last step. Only "Show everything", Escape
+  or picking a node elsewhere ends it.
 - With reduced motion, the camera jumps and nothing drops in or flows.
 
 ### The side panel

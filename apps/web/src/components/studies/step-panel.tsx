@@ -51,7 +51,7 @@ import { NODE_PICTURE_NAMES, pictureSrc } from '@/lib/scene';
 import { pairKey, type StudyStep } from '@/lib/steps';
 import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { changeNodePicture } from '@/lib/view-revision';
-import { stepName, useCurrentStep } from './study-path';
+import { stepName, useCurrentStep, useGoToStep } from './study-path';
 
 export const STEP_COPY = {
   loading: 'Loading the steps…',
@@ -110,10 +110,7 @@ export function StepPanel({
   /** What "Change to…" did, shown while the node it made is the current one. */
   const [changed, setChanged] = useState<{ nodeId: string; text: string } | null>(null);
   const changedText = changed && changed.nodeId === step?.nodeId ? changed.text : null;
-  const go = (to: number) => {
-    const target = steps[to];
-    if (target) store.getState().goToStep(target.id, target.nodeId);
-  };
+  const go = useGoToStep(steps);
 
   return (
     <div className="flex flex-col gap-3.5">
