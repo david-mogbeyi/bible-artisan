@@ -15,8 +15,8 @@ anyone but its owner can read anything in a study.
 2. **One copy, two views.** Full journey is every shared step in the order it happened. Lesson is the
    steps the author picked, in their order. Both read the same nodes, so they can't disagree.
 3. **Private unless shared, and everything is previewed.** The server builds the preview with the code
-   that publishes. Publishing names the study and view revisions that were previewed, and answers 409
-   when either has moved. A step added after publishing stays out until the author chooses it.
+   that publishes. Publishing names the previewed copy by its digest, and answers 409 when it would
+   serve anything else. (Revisions aren't enough: a note's autosave doesn't always move one.) A step added after publishing stays out until the author chooses it.
 4. **The copy is rebuilt from shared nodes, never copied from history.** Recorded step text names other
    nodes, so its wording is made again. The copy has its own ids, and holds no dates, email, study
    title, or id from our database. Notes go in only one by one, chosen by the author.
@@ -28,7 +28,8 @@ anyone but its owner can read anything in a study.
 7. **The web app asks as a stranger.** The reader page sends no cookie, and the route reads none, so an
    author sees exactly what others do.
 8. **AI's additions are named to readers.** A node or link that AI added says "From AI". AI can't
-   publish, and the MCP tools don't change.
+   publish, and the MCP tools don't change. That a passage came from AI is known only from the
+   history, so duplicating a study writes down which of its nodes did.
 
 `modules/publishing` owns the table and reads the study through the services other modules export. The
 mutation service allows a change to an archived study, and one that writes no event, only where a caller

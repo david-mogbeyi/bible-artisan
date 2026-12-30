@@ -679,7 +679,7 @@ Notes: POST /studies/:id/notes; GET/PATCH/DELETE /studies/:id/notes/:noteId; GET
 
 AI: POST /studies/:id/ai/summary; POST /ai/relationships; POST /ai/passages; POST /ai/tensions; POST /ai/questions. Branch summary, reasoning and continuation have no routes yet. Each returns 202 jobId, basisRevision, and statusUrl. GET /studies/:id/ai/jobs/:jobId; GET /studies/:id/summary; GET /studies/:id/ai/suggestions; POST suggestion/accept or /reject. Poll every two seconds while visible, backing off to ten seconds; stop polling on unmount. WebSockets are not required.
 
-Publishing: GET/PUT /studies/:id/publication (the author's choices); GET /studies/:id/publication/preview; POST /studies/:id/publication publishes or updates, naming the revisions that were previewed; DELETE /studies/:id/publication unpublishes. GET /public/studies/:publicId is the only route that serves study content without a session; it returns the published copy and nothing else.
+Publishing: GET/PUT /studies/:id/publication (the author's choices); GET /studies/:id/publication/preview; POST /studies/:id/publication publishes or updates, naming the copy that was previewed; DELETE /studies/:id/publication unpublishes. GET /public/studies/:publicId is the only route that serves study content without a session; it returns the published copy and nothing else.
 
 Privacy/export: GET/PUT /me/ai-consent; POST /studies/:id/exports with format markdown|json; GET export status/download; POST /me/exports for account export; DELETE /me with a recent emailed code. A private signed export URL expires after 15 minutes; object expires after 24 hours. Small studies may export synchronously behind the same response contract.
 

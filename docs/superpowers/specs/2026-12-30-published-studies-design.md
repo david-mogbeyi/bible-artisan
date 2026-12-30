@@ -183,9 +183,9 @@ Private, scoped by the session's owner. Another user's study is a 404.
 | `POST /v1/studies/:id/publication`        | Publishes, or updates what is published                       |
 | `DELETE /v1/studies/:id/publication`      | Unpublishes. Keeps the choices                                |
 
-Changes need `expectedRevision` and accept `Idempotency-Key`. Publishing also names what was previewed: the
-study's `contentRevision` and its view revision, which covers pictures and positions. If either has changed
-since, it answers 409 and the author looks at the preview again, so nothing unseen is ever published. Publishing and unpublishing write a
+Changes need `expectedRevision` and accept `Idempotency-Key`. Publishing also names what was previewed: a
+digest of the whole copy. If publishing would now serve anything else, it answers 409 and the author looks at
+the preview again, so nothing unseen is ever published. Publishing and unpublishing write a
 `study_published` or `study_unpublished` StudyEvent in the same transaction. They don't change the study's
 content revision, and saving choices writes no event.
 
