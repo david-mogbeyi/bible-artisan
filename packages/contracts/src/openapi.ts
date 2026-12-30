@@ -414,7 +414,7 @@ function publicationPaths(): Record<string, Record<string, unknown>> {
         responses: changed,
       },
       post: {
-        description: `Publishes the saved draft as a fixed copy, or replaces the published copy under the same link. contentRevision and viewRevision name the study as it was previewed: when either has moved it is 409 PUBLICATION_PREVIEW_STALE and nothing is published. No shared step is 422 PUBLICATION_EMPTY; a copy over 5 MB is 413 PUBLICATION_TOO_LARGE. study_published. ${PUBLICATION_RULES}`,
+        description: `Publishes the saved draft as a fixed copy, or replaces the published copy under the same link. digest names the copy that was previewed: when publishing would serve anything else it is 409 PUBLICATION_PREVIEW_STALE and nothing is published. No shared step is 422 PUBLICATION_EMPTY; a copy over 5 MB is 413 PUBLICATION_TOO_LARGE. study_published. ${PUBLICATION_RULES}`,
         security: sessionCookie,
         parameters: [idempotencyKeyHeader, studyIdParam],
         requestBody: jsonBody('PublishStudyRequest'),

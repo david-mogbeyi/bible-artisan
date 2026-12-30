@@ -44,7 +44,7 @@ export const MAX_PUBLICATION_STEPS = 10_000;
 /** A link id: 128 random bits, base64url. */
 export const PUBLIC_ID_PATTERN = /^[A-Za-z0-9_-]{22}$/;
 
-/** 409: the study changed since the preview the author looked at, so nothing was published. */
+/** 409: publishing would serve something other than the preview the author looked at. */
 export const PUBLICATION_PREVIEW_STALE = 'PUBLICATION_PREVIEW_STALE';
 /** 422: no step is shared. */
 export const PUBLICATION_EMPTY = 'PUBLICATION_EMPTY';
@@ -218,11 +218,13 @@ export const savePublicationRequestSchema = z
   .superRefine(eachStepOnce);
 export type SavePublicationRequest = z.input<typeof savePublicationRequestSchema>;
 
-/** `POST`: publishes the saved draft, naming the study as it was previewed. */
+/** SHA-256 of the published copy a preview showed, base64url. */
+const previewDigestSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/);
+
+/** `POST`: publishes the saved draft, naming the copy that was previewed. */
 export const publishStudyRequestSchema = z.strictObject({
   expectedRevision: expectedRevisionSchema,
-  contentRevision: expectedRevisionSchema,
-  viewRevision: expectedRevisionSchema,
+  digest: previewDigestSchema,
 });
 export type PublishStudyRequest = z.input<typeof publishStudyRequestSchema>;
 
@@ -310,8 +312,8 @@ export type PublicationChange = z.infer<typeof publicationChangeSchema>;
 
 export const publicationPreviewSchema = z.object({
   revision: z.number().int().positive(),
-  contentRevision: z.number().int().positive(),
-  viewRevision: z.number().int().positive(),
+  /** Names `study`: publishing is refused when it would serve anything else. */
+  digest: previewDigestSchema,
   /** Exactly what publishing now would serve. */
   study: publishedStudySchema,
   /** What would change in public; null when the study isn't published. */

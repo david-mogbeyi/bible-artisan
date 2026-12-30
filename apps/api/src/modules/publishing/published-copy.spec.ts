@@ -79,8 +79,6 @@ const version = (name: string, of: string, number: number, statement: string): M
 
 const material = (values: Partial<PublicationMaterial>): PublicationMaterial => ({
   studyTitle: 'Private title',
-  contentRevision: 1,
-  viewRevision: 1,
   nodes: [],
   edges: [],
   versions: [],

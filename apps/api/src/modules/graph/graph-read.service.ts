@@ -2,7 +2,6 @@ import { Injectable } from '@nestjs/common';
 import {
   type ConclusionStatus,
   type EdgeType,
-  INITIAL_VIEW_REVISION,
   type NodeOrigin,
   type NodePicture,
   type Source,
@@ -13,12 +12,10 @@ import { StudyEdge } from '../../database/models/study-edge.model';
 import { StudyNodePicture } from '../../database/models/study-node-picture.model';
 import { StudyNodePosition } from '../../database/models/study-node-position.model';
 import { StudyNode } from '../../database/models/study-node.model';
-import { StudyViewState } from '../../database/models/study-view-state.model';
 import { sourceOf } from './nodes.service';
 
 /** A study's live graph with its full words, as plain data. */
 export interface LiveGraph {
-  viewRevision: number;
   /** Oldest first. */
   nodes: {
     id: string;
@@ -84,9 +81,7 @@ export class GraphReadService {
     });
     const positions = await StudyNodePosition.findAll({ where: scope });
     const pictures = await StudyNodePicture.findAll({ where: scope });
-    const viewState = await StudyViewState.findOne({ where: scope, attributes: ['revision'] });
     return {
-      viewRevision: viewState?.revision ?? INITIAL_VIEW_REVISION,
       nodes: nodes.map((node) => ({
         id: node.id,
         type: node.type,

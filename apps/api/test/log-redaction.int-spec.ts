@@ -5,6 +5,7 @@ import { type INestApplication, Module } from '@nestjs/common';
 import {
   CORRELATION_ID_HEADER,
   type PublicationMutationResponse,
+  type PublicationPreview,
   STUDY_START_REQUIRED,
 } from '@bible-artisan/contracts';
 import request, { type Response, type Test } from 'supertest';
@@ -939,11 +940,15 @@ describe('content-redacted operational logs', () => {
       includedNoteIds: [],
     });
     await expectLogged(saved, { method: 'PUT', route, status: 200 });
-    const published = await send('post', {
-      expectedRevision: 2,
-      contentRevision: 1,
-      viewRevision: 1,
+    const preview = await withPrivateChannels(http().get(`${path}/preview${query()}`), cookie);
+    // The author is sent their own words, so only the log lines are checked for them.
+    expect((await linesFor(preview)).access).toMatchObject({
+      method: 'GET',
+      route: `${route}/preview`,
+      status: 200,
     });
+    const { digest } = preview.body as PublicationPreview;
+    const published = await send('post', { expectedRevision: 2, digest });
     await expectLogged(published, { method: 'POST', route, status: 200 });
     const publicId = track(
       (published.body as PublicationMutationResponse).published?.publicId ?? 'missing-link',

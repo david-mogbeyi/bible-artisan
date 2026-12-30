@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   MAX_PUBLISHED_BYTES,
@@ -58,6 +58,10 @@ export const PUBLICATION_EVENTS = {
 const INITIAL_REVISION = 1;
 
 const newPublicId = (): string => randomBytes(16).toString('base64url');
+
+/** Names a copy by everything in it, so a preview and what is then published can be compared. */
+const digestOf = (study: PublishedStudy): string =>
+  createHash('sha256').update(JSON.stringify(study)).digest('base64url');
 
 const publishedState = (row: StudyPublication | null): PublicationResponse['published'] =>
   row?.publicId && row.publishedAt
@@ -141,8 +145,7 @@ export class PublicationService {
       const built = this.build(material, row);
       return {
         revision: row?.revision ?? INITIAL_REVISION,
-        contentRevision: material.contentRevision,
-        viewRevision: material.viewRevision,
+        digest: digestOf(built.study),
         study: built.study,
         changes:
           row?.snapshot && row.snapshotSources
@@ -188,8 +191,8 @@ export class PublicationService {
 
   /**
    * `POST …/publication`: publishes the saved choices, or updates the published copy under the
-   * same link. The request names the study as it was previewed, and under the study lock nothing
-   * can change it between that check and the copy, so nobody publishes what they haven't seen.
+   * same link. The request names the copy that was previewed by its digest, and anything else is
+   * refused: a revision would miss a note's autosave, which doesn't always move one.
    */
   publish(
     ownerId: string,
@@ -205,13 +208,8 @@ export class PublicationService {
       work: async (m) => {
         const row = await this.lockedRow(m, seen.expectedRevision);
         const material = await this.material(m.ownerId, m.studyId);
-        if (
-          material.contentRevision !== seen.contentRevision ||
-          material.viewRevision !== seen.viewRevision
-        ) {
-          throw new PublicationError(PUBLICATION_PREVIEW_STALE);
-        }
         const { study, sources } = this.build(material, row);
+        if (digestOf(study) !== seen.digest) throw new PublicationError(PUBLICATION_PREVIEW_STALE);
         if (study.steps.length === 0) throw new PublicationError(PUBLICATION_EMPTY);
         if (Buffer.byteLength(JSON.stringify(study), 'utf8') > MAX_PUBLISHED_BYTES) {
           throw new PublicationError(PUBLICATION_TOO_LARGE);
@@ -331,7 +329,6 @@ export class PublicationService {
     return {
       ...graph,
       studyTitle: study.title,
-      contentRevision: study.contentRevision,
       events,
       notes,
       passages: new Map(passages.map((passage) => [passage.referenceId, passage])),

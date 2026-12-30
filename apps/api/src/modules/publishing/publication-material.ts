@@ -10,7 +10,6 @@ import type { PathEvent } from '../thread/thread-read.service';
  */
 export interface PublicationMaterial extends LiveGraph {
   studyTitle: string;
-  contentRevision: number;
   /** The visible path events, oldest first. */
   events: PathEvent[];
   /** By reference id. */

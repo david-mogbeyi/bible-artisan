@@ -85,8 +85,8 @@ export function PublishPreview({
   useEffect(() => heading.current?.focus(), []);
 
   const publish = useMutation({
-    mutationFn: ({ revision, contentRevision, viewRevision }: PublicationPreview) => {
-      const body = { expectedRevision: revision, contentRevision, viewRevision };
+    mutationFn: ({ revision, digest }: PublicationPreview) => {
+      const body = { expectedRevision: revision, digest };
       return publishStudy(studyId, body, keys.for(body));
     },
     onSuccess: onPublished,

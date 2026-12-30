@@ -214,12 +214,12 @@ describe('published studies (ADR 0004)', () => {
 
   /** Publishes the saved choices as the author would: previewed first. Returns the link id. */
   async function publish(studyId: string): Promise<string> {
-    const { revision: expectedRevision, contentRevision, viewRevision } = await previewOf(studyId);
+    const { revision: expectedRevision, digest } = await previewOf(studyId);
     const { published } = await ok<PublicationMutationResponse>(
       alice,
       'post',
       publicationPath(studyId),
-      { expectedRevision, contentRevision, viewRevision },
+      { expectedRevision, digest },
     );
     if (!published) throw new Error('expected a published study');
     return published.publicId;
@@ -586,8 +586,8 @@ describe('published studies (ADR 0004)', () => {
   it('refuses to publish a study that changed since its preview', async () => {
     const studyId = await newStudy(alice);
     const nodeId = await thought(studyId, 'Previewed');
-    const { revision: expectedRevision, contentRevision, viewRevision } = await previewOf(studyId);
-    const seen = { expectedRevision, contentRevision, viewRevision };
+    const { revision: expectedRevision, digest } = await previewOf(studyId);
+    const seen = { expectedRevision, digest };
     // As ChatGPT or another tab would.
     await editNode(studyId, nodeId, { text: 'Unseen' });
     const attempt = await send(alice, 'post', publicationPath(studyId), seen);
@@ -595,13 +595,12 @@ describe('published studies (ADR 0004)', () => {
 
     const next = await previewOf(studyId);
     await ok(alice, 'patch', `${STUDIES}/${studyId}/positions`, {
-      expectedRevision: next.viewRevision,
+      expectedRevision: 1,
       positions: [{ nodeId, x: 5, y: 6 }],
     });
     const moved = await send(alice, 'post', publicationPath(studyId), {
       expectedRevision: next.revision,
-      contentRevision: next.contentRevision,
-      viewRevision: next.viewRevision,
+      digest: next.digest,
     });
     expect(answer(moved)).toStrictEqual([409, PREVIEW_STALE]);
     expect((await publicationOf(studyId)).published).toBeNull();
@@ -609,6 +608,35 @@ describe('published studies (ADR 0004)', () => {
       x: 5,
       y: 6,
     });
+  });
+
+  it('refuses to publish a note edited since the preview, even an autosave that keeps no version', async () => {
+    const studyId = await newStudy(alice);
+    const nodeId = await thought(studyId, 'Shared');
+    const noteId = await addNote(studyId, nodeId, text('Previewed'));
+    const editNote = async (words: string) => {
+      const { revision } = await ok<{ revision: number }>(
+        alice,
+        'get',
+        `${STUDIES}/${studyId}/notes/${noteId}`,
+      );
+      await ok(alice, 'patch', `${STUDIES}/${studyId}/notes/${noteId}`, {
+        expectedRevision: revision,
+        content: text(words),
+      });
+    };
+    await save(studyId, { includedNoteIds: [noteId] });
+    const { revision: expectedRevision, digest } = await previewOf(studyId);
+    const { contentRevision } = await studyRow(studyId);
+    await editNote('Unseen');
+    // The study's revision doesn't tell: what is compared is the copy itself.
+    expect((await studyRow(studyId)).contentRevision).toBe(contentRevision);
+    const attempt = await send(alice, 'post', publicationPath(studyId), {
+      expectedRevision,
+      digest,
+    });
+    expect(answer(attempt)).toStrictEqual([409, PREVIEW_STALE]);
+    expect((await publicationOf(studyId)).published).toBeNull();
   });
 
   it("checks the publication's own revision, replays a retry, and leaves the study's history alone on a save", async () => {
@@ -678,12 +706,8 @@ describe('published studies (ADR 0004)', () => {
     ]);
 
     const preview = await previewOf(studyId);
-    const named = {
-      contentRevision: preview.contentRevision,
-      viewRevision: preview.viewRevision,
-    };
     const post = (more: object) =>
-      send(alice, 'post', publicationPath(studyId), { ...named, ...more });
+      send(alice, 'post', publicationPath(studyId), { digest: preview.digest, ...more });
     expect(answer(await post({}))).toStrictEqual([428, REVISION_MISSING]);
     expect(answer(await post({ expectedRevision: 1 }))).toStrictEqual([409, conflict(2)]);
     expect(answer(await post({ expectedRevision: 2 }))).toStrictEqual([
@@ -705,12 +729,8 @@ describe('published studies (ADR 0004)', () => {
     });
     const row = await StudyPublication.findOne({ where: { studyId }, rejectOnEmpty: true });
     expect(row.choices.privateNodeIds).toStrictEqual([nodeId]);
-    const { revision: expectedRevision, contentRevision, viewRevision } = await previewOf(studyId);
-    const res = await send(alice, 'post', publicationPath(studyId), {
-      expectedRevision,
-      contentRevision,
-      viewRevision,
-    });
+    const { revision: expectedRevision, digest } = await previewOf(studyId);
+    const res = await send(alice, 'post', publicationPath(studyId), { expectedRevision, digest });
     expect(answer(res)).toStrictEqual([422, EMPTY]);
   });
 
@@ -740,8 +760,7 @@ describe('published studies (ADR 0004)', () => {
     const seen = await previewOf(studyId);
     const trashed = await send(alice, 'post', publicationPath(studyId), {
       expectedRevision: seen.revision,
-      contentRevision: seen.contentRevision,
-      viewRevision: seen.viewRevision,
+      digest: seen.digest,
     });
     expect(answer(trashed)).toStrictEqual([422, TRASHED]);
   });
@@ -786,8 +805,7 @@ describe('published studies (ADR 0004)', () => {
         send(owner, 'put', publicationPath(id), { expectedRevision: 2, ...draft }),
         send(owner, 'post', publicationPath(id), {
           expectedRevision: 2,
-          contentRevision: 2,
-          viewRevision: 1,
+          digest: 'A'.repeat(43),
         }),
         send(owner, 'delete', publicationPath(id), { expectedRevision: 2 }),
       ]);
