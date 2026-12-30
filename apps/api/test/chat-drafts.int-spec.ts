@@ -444,6 +444,10 @@ describe('drafts from a chat with Claude', () => {
     await expect(claudeWith(second)).rejects.toThrow();
     expect(answer(await send(alice, 'get', '/v1/me/claude'))).toStrictEqual([200, nothing]);
     await claudeWith(bobKey);
+    // Whatever signs the other devices out ends the key as well.
+    const third = await connect(alice);
+    expect((await send(alice, 'delete', '/v1/me/devices')).status).toBe(204);
+    await expect(claudeWith(third)).rejects.toThrow();
     // An account being deleted is closed to Claude at once.
     await User.update({ deletionRequestedAt: new Date() }, { where: { id: bob.id } });
     await expect(claudeWith(bobKey)).rejects.toThrow();

@@ -11,8 +11,8 @@ const BEARER = /^Bearer (ba_claude_[A-Za-z0-9_-]{43})$/i;
 
 /**
  * The account's connection to Claude (ADR 0003): one key, of which only the SHA-256 is kept. It
- * works only on routes marked `@ForClaude()` (see `SessionGuard`), until the user disconnects or
- * makes a new one.
+ * works only on routes marked `@ForClaude()` (see `SessionGuard`), until the user disconnects, makes
+ * a new one, or signs their other devices out (`SessionService`).
  */
 @Injectable()
 export class ClaudeConnectionService {

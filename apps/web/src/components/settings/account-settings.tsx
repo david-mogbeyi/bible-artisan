@@ -26,6 +26,7 @@ import {
   startOtp,
 } from '@/lib/auth';
 import { dateFormat } from '@/lib/dates';
+import { CLAUDE_QUERY_KEY } from '@/lib/drafts';
 import { GoogleSetting, useGoogleResult } from './google-setting';
 import { same, Setting, SettingForm, useFirstField } from './setting-form';
 import { TwoStepSetting } from './two-step-setting';
@@ -66,6 +67,8 @@ export function AccountSettings({ me }: { me: MeResponse }) {
     setNotice(message);
     noticeRef.current?.focus();
     void queryClient.invalidateQueries({ queryKey: SECURITY_QUERY_KEY });
+    // What signs the other devices out disconnects Claude too.
+    void queryClient.invalidateQueries({ queryKey: CLAUDE_QUERY_KEY });
   }
   const cancel = () => show(null);
 

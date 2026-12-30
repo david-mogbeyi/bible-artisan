@@ -19,6 +19,7 @@ export const CLAUDE_COPY = {
   off: 'Not connected.',
   failed: "Couldn't do that. Try again.",
   disconnected: 'Claude is disconnected. Its key no longer works.',
+  ends: 'A new key replaces the one you have now. Signing your other devices out, or changing your password, disconnects Claude too.',
   once: 'Run this once in a terminal, then start a new Claude Code session. The key in it is shown only now, and works like a password for your studies.',
 } as const;
 
@@ -115,9 +116,7 @@ export function ClaudeSettings() {
               </button>
             ) : null}
           </div>
-          {state.connected ? (
-            <p className="text-sm text-muted">A new key replaces the one you have now.</p>
-          ) : null}
+          {state.connected ? <p className="text-sm text-muted">{CLAUDE_COPY.ends}</p> : null}
         </>
       ) : null}
       <p ref={status} role="status" tabIndex={-1} className="empty:sr-only">
