@@ -31,6 +31,9 @@ interface Owner {
 const anyId: unknown = expect.stringMatching(/^[0-9a-f]{8}-/);
 const anyTime: unknown = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/);
 
+const REMOVED =
+  'The user removed or replaced this before. Do not add it again. read_study shows what is there now.';
+
 /** The points of a real conversation: Moses' words, Isaiah's, and John's use of them. */
 const CONVERSATION = {
   nodes: [
@@ -313,16 +316,58 @@ describe("the user's own Claude", () => {
       {
         key: 't',
         status: 'not_added',
-        problem: 'The user removed this from the study before. Do not add it again.',
+        problem: REMOVED,
       },
       {
         from: 'isa',
         to: question,
         status: 'not_added',
-        problem: 'The user removed this from the study before. Do not add it again.',
+        problem: REMOVED,
       },
     ]);
     expect(await studyState(studyId)).toStrictEqual(before);
+  });
+
+  it('keeps out a link the user removed or dismissed when Claude still drafted, whose ends were drafts', async () => {
+    const owner = await signedInUser();
+    const { studyId } = await newStudy(owner);
+    const claude = await claudeWith(await connect(owner));
+    const [deut, isa] = CONVERSATION.nodes;
+    const { nodes } = await add(claude, studyId, { nodes: [deut, isa] });
+    const rows = await AiSuggestion.findAll({
+      where: { studyId },
+      order: [['createdAt', 'ASC']],
+    });
+    const rowOf = (index: number) => {
+      const entry = nodes[index];
+      const nodeId = entry && 'nodeId' in entry ? entry.nodeId : '';
+      return rows.find((row) => row.acceptedNodeId === nodeId)?.id ?? null;
+    };
+    await AiSuggestion.create({
+      ownerId: owner.id,
+      studyId,
+      jobId: null,
+      capability: 'chat_links',
+      status: 'rejected',
+      decidedAt: new Date(),
+      decidedBy: owner.id,
+      edgeType: 'parallels',
+      sourceSuggestionId: rowOf(0),
+      targetSuggestionId: rowOf(1),
+      proposalJson: { rationale: 'As drafted', evidence: [] },
+      signature: 'signed-by-its-drafts',
+      basisContentRevision: 1,
+      dependencyVersions: {},
+      modelId: 'claude-chat',
+      promptVersion: 'chat-drafts-1',
+    });
+    const again = await add(claude, studyId, {
+      nodes: [deut, isa],
+      links: [{ from: 'isa', to: 'deut', type: 'parallels', reason: 'The other way round' }],
+    });
+    expect(again.links).toStrictEqual([
+      { from: 'isa', to: 'deut', status: 'not_added', problem: REMOVED },
+    ]);
   });
 
   it('adds all of a batch or none of it, and nothing to a study that is archived', async () => {

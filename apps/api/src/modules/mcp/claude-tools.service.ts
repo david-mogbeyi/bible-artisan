@@ -39,7 +39,7 @@ const INSTRUCTIONS = `Bible Artisan is the user's own Bible study workspace. A s
 While you and the user talk about Scripture, draw the conversation into their study as you go, without being asked each time:
 - Find the study first with list_studies. If more than one could fit, ask which. Then call read_study once, so you link to what is already there.
 - After each answer that makes a point worth keeping, call add_to_study: the passages discussed, the questions raised, the thoughts reached, and how they connect. Link everything you add to something. A few good nodes beat many.
-- What you add is in the study at once, and the user sees it appear within seconds. You cannot change or remove anything there, so add only what you would stand by. The user removes what they do not want, and what they removed stays out.
+- What you add is in the study at once, and the user sees it appear within seconds. You cannot change or remove anything there, so add only what you would stand by. The user removes what they do not want, and what you added and they removed stays out.
 - Never add a conclusion: only the user concludes. Word a thought as an observation from the conversation, not as a settled answer.
 - Use read_passage for the wording of any verse you quote. Never quote Scripture from memory.
 - Mention what you added in a few words at most. The conversation comes first.`;

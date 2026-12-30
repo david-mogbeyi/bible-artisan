@@ -53,7 +53,8 @@ export interface AdditionReport extends Record<string, unknown> {
 
 type Passage = { referenceId: string; editionId: string; label: string };
 
-const REMOVED = 'The user removed this from the study before. Do not add it again.';
+const REMOVED =
+  'The user removed or replaced this before. Do not add it again. read_study shows what is there now.';
 
 /**
  * What the user's own Claude adds to a study while they talk (ADR 0003): passages, questions,
@@ -138,7 +139,7 @@ export class ClaudeAdditionsService {
       ),
     );
     const earlier = new Map<string, { nodeId: string | null }[]>();
-    for (const row of await AiSuggestion.findAll({
+    const rows = await AiSuggestion.findAll({
       where: {
         ownerId: m.ownerId,
         studyId: m.studyId,
@@ -146,10 +147,29 @@ export class ClaudeAdditionsService {
         // The user added it and may have removed it since, or dismissed it when it was a draft.
         status: ['accepted', 'rejected'],
       },
-      attributes: ['signature', 'acceptedNodeId'],
-    })) {
-      const same = earlier.get(row.signature) ?? [];
-      earlier.set(row.signature, [...same, { nodeId: row.acceptedNodeId }]);
+      attributes: [
+        'id',
+        'capability',
+        'signature',
+        'acceptedNodeId',
+        'edgeType',
+        'sourceNodeId',
+        'targetNodeId',
+        'sourceSuggestionId',
+        'targetSuggestionId',
+      ],
+    });
+    const nodeOf = new Map(rows.map((row) => [row.id, row.acceptedNodeId]));
+    for (const row of rows) {
+      // A link from when Claude drafted was signed by the drafts at its ends: by their nodes now.
+      const source = row.sourceNodeId ?? nodeOf.get(row.sourceSuggestionId ?? '');
+      const target = row.targetNodeId ?? nodeOf.get(row.targetSuggestionId ?? '');
+      const signature =
+        row.edgeType && source && target
+          ? linkSignature(row.edgeType, source, target)
+          : row.signature;
+      const same = earlier.get(signature) ?? [];
+      earlier.set(signature, [...same, { nodeId: row.acceptedNodeId }]);
     }
 
     const report: AdditionReport = { nodes: [], links: [] };
@@ -202,11 +222,10 @@ export class ClaudeAdditionsService {
         if (requiresQuestionTarget(link.type) && live.get(to) !== 'question') {
           return { status: 'not_added', problem: `"${link.type}" has to point to a question.` };
         }
-        const [source, target] =
-          isSymmetricEdgeType(link.type) && from > to ? [to, from] : [from, to];
+        const [source, target] = endsOf(link.type, from, to);
         const held = await this.edges.liveEdgeKeys(m.ownerId, m.studyId, [source, target]);
         if (held.has(`${source}:${target}:${link.type}`)) return { status: 'already_in_study' };
-        const signature = signatureOf('link', [link.type, source, target].join('|'));
+        const signature = linkSignature(link.type, source, target);
         if (earlier.has(signature)) return { status: 'not_added', problem: REMOVED };
 
         await this.addLink(m, { ...link, source, target }, signature);
@@ -373,6 +392,15 @@ export class ClaudeAdditionsService {
 function required<T>(value: T | null): T {
   if (value === null) throw new Error('ClaudeAdditions: a passage was not resolved');
   return value;
+}
+
+/** A two-way link has its ends in one order, whichever way round it was sent. */
+function endsOf(type: EdgeType, from: string, to: string): [string, string] {
+  return isSymmetricEdgeType(type) && from > to ? [to, from] : [from, to];
+}
+
+function linkSignature(type: EdgeType, from: string, to: string): string {
+  return signatureOf('link', [type, ...endsOf(type, from, to)].join('|'));
 }
 
 function signatureOf(kind: string, key: string): string {
