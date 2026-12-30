@@ -22,7 +22,7 @@ export * from './thread';
 export * from './ai';
 export * from './preferences';
 export * from './ai-insights';
-export * from './ai-drafts';
+export * from './claude';
 export * from './resume';
 export * from './export';
 export * from './limits';

@@ -264,6 +264,22 @@ describe('StepPanel and StudyPath', () => {
     expect(within(panel()).getByText('Step 2 of 3')).toBeTruthy();
   });
 
+  it('steps through a replay from the panel and the path without ending it', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Start replay' }));
+    // Not offered while the study is only being looked at, so it tells a replay from an ended one.
+    const ask = () => screen.queryByRole('button', { name: 'Ask a new question' });
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Next step' }));
+    expect(within(panel()).getByText('Step 2 of 3')).toBeTruthy();
+    expect(ask()).toBeNull();
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Back to the previous step' }));
+    expect(within(panel()).getByText('Step 1 of 3')).toBeTruthy();
+    expect(ask()).toBeNull();
+    fireEvent.click(within(path()).getByRole('button', { name: /Romans 9:1/ }));
+    expect(within(panel()).getByText('Step 2 of 3')).toBeTruthy();
+    expect(ask()).toBeNull();
+  });
+
   it('keeps a half-written question through a replay', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Ask a new question' }));

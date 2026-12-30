@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { aboutResponseSchema } from './about';
-import { claudeConnectionSchema, connectClaudeResponseSchema } from './ai-drafts';
+import { claudeConnectionSchema, connectClaudeResponseSchema } from './claude';
 import {
   accountSecurityResponseSchema,
   changeEmailRequestSchema,
@@ -485,9 +485,12 @@ function accountPaths(): Record<string, Record<string, unknown>> {
       ),
     },
     '/me/claude': {
-      get: operation('Whether a chat with Claude may read and draft in this account.', {
-        200: jsonResponse('The connection', 'ClaudeConnection'),
-      }),
+      get: operation(
+        'Whether a chat with Claude may read and add to the studies of this account.',
+        {
+          200: jsonResponse('The connection', 'ClaudeConnection'),
+        },
+      ),
       post: operation(
         'Makes the key Claude connects with, replacing the one before it. The key is shown this once; only its hash is kept.',
         { 201: jsonResponse('The new key', 'ConnectClaudeResponse') },

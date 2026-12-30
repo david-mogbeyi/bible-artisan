@@ -40,6 +40,8 @@ import {
 } from 'react';
 import { SceneDefs } from '@/components/scene/block';
 import {
+  ArrowLeft,
+  ArrowRight,
   Crosshair,
   LayoutGrid,
   Link2,
@@ -57,15 +59,7 @@ import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert
 import { useAddFrom } from '@/components/nodes/use-add-from';
 import { useItemDeletion } from '@/components/nodes/use-item-deletion';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
-import {
-  type CanvasNode,
-  draftScene,
-  type DraftScene,
-  placeDrafts,
-  toDraftEdges,
-  toDraftNodes,
-} from '@/lib/draft-view';
-import { type Draft, useDrafts } from '@/lib/drafts';
+import { useClaudeAdditions } from '@/lib/claude';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { type GraphViewMode, useGraphView, useGraphViewStore } from '@/lib/graph-store';
 import {
@@ -74,6 +68,7 @@ import {
   FOCUS_DEPTH,
   fitNodeIds,
   focusStart,
+  type GraphFlowNode,
   isValidConnection,
   MAX_ARRANGE_NODES,
   MAX_ZOOM,
@@ -106,20 +101,12 @@ import {
   type ConnectOutcome,
   type ConnectPrefill,
 } from './connect-dialog';
-import { DraftNode } from './draft-node';
-import { DraftTray } from './draft-tray';
-import { DraftWire } from './draft-wire';
 import { GraphListView } from './graph-list-view';
 import { type ItemAction, ItemMenu } from './item-menu';
 import { NODE_TYPES } from './graph-node';
 import { Popover } from './popover';
 import { EDGE_TYPES, SceneGround } from './scene-wire';
-import { DraftDecisionsContext, useDraftDecisions } from './use-draft-decisions';
 import { type LayoutSaveStatus, usePositionSaver } from './use-position-saver';
-
-/** Stable for React Flow, as the two they add to. */
-const CANVAS_NODE_TYPES = { ...NODE_TYPES, draft: DraftNode };
-const CANVAS_EDGE_TYPES = { ...EDGE_TYPES, draft: DraftWire };
 
 export const GRAPH_COPY = {
   loading: 'Loading the graph…',
@@ -140,7 +127,8 @@ export const GRAPH_COPY = {
   tidyPreview: 'Previewing a tidier layout. Nothing is saved until you apply it.',
   play: 'Play my study',
   showEverything: 'Show everything',
-  replayDone: 'That was your study. Everything is shown again.',
+  replayDone: 'That was your study.',
+  autoPlay: 'Auto-play',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
   selectToConnect: 'Select one or two nodes to connect.',
@@ -162,10 +150,12 @@ export const GRAPH_COPY = {
  * BIB-53: React Flow's own screen-reader text, matched to this canvas. Its defaults offer Delete
  * without asking (off here) and announce each arrow-key move with the position from before the move.
  */
-function canvasAriaLabels(movable: boolean): Partial<AriaLabelConfig> {
-  const node = movable
-    ? 'Enter or Space selects this node and opens it in the Nodes tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.'
-    : 'Enter or Space selects this node and opens it in the Nodes tab. Shift+F10 opens its quick actions. Escape clears the selection.';
+function canvasAriaLabels(movable: boolean, replaying: boolean): Partial<AriaLabelConfig> {
+  const node = replaying
+    ? 'Your study is being played. The left and right arrow keys go back and forward one step. Escape shows everything.'
+    : movable
+      ? 'Enter or Space selects this node and opens it in the Nodes tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.'
+      : 'Enter or Space selects this node and opens it in the Nodes tab. Shift+F10 opens its quick actions. Escape clears the selection.';
   return {
     'node.a11yDescription.default': node,
     'node.a11yDescription.keyboardDisabled': node,
@@ -183,7 +173,6 @@ const LOAD_COPY: ProblemCopy = {
 };
 
 const NO_STEPS: readonly StudyStep[] = [];
-const NO_DRAFTS: readonly Draft[] = [];
 const STATS = [
   { type: 'scripture', one: 'passage', many: 'passages' },
   { type: 'question', one: 'question', many: 'questions' },
@@ -196,7 +185,7 @@ const itemElement = (canvas: HTMLElement | null, nodeId: string) =>
     (element) => element.dataset.id === nodeId,
   );
 const NOTHING: ReadonlyMap<string, number> = new Map();
-/** How long "Play my study" stays on each step. */
+/** How long "Play my study" stays on each step when it plays by itself. */
 export const REPLAY_STEP_MS = 2200;
 /** A step is looked at from at least this near; the camera never zooms in past 1. */
 const READING_ZOOM = 0.7;
@@ -263,103 +252,69 @@ export function GraphSection({
     queryKey: graphQueryKey(study.id),
     queryFn: () => fetchGraph(study.id),
   });
-  // ADR 0003: what Claude drew while the user talks with it, beside the study and not in it.
-  const active = study.lifecycle === 'active';
-  const drafted = useDrafts(study.id, active);
-  const drafts = (active ? drafted.data?.items : null) ?? NO_DRAFTS;
-  const { decide, pending, message, added } = useDraftDecisions(study.id, drafts);
-  const decisions = useMemo(() => ({ decide, pending }), [decide, pending]);
-  const scene = useMemo(
-    () => draftScene({ nodes: graph.data?.nodes ?? [] }, drafts, added),
-    [added, drafts, graph.data?.nodes],
-  );
-  const suggested = useMemo(() => {
-    const ids = new Set([...scene.nodes, ...scene.links].map((draft) => draft.id));
-    return drafts.filter((draft) => ids.has(draft.id));
-  }, [drafts, scene]);
-  // Closed over the scene, which has the same buttons; open beside List View, which hasn't.
-  const listed = useGraphView((s) => s.viewMode === 'list');
-  const [trayOpen, setTrayOpen] = useState<boolean | null>(null);
-  const showWhy = trayOpen ?? listed;
-  const tray = (
-    <DraftTray
-      studyId={study.id}
-      drafts={suggested}
-      nodes={graph.data?.nodes ?? []}
-      decisions={decisions}
-      message={message}
-      open={showWhy}
-      onToggle={() => setTrayOpen(!showWhy)}
-    />
-  );
+  const follow = useClaudeAdditions(study, graph.data?.contentRevision);
   return (
-    <DraftDecisionsContext value={decisions}>
-      <section
-        aria-labelledby={headingId}
-        // The scene never shrinks into the path under it: in a short window the sheet scrolls.
-        className="flex min-h-0 flex-1 flex-col gap-2 has-[.scene-stage]:min-h-fit"
-      >
-        <h2 id={headingId} className="sr-only">
-          Graph
-        </h2>
-        {graph.data ? (
-          <>
-            {/* A failed background refetch: the canvas stays, with a non-blocking alert. */}
-            {graph.isError ? (
-              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-                <p>{GRAPH_COPY.refreshFailed}</p>
-                <button type="button" onClick={() => void graph.refetch()} className="link">
-                  Retry
-                </button>
+    <section
+      aria-labelledby={headingId}
+      // The scene never shrinks into the path under it: in a short window the sheet scrolls.
+      className="flex min-h-0 flex-1 flex-col gap-2 has-[.scene-stage]:min-h-fit"
+    >
+      <h2 id={headingId} className="sr-only">
+        Graph
+      </h2>
+      {graph.data ? (
+        <>
+          {/* A failed background refetch: the canvas stays, with a non-blocking alert. */}
+          {graph.isError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+              <p>{GRAPH_COPY.refreshFailed}</p>
+              <button type="button" onClick={() => void graph.refetch()} className="link">
+                Retry
+              </button>
+            </div>
+          ) : null}
+          {graph.data.nodes.length === 0 ? (
+            <>
+              {tools}
+              <div className="scene-stage flex min-h-[320px] flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
+                <img src="/scene/book.webp" alt="" width={180} height={180} />
+                <p className="font-semibold">{GRAPH_COPY.empty}</p>
+                {onAdd && study.lifecycle === 'active' ? (
+                  <button type="button" onClick={onAdd} className="btn btn-primary mt-2">
+                    <Plus aria-hidden="true" className="size-4" />
+                    Add node
+                  </button>
+                ) : null}
               </div>
-            ) : null}
-            {graph.data.nodes.length === 0 && scene.nodes.length === 0 ? (
-              <>
-                {tools}
-                {tray}
-                <div className="scene-stage flex min-h-[320px] flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
-                  <img src="/scene/book.webp" alt="" width={180} height={180} />
-                  <p className="font-semibold">{GRAPH_COPY.empty}</p>
-                  {onAdd && study.lifecycle === 'active' ? (
-                    <button type="button" onClick={onAdd} className="btn btn-primary mt-2">
-                      <Plus aria-hidden="true" className="size-4" />
-                      Add node
-                    </button>
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <ReactFlowProvider>
-                <GraphCanvas
-                  study={study}
-                  graph={graph.data}
-                  onReload={onReload}
-                  savedViewport={savedViewport}
-                  openedNodeId={openedNodeId}
-                  steps={steps}
-                  tools={tools}
-                  onAdd={onAdd}
-                  scene={scene}
-                  added={added}
-                  draftsLoaded={drafted.data !== undefined}
-                  tray={tray}
-                />
-              </ReactFlowProvider>
-            )}
-          </>
-        ) : graph.isError ? (
-          <ProblemAlert error={graph.error} copy={LOAD_COPY} onRetry={() => void graph.refetch()} />
-        ) : (
-          <div
-            role="status"
-            className="scene-stage flex min-h-[320px] flex-1 items-center justify-center text-muted"
-          >
-            {GRAPH_COPY.loading}
-          </div>
-        )}
-      </section>
-    </DraftDecisionsContext>
+            </>
+          ) : (
+            <ReactFlowProvider>
+              <GraphCanvas
+                study={study}
+                graph={graph.data}
+                onReload={onReload}
+                savedViewport={savedViewport}
+                openedNodeId={openedNodeId}
+                steps={steps}
+                tools={tools}
+                onAdd={onAdd}
+                follow={follow}
+              />
+            </ReactFlowProvider>
+          )}
+        </>
+      ) : graph.isError ? (
+        <ProblemAlert error={graph.error} copy={LOAD_COPY} onRetry={() => void graph.refetch()} />
+      ) : (
+        <div
+          role="status"
+          className="scene-stage flex min-h-[320px] flex-1 items-center justify-center text-muted"
+        >
+          {GRAPH_COPY.loading}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -395,10 +350,7 @@ function GraphCanvas({
   steps,
   tools,
   onAdd,
-  scene,
-  added,
-  draftsLoaded,
-  tray,
+  follow,
 }: {
   study: StudyResponse;
   graph: GraphResponse;
@@ -408,12 +360,8 @@ function GraphCanvas({
   steps: readonly StudyStep[];
   tools: ReactNode;
   onAdd: (() => void) | undefined;
-  /** What Claude suggests (ADR 0003), drawn beside the graph and never part of it. */
-  scene: DraftScene;
-  /** Which draft each node just added was: it stays where the draft stood. */
-  added: Readonly<Record<string, string>>;
-  draftsLoaded: boolean;
-  tray: ReactNode;
+  /** What is shown came from Claude (ADR 0003), not from this page: the camera follows it. */
+  follow: boolean;
 }) {
   const store = useGraphViewStore();
   const flow = useReactFlow();
@@ -491,28 +439,10 @@ function GraphCanvas({
   const stored = useMemo(() => storedPositions(graph.positions), [graph.positions]);
   const [fallback, setFallback] = useState(() => fallbackPositions(content, stored));
   const [placedFor, setPlacedFor] = useState(graph.nodes);
-  // The drafts' places, never saved. An added node takes its draft's.
-  const [draftPlaces, setDraftPlaces] = useState(() =>
-    placeDrafts(content, scene, { ...fallback, ...stored, ...localPositions }),
-  );
-  const [draftsPlacedFor, setDraftsPlacedFor] = useState({ scene, fallback });
   if (placedFor !== graph.nodes) {
     setPlacedFor(graph.nodes);
-    setFallback((previous) => {
-      const drafted = Object.entries(added).flatMap(([nodeId, draftId]) => {
-        const at = draftPlaces[draftId];
-        return at ? [[nodeId, at] as const] : [];
-      });
-      return fallbackPositions(
-        content,
-        { ...stored, ...localPositions },
-        { ...Object.fromEntries(drafted), ...previous },
-      );
-    });
-  } else if (draftsPlacedFor.scene !== scene || draftsPlacedFor.fallback !== fallback) {
-    setDraftsPlacedFor({ scene, fallback });
-    setDraftPlaces((previous) =>
-      placeDrafts(content, scene, { ...fallback, ...stored, ...localPositions }, previous),
+    setFallback((previous) =>
+      fallbackPositions(content, { ...stored, ...localPositions }, previous),
     );
   }
 
@@ -552,6 +482,8 @@ function GraphCanvas({
   );
   // "Play my study" shows exactly the steps so far, whatever is filtered or focused.
   const replayIndex = replay ? Math.min(replay.index, steps.length - 1) : null;
+  const inReplay = replayIndex !== null;
+  const replayNode = replayIndex === null ? null : (steps[replayIndex]?.nodeId ?? null);
   const replayed = useMemo(
     () => (replayIndex === null ? null : replayView(steps, replayIndex)),
     [replayIndex, steps],
@@ -572,7 +504,11 @@ function GraphCanvas({
     () => new Map(graph.nodes.map((node) => [node.id, node])),
     [graph.nodes],
   );
-  const selected = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
+  // While the study is played, the step it has reached stands out, not what was selected before.
+  const selected = useMemo(
+    () => new Set(replayNode ? [replayNode] : selectedNodeIds),
+    [replayNode, selectedNodeIds],
+  );
   // Handles start a drag-to-connect only where nodes can be moved too (editable and wide).
   // One item alone can still be dragged from: on empty ground that adds the next one.
   const connectable = movable && !preview && !replay;
@@ -597,20 +533,7 @@ function GraphCanvas({
       : content.edges;
     return toFlowEdges({ nodes: content.nodes, edges: shown }, view.visible, settled);
   }, [content, replayed, settled, view.visible]);
-  // Not while the study is replayed or a layout previewed: those show the study alone.
-  const drafting = !replay && !preview && scene.nodes.length + scene.links.length > 0;
-  const canvasNodes = useMemo<CanvasNode[]>(
-    () => (drafting ? [...nodes, ...toDraftNodes(scene, draftPlaces)] : nodes),
-    [draftPlaces, drafting, nodes, scene],
-  );
-  const canvasEdges = useMemo(
-    () =>
-      drafting
-        ? [...edges, ...toDraftEdges(content, scene, view.visible, { ...settled, ...draftPlaces })]
-        : edges,
-    [content, draftPlaces, drafting, edges, scene, settled, view.visible],
-  );
-  const ariaLabels = useMemo(() => canvasAriaLabels(movable), [movable]);
+  const ariaLabels = useMemo(() => canvasAriaLabels(movable, inReplay), [inReplay, movable]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
@@ -635,17 +558,19 @@ function GraphCanvas({
         );
         save(moved);
       }
-      if (selection) store.getState().select(selection, 'canvas');
+      // Selecting ends a replay, and a stray click must not bring every node back.
+      if (selection && !store.getState().replay) store.getState().select(selection, 'canvas');
     },
     [save, store],
   );
 
   // A node picked in the Nodes list is brought into view on the canvas: only when the selection
   // changes, so the latest positions are read through a ref rather than being a dependency.
-  const placement = useRef({ positions, content, visible: view.visible, scene, draftPlaces });
+  const arranging = preview !== null || Object.keys(dragging).length > 0;
+  const placement = useRef({ positions, content, visible: view.visible, arranging });
   useEffect(() => {
-    placement.current = { positions, content, visible: view.visible, scene, draftPlaces };
-  }, [content, draftPlaces, positions, scene, view.visible]);
+    placement.current = { positions, content, visible: view.visible, arranging };
+  }, [arranging, content, positions, view.visible]);
 
   /**
    * Fits the canvas to what it shows (BIB-52): every shown node, or, when they can't all fit at
@@ -654,7 +579,7 @@ function GraphCanvas({
    * at 25% could show none of them.
    */
   const fitShown = useCallback(() => {
-    const { positions: shownAt, visible, scene: suggested } = placement.current;
+    const { positions: shownAt, visible } = placement.current;
     const { focus: focused, selectedNodeIds: picked } = store.getState();
     const anchor = [focused?.nodeId, picked.at(-1)].find((id) => id && visible.has(id)) ?? null;
     const { width, height } = flowStore.getState();
@@ -662,15 +587,7 @@ function GraphCanvas({
     // Queued by React Flow until its nodes are measured, so it also replaces the initial fit.
     return flow.fitView({
       ...FIT,
-      ...(ids.length > 0
-        ? {
-            nodes: [
-              ...ids.map((id) => ({ id })),
-              // With everything in view, what Claude suggests is too.
-              ...(ids.length === visible.size ? suggested.nodes.map(({ id }) => ({ id })) : []),
-            ],
-          }
-        : {}),
+      ...(ids.length > 0 ? { nodes: ids.map((id) => ({ id })) } : {}),
     });
   }, [flow, flowStore, store]);
 
@@ -740,73 +657,95 @@ function GraphCanvas({
     void fitShown();
   }, [canvasSize, fitShown, store, viewMode]);
 
-  // While the user talks with Claude, the scene follows what is drawn: new drafts out of view are
-  // brought into it with what they are linked to. Those already there on opening move nothing.
-  const seenDrafts = useRef<ReadonlySet<string> | null>(null);
+  // While the user talks with Claude, the scene follows what it adds: new nodes out of view are
+  // brought into it with what they are linked to. Not one the user just picked or added here.
+  const seen = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
-    if (!draftsLoaded) return;
-    const before = seenDrafts.current;
-    seenDrafts.current = new Set(scene.nodes.map(({ id }) => id));
-    if (!before || !drafting || viewMode !== 'graph') return;
-    const fresh = scene.nodes.filter(({ id }) => !before.has(id)).map(({ id }) => id);
-    const { width, height, transform } = flowStore.getState();
-    const [x, y, zoom] = transform;
-    const hidden = fresh.some((id) => {
-      const at = draftPlaces[id];
-      if (!at) return false;
-      const left = at.x * zoom + x;
-      const top = at.y * zoom + y;
-      return (
-        left < 0 || top < 0 || left + NODE_WIDTH * zoom > width || top + NODE_HEIGHT * zoom > height
-      );
-    });
-    if (!hidden) return;
-    const linked = scene.links.flatMap(({ source, target }) =>
-      fresh.includes(source.id) || fresh.includes(target.id) ? [source.id, target.id] : [],
+    const before = seen.current;
+    seen.current = new Set(content.nodes.map(({ id }) => id));
+    if (!before || !follow) return;
+    const fresh = content.nodes.filter(({ id }) => !before.has(id)).map(({ id }) => id);
+    if (fresh.length === 0) return;
+    const linked = content.edges.flatMap(({ sourceNodeId, targetNodeId }) =>
+      fresh.includes(sourceNodeId) || fresh.includes(targetNodeId)
+        ? [sourceNodeId, targetNodeId]
+        : [],
     );
     // In a task of its own, once React Flow has the new nodes. Not cancelled by a later render.
-    setTimeout(
-      () =>
-        void flow.fitView({
-          ...FIT,
-          nodes: [...new Set([...fresh, ...linked])].map((id) => ({ id })),
-          ...(prefersReducedMotion() ? {} : { duration: CAMERA_MS }),
-        }),
-      0,
-    );
-  }, [draftPlaces, drafting, draftsLoaded, flow, flowStore, scene, viewMode]);
+    setTimeout(() => {
+      const { selectedNodeIds: picked, replay: playing } = store.getState();
+      if (playing || fresh.some((id) => picked.includes(id))) return;
+      setAnnouncement(
+        `${fresh.length.toLocaleString('en-US')} new ${fresh.length === 1 ? 'node' : 'nodes'} in your study.`,
+      );
+      // Never under a drag or a layout being previewed.
+      if (placement.current.arranging || store.getState().viewMode !== 'graph') return;
+      const { positions: at, visible } = placement.current;
+      const { width, height, transform } = flowStore.getState();
+      const [x, y, zoom] = transform;
+      const hidden = fresh.some((id) => {
+        const p = at[id];
+        if (!p || !visible.has(id)) return false;
+        const left = p.x * zoom + x;
+        const top = p.y * zoom + y;
+        return (
+          left < 0 ||
+          top < 0 ||
+          left + NODE_WIDTH * zoom > width ||
+          top + NODE_HEIGHT * zoom > height
+        );
+      });
+      if (!hidden) return;
+      void flow.fitView({
+        ...FIT,
+        nodes: [...new Set([...fresh, ...linked])]
+          .filter((id) => visible.has(id))
+          .map((id) => ({ id })),
+        ...(prefersReducedMotion() ? {} : { duration: CAMERA_MS }),
+      });
+    }, 0);
+  }, [content, flow, flowStore, follow, store]);
 
-  // "Play my study": one step at a time, the camera on each, then everything again.
-  const replayNode = replayIndex === null ? null : (steps[replayIndex]?.nodeId ?? null);
+  // "Play my study": one step at a time, the camera on each. The user moves it, or auto-play does.
   useEffect(() => {
     if (replayNode) lookAt(replayNode);
   }, [lookAt, replayIndex, replayNode]);
   const replaying = replay?.playing ?? false;
   useEffect(() => {
     if (!replaying || replayIndex === null) return;
+    // It stops on the last step, where the user can still go back.
+    const last = steps.length - 1;
     const timer = setTimeout(() => {
-      if (replayIndex < steps.length - 1) {
-        store.getState().setReplay({ index: replayIndex + 1, playing: true });
-        return;
-      }
-      store.getState().setReplay(null);
-      setAnnouncement(GRAPH_COPY.replayDone);
-      setTimeout(() => void fitShown(), 0);
+      const index = Math.min(replayIndex + 1, last);
+      store.getState().setReplay({ index, playing: index < last });
     }, REPLAY_STEP_MS);
     return () => clearTimeout(timer);
-  }, [fitShown, replayIndex, replaying, steps.length, store]);
+  }, [replayIndex, replaying, steps.length, store]);
+
+  /** One step back or forward by hand, which also stops auto-play. */
+  function stepReplay(delta: -1 | 1) {
+    if (replayIndex === null) return;
+    const index = Math.min(Math.max(replayIndex + delta, 0), steps.length - 1);
+    store.getState().setReplay({ index, playing: false });
+  }
+
+  function toggleAutoPlay() {
+    if (!replay || replayIndex === null) return;
+    // From the last step it starts over.
+    const index = !replay.playing && replayIndex >= steps.length - 1 ? 0 : replayIndex;
+    store.getState().setReplay({ index, playing: !replay.playing });
+  }
 
   // The buttons that start and end a replay replace each other: focus goes to the one that is there
   // now, unless the user has moved on to something else.
-  const pauseButton = useRef<HTMLButtonElement>(null);
+  const forwardButton = useRef<HTMLButtonElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const wasReplaying = useRef(false);
-  const inReplay = replayIndex !== null;
   useEffect(() => {
     if (wasReplaying.current === inReplay) return;
     wasReplaying.current = inReplay;
     if (document.activeElement && document.activeElement !== document.body) return;
-    (inReplay ? pauseButton : playButton).current?.focus({ preventScroll: true });
+    (inReplay ? forwardButton : playButton).current?.focus({ preventScroll: true });
   }, [inReplay]);
 
   function endReplay() {
@@ -1103,8 +1042,8 @@ function GraphCanvas({
     [store],
   );
   const onNodeContextMenu = useCallback(
-    (event: ReactMouseEvent, node: CanvasNode) => {
-      if (!menuAllowed || node.type !== 'study') return;
+    (event: ReactMouseEvent, node: GraphFlowNode) => {
+      if (!menuAllowed) return;
       event.preventDefault();
       openMenu(node.id, event.currentTarget as HTMLElement, { x: event.clientX, y: event.clientY });
     },
@@ -1155,7 +1094,7 @@ function GraphCanvas({
   function onMenuKey(event: KeyboardEvent<HTMLDivElement>) {
     const element = (event.target as Element).closest<HTMLElement>('.react-flow__node');
     const id = element?.dataset.id;
-    if (!menuAllowed || !element || !id || !nodesById.has(id)) return;
+    if (!menuAllowed || !element || !id) return;
     event.preventDefault();
     const box = element.getBoundingClientRect();
     openMenu(id, element, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
@@ -1166,6 +1105,15 @@ function GraphCanvas({
       return onMenuKey(event);
     }
     if (event.key === 'Delete' || event.key === 'Backspace') return onDeleteKey(event);
+    if (
+      replay &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+      (event.target as Element).closest('.scene-stage')
+    ) {
+      event.preventDefault();
+      stepReplay(event.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (preview) {
       event.preventDefault();
@@ -1393,7 +1341,6 @@ function GraphCanvas({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {tray}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
         {/* Only worth reading when something is hidden or picked together; always announced. */}
@@ -1542,22 +1489,43 @@ function GraphCanvas({
                   className="absolute top-3 right-3 z-10 flex flex-wrap items-center justify-end gap-2"
                 >
                   <p className="scene-float px-3 py-1.5 text-[13.5px] font-semibold">
-                    Step {replayIndex + 1} of {steps.length}. Later nodes are hidden.
+                    {`Step ${replayIndex + 1} of ${steps.length}`}
+                    {/* On a phone the short form leaves Back and Forward beside it. */}
+                    <span className="max-[899px]:sr-only">
+                      {replayIndex < steps.length - 1
+                        ? '. Later nodes are hidden.'
+                        : `. ${GRAPH_COPY.replayDone}`}
+                    </span>
                   </p>
+                  {/* aria-disabled at the ends, not disabled: the keyboard keeps its place. */}
                   <button
                     type="button"
-                    ref={pauseButton}
-                    onClick={() =>
-                      store.getState().setReplay({ index: replayIndex, playing: !replay.playing })
-                    }
+                    aria-label="Back one step"
+                    aria-disabled={replayIndex === 0}
+                    onClick={() => stepReplay(-1)}
                     className="btn btn-sm"
                   >
+                    <ArrowLeft aria-hidden="true" className="size-3.5" />
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    ref={forwardButton}
+                    aria-label="Forward one step"
+                    aria-disabled={replayIndex >= steps.length - 1}
+                    onClick={() => stepReplay(1)}
+                    className="btn btn-sm"
+                  >
+                    Forward
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </button>
+                  <button type="button" onClick={toggleAutoPlay} className="btn btn-sm">
                     {replay.playing ? (
                       <Pause aria-hidden="true" className="size-3.5" />
                     ) : (
                       <Play aria-hidden="true" className="size-3.5" />
                     )}
-                    {replay.playing ? 'Pause' : 'Continue'}
+                    {replay.playing ? 'Pause' : GRAPH_COPY.autoPlay}
                   </button>
                   <button type="button" onClick={endReplay} className="btn btn-sm">
                     {GRAPH_COPY.showEverything}
@@ -1569,7 +1537,7 @@ function GraphCanvas({
                   ref={playButton}
                   onClick={() => {
                     setAnnouncement('');
-                    store.getState().setReplay({ index: 0, playing: true });
+                    store.getState().setReplay({ index: 0, playing: false });
                   }}
                   className="btn absolute top-3 right-3 z-10 !shadow-popover"
                 >
@@ -1591,10 +1559,10 @@ function GraphCanvas({
                 className="absolute inset-0"
               >
                 <ReactFlow
-                  nodes={canvasNodes}
-                  edges={canvasEdges}
-                  nodeTypes={CANVAS_NODE_TYPES}
-                  edgeTypes={CANVAS_EDGE_TYPES}
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={NODE_TYPES}
+                  edgeTypes={EDGE_TYPES}
                   onNodesChange={onNodesChange}
                   onNodeContextMenu={onNodeContextMenu}
                   minZoom={MIN_ZOOM}
@@ -1619,13 +1587,13 @@ function GraphCanvas({
                   onConnectEnd={onConnectEnd}
                   nodesFocusable
                   edgesFocusable
-                  elementsSelectable
+                  elementsSelectable={!replay}
                   deleteKeyCode={null}
                   selectionKeyCode={null}
                   multiSelectionKeyCode="Shift"
                   disableKeyboardA11y={false}
                   ariaLabelConfig={ariaLabels}
-                  onlyRenderVisibleElements={canvasNodes.length > 100}
+                  onlyRenderVisibleElements={nodes.length > 100}
                   attributionPosition={wide ? 'bottom-center' : 'bottom-left'}
                 >
                   <SceneGround />
@@ -1633,7 +1601,7 @@ function GraphCanvas({
                   {wide && editable && addSource ? (
                     <AddBeside node={addSource} onAdd={openAddFrom} />
                   ) : null}
-                  {wide && canvasNodes.length > MINIMAP_FROM ? (
+                  {wide && nodes.length > MINIMAP_FROM ? (
                     <MiniMap
                       ariaLabel="Graph overview"
                       pannable
@@ -1697,8 +1665,7 @@ function GraphCanvas({
 }
 
 const SNAP: [number, number] = [GRID_X, GRID_Y];
-const minimapColor = (node: CanvasNode) =>
-  BLOCK_STYLE[node.type === 'draft' ? node.data.draft.type : node.data.summary.type].right;
+const minimapColor = (node: GraphFlowNode) => BLOCK_STYLE[node.data.summary.type].right;
 
 /**
  * When the canvas itself can't be drawn (PRD section 11: "error offers List View"), the same

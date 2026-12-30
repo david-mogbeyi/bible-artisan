@@ -61,7 +61,9 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   study_created: (i) =>
     typeof i.payload.copiedFromStudyId === 'string'
       ? 'Started this study as a copy of another'
-      : 'Started this study',
+      : i.payload.fromClaude === true
+        ? 'Started this study from a chat with Claude'
+        : 'Started this study',
   study_renamed: () => 'Renamed the study',
   study_description_changed: (i) =>
     i.payload.cleared === true ? 'Cleared the description' : 'Changed the description',
@@ -132,9 +134,9 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
       case 'passages':
         return `Added the AI-suggested passage ${name(i.target, 'a passage')}`;
       case 'chat_nodes':
-        return `Added ${name(i.target, 'a node')}, drafted by Claude`;
+        return `Added ${name(i.target, 'a node')} from a chat with Claude`;
       case 'chat_links':
-        return `Added a link drafted by Claude from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
+        return `Linked ${name(i.origin, 'a node')} to ${name(i.target, 'a node')} from a chat with Claude`;
       default:
         return `Accepted an AI-suggested relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
     }

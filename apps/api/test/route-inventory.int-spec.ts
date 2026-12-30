@@ -737,54 +737,33 @@ const ROUTES: Record<string, Access> = {
       test: "gives another user the same 404 on a study's summary, insight requests, proposals and reasoning, writing nothing",
     },
   },
-  // Drafts from a chat with Claude (ADR 0003). `/v1/mcp` takes the account's Claude key, not a
-  // session; its cross-user test shows a key reaches only its own account.
-  'GET /v1/studies/:studyId/ai/drafts': {
-    access: 'private',
-    crossUserTest: {
-      file: 'chat-drafts.int-spec.ts',
-      test: 'gives another user the same neutral 404 on a study and its drafts as an absent or malformed id, writing nothing',
-    },
-  },
-  'POST /v1/studies/:studyId/ai/drafts/accept': {
-    access: 'private',
-    crossUserTest: {
-      file: 'chat-drafts.int-spec.ts',
-      test: 'gives another user the same neutral 404 on a study and its drafts as an absent or malformed id, writing nothing',
-    },
-  },
-  'POST /v1/studies/:studyId/ai/drafts/dismiss': {
-    access: 'private',
-    crossUserTest: {
-      file: 'chat-drafts.int-spec.ts',
-      test: 'gives another user the same neutral 404 on a study and its drafts as an absent or malformed id, writing nothing',
-    },
-  },
+  // The user's own Claude (ADR 0003). `/v1/mcp` takes the account's Claude key, not a session;
+  // its cross-user test shows a key reaches only its own account.
   'GET /v1/me/claude': {
     access: 'private',
     crossUserTest: {
-      file: 'chat-drafts.int-spec.ts',
+      file: 'claude.int-spec.ts',
       test: 'GET, POST and DELETE /v1/me/claude act on the signed-in account alone: a new key replaces the old, and disconnecting stops it',
     },
   },
   'POST /v1/me/claude': {
     access: 'private',
     crossUserTest: {
-      file: 'chat-drafts.int-spec.ts',
+      file: 'claude.int-spec.ts',
       test: 'GET, POST and DELETE /v1/me/claude act on the signed-in account alone: a new key replaces the old, and disconnecting stops it',
     },
   },
   'DELETE /v1/me/claude': {
     access: 'private',
     crossUserTest: {
-      file: 'chat-drafts.int-spec.ts',
+      file: 'claude.int-spec.ts',
       test: 'GET, POST and DELETE /v1/me/claude act on the signed-in account alone: a new key replaces the old, and disconnecting stops it',
     },
   },
   'ALL /v1/mcp': {
     access: 'private',
     crossUserTest: {
-      file: 'chat-drafts.int-spec.ts',
+      file: 'claude.int-spec.ts',
       test: "POST /v1/mcp reaches only the studies of the key's own account, and a key opens no other route",
     },
   },

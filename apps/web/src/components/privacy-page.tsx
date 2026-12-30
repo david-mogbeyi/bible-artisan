@@ -107,9 +107,9 @@ export function PrivacyPage() {
             people who run it could read them too.
           </p>
           <p>
-            If you connect Claude in Settings, your own Claude can read all your studies, except
-            those with AI turned off. What it reads goes to Anthropic, under the terms of your
-            Claude account.
+            If you connect Claude in Settings, your own Claude can read and add to all your studies,
+            except those with AI turned off, and start new ones. What it reads goes to Anthropic,
+            under the terms of your Claude account.
           </p>
         </Part>
 

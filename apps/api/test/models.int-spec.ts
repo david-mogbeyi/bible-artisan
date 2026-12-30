@@ -1453,7 +1453,7 @@ describe('Sequelize models against the real schema', () => {
     expect(await ClaudeConnection.count({ where: { userId: user.id } })).toBe(0);
   });
 
-  it('creates chat drafts through AiSuggestion: a node, and a link to it; each shape is a CHECK, and neither end can be another study’s (ADR 0003)', async () => {
+  it('keeps what Claude added through AiSuggestion: a node, and a link; each shape is a CHECK, and neither end can be another study’s (ADR 0003)', async () => {
     const owner = await createUser();
     const study = await createStudy(owner.id);
     const other = await createStudy(owner.id);

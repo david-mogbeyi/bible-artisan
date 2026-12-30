@@ -168,7 +168,7 @@ export const NODE_TYPE_NAMES: Record<StudyNodeType, string> = {
 /** PRD section 16's source badges. */
 export const NODE_ORIGIN_NAMES: Record<NodeOrigin, string> = {
   user: 'You',
-  ai: 'AI Suggested',
+  ai: 'From AI',
   external: 'External Source',
   scripture: 'Scripture Text',
 };
