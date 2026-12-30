@@ -36,7 +36,7 @@ packages/contracts  Zod DTO schemas + inferred types shared by API and web. No D
 
 ## Non-negotiable engineering rules (from the PRD)
 
-1. **Owner isolation (NFR-SEC-001).** Every private query is scoped by `owner_id` taken from the session, never from the request. Unauthorized and absent resources both return **404**. Every new private route gets a cross-user integration test.
+1. **Owner isolation (NFR-SEC-001).** Every private query is scoped by `owner_id` taken from the session, never from the request. Unauthorized and absent resources both return **404**. Every new private route gets a cross-user integration test. One exception, the owner's choice (ADR 0004): `GET /v1/public/studies/:publicId` takes no session, and returns only the copy its author published, never anything from a private table.
 2. **Composite keys.** Study-scoped tables carry `study_id` + `owner_id`, with composite FKs to `study(owner_id, id)`. A mismatched owner/study must be unwritable at the DB level.
 3. **Atomic events.** A domain mutation and its `StudyEvent` commit in the **same transaction**. Graph and Notes call Thread services inside that transaction. Never write history after the fact.
 4. **Revisions and idempotency.** Mutations need `expectedRevision` (missing → **428**, stale → **409** with `currentRevision`) and accept `Idempotency-Key` (MutationReceipt, same key with a different body → reject). Never report "Saved" before commit.

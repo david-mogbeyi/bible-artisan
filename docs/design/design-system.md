@@ -66,6 +66,9 @@ study). `StillBlock` with `scene-ground` and `still-label` draws a node outside 
 `StudyCard` a study in a list, with a folder that keeps its colour everywhere. Icons are lucide, 16px beside text (18px in the sidebar),
 hidden from screen readers when the words are there.
 
+`player` is the published study's page: the scene, and beside it (under it on a phone) the step and the
+list of all steps, with Back and Next always at the foot. The author's preview shows the same thing.
+
 Buttons, fields and lists are 36px high, so a row of them lines up; `btn-sm` is 32px. Tick boxes, radio
 buttons, unfolding sections and the search field's cross are drawn in this look too, not the browser's.
 

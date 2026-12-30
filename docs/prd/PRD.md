@@ -147,7 +147,7 @@ Step: a recorded event that changed the graph, such as adding a node or revising
 
 Global navigation is a column on the left with Home, Studies, Bible and Settings, each shown as an icon with its name, and Sign out at the foot. “Studies” opens the study library, which also searches titles, descriptions, tags and note text; sources can follow later. From 1240px wide the column also holds Bible search and the user's studies. From 900px to 1239px it narrows to icons above their names. Below 900px it becomes a top bar with a menu. Signing out asks first when anything is unsaved or unsynced. “Bible” supports reading outside a study without producing study events.
 
-Routes: / (Home); /studies; /studies/new; /studies/:id; /bible; /settings; /sign-in. Workspace selection and pane state use stable query parameters where useful; private note text and search text never appear in public URLs. Sign-in returns to the requested authorized route.
+Routes: / (Home); /studies; /studies/new; /studies/:id; /studies/:id/publish; /bible; /settings; /sign-in; /p/:publicId (a published study, outside the signed-in app). Workspace selection and pane state use stable query parameters where useful; private note text and search text never appear in public URLs. Sign-in returns to the requested authorized route.
 
 The study screen has three parts: the scene, the numbered path “In this study”, and one side panel with the tabs Step, Read, Notes, Nodes, Summary, Thread and Details. The reader opens beside the scene, so the user can read and see the graph together. Panels stay loaded when the user changes tab, so unsaved work is kept. Details holds the title, description, tags, export, archive and delete.
 
@@ -679,6 +679,8 @@ Notes: POST /studies/:id/notes; GET/PATCH/DELETE /studies/:id/notes/:noteId; GET
 
 AI: POST /studies/:id/ai/summary; POST /ai/relationships; POST /ai/passages; POST /ai/tensions; POST /ai/questions. Branch summary, reasoning and continuation have no routes yet. Each returns 202 jobId, basisRevision, and statusUrl. GET /studies/:id/ai/jobs/:jobId; GET /studies/:id/summary; GET /studies/:id/ai/suggestions; POST suggestion/accept or /reject. Poll every two seconds while visible, backing off to ten seconds; stop polling on unmount. WebSockets are not required.
 
+Publishing: GET/PUT /studies/:id/publication (the author's choices); GET /studies/:id/publication/preview; POST /studies/:id/publication publishes or updates, naming the revisions that were previewed; DELETE /studies/:id/publication unpublishes. GET /public/studies/:publicId is the only route that serves study content without a session; it returns the published copy and nothing else.
+
 Privacy/export: GET/PUT /me/ai-consent; POST /studies/:id/exports with format markdown|json; GET export status/download; POST /me/exports for account export; DELETE /me with a recent emailed code. A private signed export URL expires after 15 minutes; object expires after 24 hours. Small studies may export synchronously behind the same response contract.
 
 ## **Critical contract examples**
@@ -825,7 +827,7 @@ Keep secrets in managed deployment secret stores; never ship provider credential
 
 ## **Private content and AI-provider handling**
 
-Studies are private by default; there are no public links or collaboration permissions in MVP. Before enabling AI, clearly state what context may be sent, the selected provider, purpose, retention/training terms, processing region where known, and how to disable it. AI opt-in is optional and recorded with policy version. Study-specific disable overrides account enablement.
+Studies are private by default; there are no collaboration permissions in MVP. An author can publish a study (ADR 0004): this saves a fixed copy of only the steps, and the notes, they chose to share, which anyone with its unguessable link can read without an account. The author previews that copy first, later edits stay private until the author updates it, and unpublishing ends the link at once. Published studies are not listed or indexed anywhere. Before enabling AI, clearly state what context may be sent, the selected provider, purpose, retention/training terms, processing region where known, and how to disable it. AI opt-in is optional and recorded with policy version. Study-specific disable overrides account enablement.
 
 Provider selection is a launch gate: contract/API configuration must prohibit use of submitted study content for model training and define retention/deletion terms. Prefer zero-retention where available, but do not promise it without verified eligibility. If acceptable terms cannot be obtained, launch core study features with AI disabled rather than misrepresenting privacy. Record provider terms in deployment configuration and consent copy, and require renewed consent for materially changed handling.
 
