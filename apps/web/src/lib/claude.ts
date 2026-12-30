@@ -34,7 +34,8 @@ export const CLAUDE_POLL_MS = 3000;
 /**
  * Keeps an open study up to date while Claude adds to it: asks for the study's content revision,
  * and refreshes everything the page shows when it is past `shownRevision`, the one on screen.
- * Returns whether Claude is connected. Without a connection nothing is asked for again.
+ * Returns whether what is on screen was found this way: the user's own change is on screen before it
+ * is asked about. Without a connection nothing is asked for again.
  */
 export function useClaudeAdditions(
   study: Pick<StudyResponse, 'id' | 'lifecycle'>,
@@ -67,5 +68,7 @@ export function useClaudeAdditions(
     void invalidateLibrary(queryClient);
     // `latest`: it may have grown again before the page caught up.
   }, [behind, latest, queryClient, study.id]);
-  return connected;
+  return (
+    connected && latest !== undefined && shownRevision !== undefined && latest >= shownRevision
+  );
 }

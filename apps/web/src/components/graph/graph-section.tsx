@@ -355,7 +355,7 @@ function GraphCanvas({
   steps: readonly StudyStep[];
   tools: ReactNode;
   onAdd: (() => void) | undefined;
-  /** Claude is connected (ADR 0003): the camera follows what it adds. */
+  /** What is shown came from Claude (ADR 0003), not from this page: the camera follows it. */
   follow: boolean;
 }) {
   const store = useGraphViewStore();
@@ -554,10 +554,11 @@ function GraphCanvas({
 
   // A node picked in the Nodes list is brought into view on the canvas: only when the selection
   // changes, so the latest positions are read through a ref rather than being a dependency.
-  const placement = useRef({ positions, content, visible: view.visible });
+  const arranging = preview !== null || Object.keys(dragging).length > 0;
+  const placement = useRef({ positions, content, visible: view.visible, arranging });
   useEffect(() => {
-    placement.current = { positions, content, visible: view.visible };
-  }, [content, positions, view.visible]);
+    placement.current = { positions, content, visible: view.visible, arranging };
+  }, [arranging, content, positions, view.visible]);
 
   /**
    * Fits the canvas to what it shows (BIB-52): every shown node, or, when they can't all fit at
@@ -645,7 +646,7 @@ function GraphCanvas({
   }, [canvasSize, fitShown, store, viewMode]);
 
   // While the user talks with Claude, the scene follows what it adds: new nodes out of view are
-  // brought into it with what they are linked to. Not one the user just picked: that has its own.
+  // brought into it with what they are linked to. Not one the user just picked or added here.
   const seen = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
     const before = seen.current;
@@ -665,7 +666,8 @@ function GraphCanvas({
       setAnnouncement(
         `${fresh.length.toLocaleString('en-US')} new ${fresh.length === 1 ? 'node' : 'nodes'} in your study.`,
       );
-      if (store.getState().viewMode !== 'graph') return;
+      // Never under a drag or a layout being previewed.
+      if (placement.current.arranging || store.getState().viewMode !== 'graph') return;
       const { positions: at, visible } = placement.current;
       const { width, height, transform } = flowStore.getState();
       const [x, y, zoom] = transform;

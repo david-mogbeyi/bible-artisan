@@ -124,3 +124,16 @@ it('asks for nothing again when Claude is not connected', async () => {
   await wait(CLAUDE_POLL_MS * 3);
   expect([times('/study'), times('/study/graph')]).toStrictEqual([0, 1]);
 });
+
+it('says nothing of a node this page added itself', async () => {
+  const { queryClient } = renderWithQuery(<GraphSection study={STUDY} />);
+  await waitFor(() => expect(drawn(DEUT)).toBeTruthy());
+  await waitFor(() => expect(times('/study')).toBeGreaterThan(0));
+  nodes = [...nodes, passage(ISAIAH, 'Isaiah 6:9–10')];
+  contentRevision = 4;
+  await act(() => queryClient.invalidateQueries({ queryKey: ['studies', STUDY_ID, 'graph'] }));
+  await waitFor(() => expect(drawn(ISAIAH)).toBeTruthy());
+  await wait(CLAUDE_POLL_MS * 2);
+  expect(screen.queryByText('1 new node in your study.')).toBeNull();
+  expect(times('/study/graph')).toBe(2);
+});
