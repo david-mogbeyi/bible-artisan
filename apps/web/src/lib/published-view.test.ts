@@ -1,7 +1,15 @@
 import { publishedStudySchema } from '@bible-artisan/contracts';
 import { describe, expect, it } from 'vitest';
 import { PUBLISHED, PUBLISHED_WITH_LESSON } from '@/test/published-fixtures';
-import { playerStage, playerSteps, sceneAt, stepAt, viewAt, views } from './published-view';
+import {
+  playerStage,
+  playerSteps,
+  sameStepIn,
+  sceneAt,
+  stepAt,
+  viewAt,
+  views,
+} from './published-view';
 
 describe('a published study in the player', () => {
   it('uses fixtures the server could have made', () => {
@@ -94,5 +102,24 @@ describe('a published study in the player', () => {
     const stage = playerStage(PUBLISHED);
     const { nodes } = sceneAt(stage, playerSteps(PUBLISHED, 'journey'), 1);
     expect(nodes.map((node) => node.data.badge)).toStrictEqual([undefined, 'From AI']);
+  });
+
+  it('finds the same step in the other view, or the same node, or the start', () => {
+    const study = PUBLISHED_WITH_LESSON;
+    // The lesson is s4 (n3) then s1 (n1); the journey is s1, s2 (n2), s3 (n3), s4.
+    expect([0, 1].map((at) => sameStepIn(study, 'lesson', at, 'journey'))).toStrictEqual([3, 0]);
+    expect([0, 1, 2, 3].map((at) => sameStepIn(study, 'journey', at, 'lesson'))).toStrictEqual([
+      1, 0, 0, 0,
+    ]);
+    const other = { ...study, lesson: [...study.lesson].reverse() };
+    // s3 isn't in the lesson, but its node is; s2's node isn't.
+    expect([1, 2].map((at) => sameStepIn(other, 'journey', at, 'lesson'))).toStrictEqual([0, 1]);
+  });
+
+  it('gives a step its reason in the lesson only', () => {
+    const whys = (view: 'lesson' | 'journey') =>
+      playerSteps(PUBLISHED_WITH_LESSON, view).map((step) => step.why);
+    expect(whys('lesson')).toStrictEqual(['Start from the end.', null]);
+    expect(whys('journey')).toStrictEqual([null, null, null, null]);
   });
 });

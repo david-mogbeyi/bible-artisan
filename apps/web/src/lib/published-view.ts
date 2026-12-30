@@ -52,6 +52,27 @@ export function stepAt(study: PublishedStudy, view: PublishedViewName, raw: stri
   return Math.min(Math.max(Number(raw) - 1, 0), Math.max(study[view].length - 1, 0));
 }
 
+/**
+ * Where the step at `index` of one view is in the other: the same step, or else the first step of
+ * the same node. The start, when the other view has neither.
+ */
+export function sameStepIn(
+  study: PublishedStudy,
+  from: PublishedViewName,
+  index: number,
+  to: PublishedViewName,
+): number {
+  const stepId = study[from][index]?.stepId;
+  const nodeOf = new Map(study.steps.map((step) => [step.id, step.nodeId]));
+  const same = study[to].findIndex((step) => step.stepId === stepId);
+  if (same !== -1) return same;
+  const node = stepId === undefined ? undefined : nodeOf.get(stepId);
+  return Math.max(
+    study[to].findIndex((step) => node !== undefined && nodeOf.get(step.stepId) === node),
+    0,
+  );
+}
+
 /** One step of a view, with everything the panel says about it. */
 export interface PlayerStep {
   id: string;
@@ -62,6 +83,8 @@ export interface PlayerStep {
   label: string;
   change: StepChange | null;
   conclusion: StepConclusion | null;
+  /** "Why this matters": the author's, and only in the lesson. */
+  why: string | null;
   links: { id: string; sentence: string; note: string | null; fromAi: boolean; opposes: boolean }[];
 }
 
@@ -101,6 +124,7 @@ export function playerSteps(study: PublishedStudy, view: PublishedViewName): Pla
     fromAi: link.fromAi,
     opposes: link.type === 'contradicts',
   });
+  const whys = new Map(view === 'lesson' ? study.lesson.map((s) => [s.stepId, s.why]) : []);
   return study[view].flatMap(({ stepId, linkIds }) => {
     const step = steps.get(stepId);
     const node = step ? nodes.get(step.nodeId) : undefined;
@@ -116,6 +140,7 @@ export function playerSteps(study: PublishedStudy, view: PublishedViewName): Pla
         label,
         change: step.change,
         conclusion: step.conclusion,
+        why: whys.get(step.id) ?? null,
         links: linkIds.flatMap((id) => {
           const link = links.get(id);
           return link ? [worded(link)] : [];

@@ -9,7 +9,9 @@ import {
   type PlayerStep,
   playerSteps,
   type PublishedViewName,
+  sameStepIn,
   stepTitle,
+  views,
 } from '@/lib/published-view';
 import { useNarrowViewport } from '@/lib/viewport';
 import { PlayerScene } from './player-scene';
@@ -18,6 +20,11 @@ import { PlayerStepContent } from './player-step';
 /** Where the arrow keys already mean something: text, choices, and what floats over the page. */
 const KEEPS_ARROWS =
   'input, textarea, select, [contenteditable="true"], [role="menu"], [role="listbox"], [role="tablist"], [role="slider"], dialog, [role="dialog"]';
+
+const VIEW_NAMES: Record<PublishedViewName, string> = {
+  lesson: 'Lesson',
+  journey: 'Full journey',
+};
 
 /**
  * A published study, one step at a time: the scene built up to it, the step in words with Back and
@@ -45,6 +52,7 @@ export function PublishedPlayer({
   const steps = useMemo(() => playerSteps(study, view), [study, view]);
   const step = steps[index];
   const last = steps.length - 1;
+  const known = views(study);
   const narrow = useNarrowViewport();
   const scene = useRef<HTMLDivElement>(null);
   const side = useRef<HTMLDivElement>(null);
@@ -95,6 +103,25 @@ export function PublishedPlayer({
         </div>
       </div>
       <div ref={side} className="player-side">
+        {known.length > 1 ? (
+          <div className="px-4 pt-4">
+            <div role="group" aria-label="View" className="segmented w-full">
+              {known.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={name === view}
+                  onClick={() => {
+                    if (name !== view) onMove(name, sameStepIn(study, view, index, name));
+                  }}
+                  className="btn btn-sm flex-1"
+                >
+                  {VIEW_NAMES[name]}
+                </button>
+              ))}
+            </div>
+          </div>
+        ) : null}
         <section
           ref={card}
           tabIndex={-1}
@@ -104,12 +131,18 @@ export function PublishedPlayer({
           <p role="status" className="sr-only">
             {step ? `Step ${index + 1} of ${steps.length}: ${stepTitle(step)}, ${step.label}` : ''}
           </p>
+          {view === 'lesson' && index === 0 && study.introduction ? (
+            <AuthorWords title="Introduction" words={study.introduction} />
+          ) : null}
           {step ? (
             <PlayerStepContent
               key={step.id}
               step={step}
               position={`Step ${index + 1} of ${steps.length}`}
             />
+          ) : null}
+          {view === 'lesson' && index === last && study.closingWords ? (
+            <AuthorWords title="Closing words" words={study.closingWords} />
           ) : null}
         </section>
         {/* aria-disabled at the ends, not disabled: the keyboard keeps its place. */}
@@ -145,6 +178,16 @@ export function PublishedPlayer({
           }}
         />
       </div>
+    </div>
+  );
+}
+
+/** What the author says before the lesson's first step, or after its last. */
+function AuthorWords({ title, words }: { title: string; words: string }) {
+  return (
+    <div className="border-line not-first:border-t not-first:pt-3.5 not-last:border-b not-last:pb-3.5">
+      <h2 className="mb-1 text-[13px] !font-bold !tracking-normal text-muted">{title}</h2>
+      <p className="break-words whitespace-pre-wrap">{words}</p>
     </div>
   );
 }
