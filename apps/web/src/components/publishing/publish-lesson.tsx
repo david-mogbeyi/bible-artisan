@@ -36,10 +36,14 @@ export function PublishLesson({ draft, onChange }: { draft: PublicationDraft; on
   const [said, setSaid] = useState('');
   const [dragged, setDragged] = useState<string | null>(null);
   const [over, setOver] = useState<{ stepId: string; side: Side } | null>(null);
-  /** The button just used: its row moves in the page, and the browser drops the focus with it. */
+  /**
+   * The button just used: its row moves in the page, and the browser may drop the focus with it. When
+   * it doesn't, focusing again scrolls nothing, so the button is brought into view as well.
+   */
   const used = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
     used.current?.focus();
+    used.current?.scrollIntoView?.({ block: 'nearest' });
     used.current = null;
   }, [lesson]);
 
