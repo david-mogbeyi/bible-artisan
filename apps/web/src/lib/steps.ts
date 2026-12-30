@@ -2,8 +2,9 @@
 
 import {
   type GraphResponse,
-  NODE_TYPE_NAMES,
   type NodeSummary,
+  pathSteps,
+  type PathStep,
   type StudyEventItem,
 } from '@bible-artisan/contracts';
 import { useQuery } from '@tanstack/react-query';
@@ -11,33 +12,8 @@ import { useMemo } from 'react';
 import { fetchGraph, graphQueryKey } from './graph';
 import { fetchThreadPage, threadQueryKey } from './thread';
 
-/**
- * A study's steps (docs/superpowers/specs/2026-12-28-study-scene-design.md): the recorded events
- * that changed what the scene shows, oldest first. A step adds an item, or revises, challenges,
- * establishes or abandons a conclusion. Relationships made before the next step are listed under
- * it. The words are the Study Thread's own; nothing is inferred.
- */
-export interface StudyStep {
-  /** The event's id, or the item's when its creation has no event among those read. */
-  id: string;
-  nodeId: string;
-  node: NodeSummary;
-  /** For a changed conclusion, what happened to it in a word ("Challenged"); null when added. */
-  change: string | null;
-  /** What was recorded, in the thread's words. */
-  text: string;
-  occurredAt: string;
-  /** Relationships made while on this step: what was recorded, and the pair they join. */
-  links: { id: string; text: string; nodeIds: string[] }[];
-}
-
-const CONCLUSION_CHANGES: ReadonlyMap<string, string> = new Map([
-  ['conclusion_updated', 'Changed'],
-  ['conclusion_challenged', 'Challenged'],
-  ['conclusion_established', 'Established'],
-  ['conclusion_abandoned', 'Abandoned'],
-  ['conclusion_establishment_cleared', 'Changed'],
-]);
+/** A step of the study page: see `pathSteps`, which the published copy uses too. */
+export type StudyStep = Omit<PathStep<NodeSummary>, 'eventIds'>;
 
 const nodeRef = (ref: { kind: string; id: string } | null | undefined): string | null =>
   ref?.kind === 'node' ? ref.id : null;
@@ -47,80 +23,20 @@ export function studySteps(
   nodes: readonly NodeSummary[],
   events: readonly StudyEventItem[],
 ): StudyStep[] {
-  const live = new Map(nodes.map((node) => [node.id, node]));
-  const steps: StudyStep[] = [];
-  const added = new Set<string>();
-  // An accepted suggestion has its own event beside the item's or relationship's: not a step.
-  const ordered = events
-    .filter((event) => event.type !== 'ai_suggestion_accepted')
-    .sort((a, b) =>
-      BigInt(a.sequence) < BigInt(b.sequence)
-        ? -1
-        : BigInt(a.sequence) > BigInt(b.sequence)
-          ? 1
-          : 0,
-    );
-  const withEvent = new Set(
-    ordered
-      .filter((event) => event.type !== 'node_connected' && !CONCLUSION_CHANGES.has(event.type))
-      .flatMap((event) => nodeRef(event.targetRef) ?? []),
+  return pathSteps(
+    nodes,
+    events.map((event) => ({
+      id: event.id,
+      sequence: event.sequence,
+      type: event.type,
+      nodeId: nodeRef(event.targetRef),
+      fromNodeId: nodeRef(event.originRef?.ref),
+      text: event.displayText,
+      occurredAt: event.occurredAt,
+      recordedAt: event.recordedAt,
+      correlationId: event.correlationId,
+    })),
   );
-  // Items whose creation is not among the events (made with the study itself, or older than the
-  // pages read) still have a step, at the time they were made.
-  const unrecorded = nodes
-    .filter((node) => !withEvent.has(node.id))
-    .sort((a, b) =>
-      a.createdAt === b.createdAt ? (a.id < b.id ? -1 : 1) : a.createdAt < b.createdAt ? -1 : 1,
-    );
-  const addNode = (node: NodeSummary, id: string, text: string, occurredAt: string) => {
-    added.add(node.id);
-    steps.push({ id, nodeId: node.id, node, change: null, text, occurredAt, links: [] });
-  };
-  const addUnrecorded = (before: string | null) => {
-    while (unrecorded[0] && (before === null || unrecorded[0].createdAt <= before)) {
-      const node = unrecorded.shift() as NodeSummary;
-      addNode(node, node.id, `${NODE_TYPE_NAMES[node.type]} added`, node.createdAt);
-    }
-  };
-  for (const event of ordered) {
-    addUnrecorded(event.recordedAt);
-    const target = nodeRef(event.targetRef);
-    if (event.type === 'node_connected') {
-      const ends = [nodeRef(event.originRef?.ref), target].filter(
-        (id): id is string => id !== null,
-      );
-      if (ends.length > 0 && ends.every((id) => live.has(id))) {
-        steps.at(-1)?.links.push({ id: event.id, text: event.displayText, nodeIds: ends });
-      }
-      continue;
-    }
-    const node = target ? live.get(target) : undefined;
-    if (!node) continue;
-    if (!added.has(node.id)) {
-      addNode(node, event.id, event.displayText, event.occurredAt);
-    } else if (CONCLUSION_CHANGES.has(event.type)) {
-      const last = steps.at(-1);
-      // One action's records (same correlation id) are one step.
-      if (
-        last?.nodeId === node.id &&
-        event.correlationId !== null &&
-        ordered.find((e) => e.id === last.id)?.correlationId === event.correlationId
-      ) {
-        continue;
-      }
-      steps.push({
-        id: event.id,
-        nodeId: node.id,
-        node,
-        change: CONCLUSION_CHANGES.get(event.type) ?? null,
-        text: event.displayText,
-        occurredAt: event.occurredAt,
-        links: [],
-      });
-    }
-  }
-  addUnrecorded(null);
-  return steps;
 }
 
 /** Newest events first, so a very long study keeps its latest steps in the thread's own words. */

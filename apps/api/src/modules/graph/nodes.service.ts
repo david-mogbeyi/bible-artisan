@@ -291,7 +291,8 @@ function mutationBody(
   };
 }
 
-function sourceOf(node: StudyNode): Source {
+/** A Source node's citation as read back. */
+export function sourceOf(node: StudyNode): Source {
   const payload = node.payloadJson;
   if (node.title === null || payload === null) throw new Error('source node without a citation');
   return {

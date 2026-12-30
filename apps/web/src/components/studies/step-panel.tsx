@@ -19,7 +19,8 @@ import {
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, ArrowRight, BookOpen, Check, HelpCircle, Pencil, Plus } from 'lucide-react';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
-import { Attribution, usePassage } from '@/components/bible/bible-reader';
+import { Attribution } from '@/components/bible/attribution';
+import { usePassage } from '@/components/bible/bible-reader';
 import { type CodePointRange, codePointRuns } from '@/components/bible/code-point-runs';
 import {
   HIGHLIGHT_CLASS,
@@ -52,6 +53,7 @@ import { NODE_PICTURE_NAMES, pictureSrc } from '@/lib/scene';
 import { pairKey, type StudyStep } from '@/lib/steps';
 import { invalidateLibrary, studyQueryKey } from '@/lib/studies';
 import { changeNodePicture } from '@/lib/view-revision';
+import { Change } from './change';
 import { stepName, useCurrentStep, useGoToStep } from './study-path';
 
 export const STEP_COPY = {
@@ -578,22 +580,6 @@ function WhatChanged({ step, graph }: { step: StudyStep; graph: GraphResponse | 
         ))}
       </ul>
     </div>
-  );
-}
-
-function Change({ sign, children }: { sign: '+' | '~'; children: string }) {
-  return (
-    <li className="flex items-baseline gap-2.5">
-      <span
-        aria-hidden="true"
-        className={`w-5 shrink-0 rounded text-center leading-5 font-extrabold ${
-          sign === '+' ? 'bg-accent-soft text-accent-hover' : 'bg-node-scripture-soft text-warning'
-        }`}
-      >
-        {sign}
-      </span>
-      <span className="min-w-0 break-words">{children}</span>
-    </li>
   );
 }
 

@@ -1,6 +1,13 @@
 import type { ArgumentsHost, ExceptionFilter } from '@nestjs/common';
 import { Catch, HttpException, HttpStatus, Logger } from '@nestjs/common';
-import type { ErrorEnvelope } from '@bible-artisan/contracts';
+import {
+  type ErrorEnvelope,
+  PUBLICATION_EMPTY,
+  PUBLICATION_NOT_PUBLISHED,
+  PUBLICATION_PREVIEW_STALE,
+  PUBLICATION_TOO_LARGE,
+  type PublicationErrorCode,
+} from '@bible-artisan/contracts';
 import { STATUS_CODES } from 'node:http';
 import { ConnectionError, TimeoutError } from 'sequelize';
 import {
@@ -24,6 +31,7 @@ import {
   EmailTakenError,
   InvalidCredentialsError,
   OtpError,
+  PublicationError,
   QuestionNotFoundError,
   RateLimitedError,
   ReferenceInvalidError,
@@ -83,6 +91,13 @@ const CONNECTION_LOSS_CODES: ReadonlySet<string> = new Set([
  * rolled back, so retrying the identical request with the same Idempotency-Key is safe.
  */
 const TRANSIENT_CONFLICT_CODES: ReadonlySet<string> = new Set(['40P01', '40001', '57014', '25P03']);
+
+const PUBLICATION_STATUSES: Record<PublicationErrorCode, HttpStatus> = {
+  [PUBLICATION_PREVIEW_STALE]: HttpStatus.CONFLICT,
+  [PUBLICATION_TOO_LARGE]: HttpStatus.PAYLOAD_TOO_LARGE,
+  [PUBLICATION_EMPTY]: HttpStatus.UNPROCESSABLE_ENTITY,
+  [PUBLICATION_NOT_PUBLISHED]: HttpStatus.UNPROCESSABLE_ENTITY,
+};
 
 /** Seconds a client should wait before retrying a transient conflict. */
 const TRANSIENT_CONFLICT_RETRY_AFTER_SECONDS = 1;
@@ -195,6 +210,18 @@ export class AllExceptionsFilter implements ExceptionFilter {
     if (exception instanceof NoteTooLongError || exception instanceof ExportTooLargeError) {
       return {
         status: HttpStatus.PAYLOAD_TOO_LARGE,
+        envelope: {
+          code: exception.code,
+          message: exception.message,
+          retryable: false,
+          correlationId,
+        },
+      };
+    }
+
+    if (exception instanceof PublicationError) {
+      return {
+        status: PUBLICATION_STATUSES[exception.code],
         envelope: {
           code: exception.code,
           message: exception.message,

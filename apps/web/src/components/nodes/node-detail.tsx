@@ -3,7 +3,6 @@
 import {
   type ConvertNodeResponse,
   EXCERPT_KIND_NAMES,
-  httpUrlSchema,
   MAX_NODE_TEXT_LENGTH,
   NODE_ORIGIN_NAMES,
   NODE_STATUS_NAMES,
@@ -63,6 +62,7 @@ import {
   ScriptureCopyButton,
 } from './node-actions';
 import { Relationships } from './relationships';
+import { SourceUrl } from './source-url';
 
 export const NODE_DETAIL_COPY = {
   conflict: 'This node changed somewhere else, so your edit was not saved.',
@@ -425,16 +425,6 @@ function ScriptureContent({
       </Row>
       {edition ? <Row label="Translation">{edition.name}</Row> : null}
     </>
-  );
-}
-
-/** A citation's URL as a link only when it is a safe http(s) URL; otherwise plain text. */
-function SourceUrl({ url }: { url: string }) {
-  if (!httpUrlSchema.safeParse(url).success) return <>{url}</>;
-  return (
-    <a href={url} target="_blank" rel="noopener noreferrer nofollow" className="link">
-      {url} <span className="sr-only">(opens in a new tab)</span>
-    </a>
   );
 }
 

@@ -192,6 +192,18 @@ describe('StudyPage', () => {
     expect(screen.getAllByText('What is conscience?')).toHaveLength(2);
   });
 
+  it.each([
+    ['active', `/studies/${STUDY_ID}/publish`],
+    ['archived', `/studies/${STUDY_ID}/publish`],
+    ['trashed', undefined],
+  ])('offers Publish for a study that is %s', async (lifecycle, href) => {
+    const purgeAt = lifecycle === 'trashed' ? '2026-12-01T12:00:00.000Z' : null;
+    studyReplies.push(jsonResponse(200, { ...STUDY, lifecycle, purgeAt }));
+    renderWithQuery(<StudyPage />);
+    await screen.findByRole('heading', { level: 1, name: STUDY.title });
+    expect(screen.queryByRole('link', { name: 'Publish' })?.getAttribute('href')).toBe(href);
+  });
+
   it('opens the add form from the scene, and keeps what was typed when asked again', async () => {
     studyReplies.push(jsonResponse(200, STUDY));
     renderWithQuery(<StudyPage />);

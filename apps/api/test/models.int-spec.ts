@@ -39,6 +39,7 @@ import { StudyNodePicture } from '../src/database/models/study-node-picture.mode
 import { StudyNodePosition } from '../src/database/models/study-node-position.model';
 import { StudyViewState } from '../src/database/models/study-view-state.model';
 import { StudyEvent } from '../src/database/models/study-event.model';
+import { StudyPublication } from '../src/database/models/study-publication.model';
 import { StudySession } from '../src/database/models/study-session.model';
 import { StudySummarySchedule } from '../src/database/models/study-summary-schedule.model';
 import { StudySummary } from '../src/database/models/study-summary.model';
@@ -194,6 +195,71 @@ describe('Sequelize models against the real schema', () => {
     }).catch((e: unknown) => e);
     expect(studyWithoutId).toBeInstanceOf(DatabaseError);
     expect((studyWithoutId as DatabaseError).parent).toMatchObject({ code: '23514' });
+  });
+
+  it('creates a StudyPublication through the model, and the database refuses another owner, a second row and a half-published one (ADR 0004)', async () => {
+    const user = await createUser();
+    const other = await createUser();
+    const study = await createStudy(user.id);
+    const choices = {
+      title: 'Grace',
+      authorName: '',
+      introduction: '',
+      closingWords: '',
+      privateNodeIds: [],
+      journeyStepIds: [],
+      lesson: [],
+      includedNoteIds: [],
+    };
+    const code = async (create: Promise<unknown>) => {
+      const error = await create.then(
+        () => null,
+        (e: unknown) => e,
+      );
+      expect(error).toBeInstanceOf(DatabaseError);
+      return (error as DatabaseError & { parent: { code: string } }).parent.code;
+    };
+    expect(
+      await code(StudyPublication.create({ studyId: study.id, ownerId: other.id, choices })),
+    ).toBe('23503');
+    const row = await StudyPublication.create({ studyId: study.id, ownerId: user.id, choices });
+    const found = await StudyPublication.findByPk(row.id, { rejectOnEmpty: true });
+    expect(found.get({ plain: true })).toStrictEqual({
+      id: expect.stringMatching(UUID),
+      studyId: study.id,
+      ownerId: user.id,
+      choices,
+      snapshot: null,
+      snapshotSources: null,
+      publicId: null,
+      publishedAt: null,
+      firstPublishedAt: null,
+      revision: 1,
+      createdAt: expect.any(Date),
+      updatedAt: expect.any(Date),
+    });
+    expect(await code(row.update({ publicId: 'A'.repeat(22) }))).toBe('23514');
+    const published = {
+      snapshot: {
+        schemaVersion: 1 as const,
+        title: 'Grace',
+        authorName: null,
+        introduction: null,
+        closingWords: null,
+        nodes: [],
+        links: [],
+        steps: [],
+        journey: [],
+        lesson: [],
+      },
+      snapshotSources: { nodes: [], links: [], steps: [] },
+      publishedAt: new Date(),
+      firstPublishedAt: new Date(),
+    };
+    expect(await code(row.update({ ...published, publicId: 'too-short' }))).toBe('23514');
+    await row.update({ ...published, publicId: 'A'.repeat(22) });
+    await Study.destroy({ where: { id: study.id } });
+    expect(await StudyPublication.count({ where: { id: row.id } })).toBe(0);
   });
 
   it('creates an AccountDeletion tombstone through the model; it has no foreign key to user and outlives it (BIB-48)', async () => {

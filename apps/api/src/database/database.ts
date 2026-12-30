@@ -32,6 +32,7 @@ import { StudyViewState } from './models/study-view-state.model';
 import { StudyBranch } from './models/study-branch.model';
 import { StudyBranchMember } from './models/study-branch-member.model';
 import { StudyEvent } from './models/study-event.model';
+import { StudyPublication } from './models/study-publication.model';
 import { StudySession } from './models/study-session.model';
 import { StudySummary } from './models/study-summary.model';
 import { StudySummarySchedule } from './models/study-summary-schedule.model';
@@ -115,6 +116,7 @@ export function createDatabase(
       StudyViewState,
       StudyNodePosition,
       StudyNodePicture,
+      StudyPublication,
       StudyBranchMember,
       NodeVersion,
       NodeVersionEvidence,

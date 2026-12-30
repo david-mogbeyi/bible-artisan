@@ -3,6 +3,7 @@ import { APP_GUARD } from '@nestjs/core';
 import { ENV } from '../../config/config.module';
 import type { Env } from '../../config/env';
 import { MutationModule } from '../../common/mutation/mutation.module';
+import { AccountStatusService } from './account-status.service';
 import { AuthController } from './auth.controller';
 import { NotificationEmailModule } from './email/notification-email.module';
 import { AuthService } from './auth.service';
@@ -60,6 +61,7 @@ import { UserAiConsentService } from './user-ai-consent.service';
     SessionService,
     ClaudeConnectionService,
     UserAiConsentService,
+    AccountStatusService,
     { provide: APP_GUARD, useClass: SessionGuard },
     {
       provide: OTP_PROVIDER,
@@ -80,6 +82,6 @@ import { UserAiConsentService } from './user-ai-consent.service';
       },
     },
   ],
-  exports: [SessionService, UserAiConsentService, ClaudeConnectionService],
+  exports: [SessionService, UserAiConsentService, ClaudeConnectionService, AccountStatusService],
 })
 export class IdentityModule {}

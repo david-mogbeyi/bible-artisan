@@ -171,6 +171,12 @@ describe('schema (composite-key owner isolation)', () => {
         refs: ['owner_id', 'id'],
       },
       {
+        name: 'study_publication_study_owner_fk',
+        table: 'study_publication',
+        columns: ['owner_id', 'study_id'],
+        refs: ['owner_id', 'id'],
+      },
+      {
         name: 'study_session_study_owner_fk',
         table: 'study_session',
         columns: ['owner_id', 'study_id'],

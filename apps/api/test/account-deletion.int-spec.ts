@@ -13,6 +13,7 @@ import { ExportFile } from '../src/database/models/export-file.model';
 import { MutationReceipt } from '../src/database/models/mutation-receipt.model';
 import { Note } from '../src/database/models/note.model';
 import { StudyEvent } from '../src/database/models/study-event.model';
+import { StudyPublication } from '../src/database/models/study-publication.model';
 import { StudyNode } from '../src/database/models/study-node.model';
 import { Study } from '../src/database/models/study.model';
 import { Tag } from '../src/database/models/tag.model';
@@ -134,6 +135,7 @@ describe('account deletion and purge (BIB-48)', () => {
       study: await Study.count({ where: { ownerId: userId } }),
       study_node: await StudyNode.count({ where: { ownerId: userId } }),
       study_event: await StudyEvent.count({ where: { ownerId: userId } }),
+      study_publication: await StudyPublication.count({ where: { ownerId: userId } }),
       note: await Note.count({ where: { ownerId: userId } }),
       tag: await Tag.count({ where: { ownerId: userId } }),
       auth_session: await AuthSession.count({ where: { userId } }),
@@ -210,6 +212,7 @@ describe('account deletion and purge (BIB-48)', () => {
       study: 0,
       study_node: 0,
       study_event: 0,
+      study_publication: 0,
       note: 0,
       tag: 0,
       auth_session: 0,

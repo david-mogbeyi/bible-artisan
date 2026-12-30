@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   DELAYED_SYNC_MS,
+  PATH_EVENT_TYPES,
   type StudyEventDetail,
   type StudyEventItem,
   type ThreadEventsResponse,
@@ -39,21 +40,7 @@ const FILTER_TYPES: Record<Exclude<ThreadFilter, 'all'>, string[]> = {
     'cross_reference_followed',
     'source_opened',
   ],
-  path: [
-    'scripture_added_to_graph',
-    'question_created',
-    'observation_created',
-    'thought_created',
-    'source_created',
-    'conclusion_created',
-    'conclusion_updated',
-    'conclusion_challenged',
-    'conclusion_established',
-    'conclusion_abandoned',
-    'conclusion_establishment_cleared',
-    'node_connected',
-    'ai_suggestion_accepted',
-  ],
+  path: [...PATH_EVENT_TYPES],
 };
 
 /**

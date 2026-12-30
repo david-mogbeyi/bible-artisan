@@ -40,13 +40,18 @@ const RETENTION_MS = STUDY_TRASH_RETENTION_DAYS * DAY_MS;
  * STUDY_TRASHED (PRD section 24: 422 for a change the current state does not allow). A lifecycle
  * route needs one of its allowed starting states; a trashed study is STUDY_TRASHED for every
  * transition but restore, and anything else is LIFECYCLE_TRANSITION_INVALID.
+ *
+ * `allowsArchived` is for a mutation that leaves the study's own content alone (publishing, ADR
+ * 0004): an archived study is accepted, a trashed one never.
  */
 export function assertLifecycleAllows(
   lifecycle: StudyLifecycle,
   transition: StudyLifecycleTransition | undefined,
+  allowsArchived = false,
 ): void {
   const allowed = transition === undefined ? ['active'] : STUDY_LIFECYCLE_TRANSITIONS[transition];
   if (allowed.includes(lifecycle)) return;
+  if (allowsArchived && lifecycle === 'archived') return;
   if (lifecycle === 'trashed') throw new StudyLifecycleError(STUDY_TRASHED);
   if (transition === undefined) throw new StudyLifecycleError(STUDY_ARCHIVED);
   throw new StudyLifecycleError(LIFECYCLE_TRANSITION_INVALID);

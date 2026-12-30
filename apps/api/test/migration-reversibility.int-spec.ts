@@ -106,6 +106,11 @@ const COPIED_AI_EDGES_MIGRATION = '20261230200000_allow_copied_ai_edges.ts';
 const COPIED_AI_EDGES_REFUSED =
   'copied AI edges drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
 
+/** Published studies (ADR 0004): the drafts are the user's writing. */
+const PUBLICATION_MIGRATION = '20261231090000_create_study_publication.ts';
+const PUBLICATION_REFUSED =
+  'study publication drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
+
 const DOMAIN_TABLES = [
   'account_deletion',
   'ai_job',
@@ -137,6 +142,7 @@ const DOMAIN_TABLES = [
   'study_node',
   'study_node_picture',
   'study_node_position',
+  'study_publication',
   'study_summary',
   'study_summary_schedule',
   'study_tag',
@@ -583,6 +589,34 @@ describe('migration reversibility', () => {
       await withStudyDataDropAllowed(() => migrator.down({ to: COPIED_AI_EDGES_MIGRATION }));
       expect(await origins()).toStrictEqual(seeded);
       expect(await check()).toStrictEqual(strict);
+      await migrator.up();
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
+    } finally {
+      await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
+      await migrator.up();
+    }
+  });
+
+  it('reverts and re-applies published studies: refused while a draft exists, dropped with the opt-in', async () => {
+    const userId = await seedStudyData();
+    const migrator = createMigrator(db);
+    try {
+      // Nothing saved yet: no opt-in is needed.
+      await migrator.down({ to: PUBLICATION_MIGRATION });
+      expect(await publicTables(db, ['study_publication'])).toStrictEqual([]);
+      await migrator.up();
+      await db.query(
+        `INSERT INTO study_publication (study_id, owner_id, choices)
+         SELECT id, owner_id, '{}' FROM study WHERE owner_id = $1`,
+        { bind: [userId] },
+      );
+      const refused = await migrator.down({ to: PUBLICATION_MIGRATION }).catch((e: unknown) => e);
+      expect((refused as { cause?: unknown }).cause).toMatchObject({
+        message: PUBLICATION_REFUSED,
+        parent: expect.objectContaining({ code: '23000' }),
+      });
+      await withStudyDataDropAllowed(() => migrator.down({ to: PUBLICATION_MIGRATION }));
+      expect(await publicTables(db, ['study_publication'])).toStrictEqual([]);
       await migrator.up();
       expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
     } finally {

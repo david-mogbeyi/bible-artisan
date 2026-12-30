@@ -28,7 +28,7 @@ const compactSelector = (state: { transform: [number, number, number] }) =>
  */
 function GraphNodeComponent({ data, selected, isConnectable }: NodeProps<GraphFlowNode>) {
   const compact = useStore(compactSelector);
-  const { summary, picture, branchRoot, hiddenCount } = data;
+  const { summary, picture, branchRoot, hiddenCount, badge } = data;
   const state = nodeStateText(summary);
   const { depth } = BLOCK_STYLE[summary.type];
   const [justAdded] = useState(
@@ -90,6 +90,7 @@ function GraphNodeComponent({ data, selected, isConnectable }: NodeProps<GraphFl
         </div>
         {!compact || hiddenCount > 0 ? (
           <p className="flex flex-wrap justify-center gap-1 empty:hidden">
+            {!compact && badge ? <span className="chip !text-[13px]">{badge}</span> : null}
             {!compact && summary.canonicalNodeId ? (
               <span className="chip !text-[13px]">Duplicate</span>
             ) : null}

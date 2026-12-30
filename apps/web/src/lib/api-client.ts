@@ -76,12 +76,14 @@ export async function apiFetch<T>(
 }
 
 async function request<T>(path: string, schema: z.ZodType<T>, init?: RequestInit): Promise<T> {
+  // A public page asks with `credentials: 'omit'`: no cookie, and no id for this tab either.
+  const known = init?.credentials !== 'omit';
   const res = await fetch(`${API_URL}${path}`, {
     ...init,
-    credentials: 'include',
+    credentials: known ? 'include' : 'omit',
     headers: {
       'content-type': 'application/json',
-      [TAB_INSTANCE_HEADER]: tabInstanceId(),
+      ...(known ? { [TAB_INSTANCE_HEADER]: tabInstanceId() } : {}),
       ...init?.headers,
     },
   });

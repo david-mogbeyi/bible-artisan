@@ -2,7 +2,12 @@ import type { Server } from 'node:http';
 import { randomInt, randomUUID } from 'node:crypto';
 import { inspect } from 'node:util';
 import { type INestApplication, Module } from '@nestjs/common';
-import { CORRELATION_ID_HEADER, STUDY_START_REQUIRED } from '@bible-artisan/contracts';
+import {
+  CORRELATION_ID_HEADER,
+  type PublicationMutationResponse,
+  type PublicationPreview,
+  STUDY_START_REQUIRED,
+} from '@bible-artisan/contracts';
 import request, { type Response, type Test } from 'supertest';
 import { Op } from 'sequelize';
 import { afterAll, beforeAll, describe, expect, it, type MockInstance, vi } from 'vitest';
@@ -909,6 +914,63 @@ describe('content-redacted operational logs', () => {
           message: 'The code has expired or was already used',
         }),
       },
+    );
+  });
+
+  it('logs publishing and reading a study without its choices, its words or its link (ADR 0004)', async () => {
+    const created = await withPrivateChannels(http().post('/v1/studies'), cookie).send({
+      question: secret('published-question'),
+    });
+    const id = track((created.body as { studyId: string }).studyId);
+    const path = `/v1/studies/${id}/publication`;
+    const route = '/v1/studies/:studyId/publication';
+    const send = (method: 'put' | 'post' | 'delete', body: object): Test =>
+      withPrivateChannels(http()[method](`${path}${query()}`), cookie)
+        .set('Idempotency-Key', track(randomUUID()))
+        .send(body);
+    const saved = await send('put', {
+      expectedRevision: 1,
+      title: secret('published-title'),
+      authorName: secret('published-name'),
+      introduction: secret('published-introduction'),
+      closingWords: secret('published-closing'),
+      privateNodeIds: [],
+      journeyStepIds: [],
+      lesson: [],
+      includedNoteIds: [],
+    });
+    await expectLogged(saved, { method: 'PUT', route, status: 200 });
+    const preview = await withPrivateChannels(http().get(`${path}/preview${query()}`), cookie);
+    // The author is sent their own words, so only the log lines are checked for them.
+    expect((await linesFor(preview)).access).toMatchObject({
+      method: 'GET',
+      route: `${route}/preview`,
+      status: 200,
+    });
+    const { digest } = preview.body as PublicationPreview;
+    const published = await send('post', { expectedRevision: 2, digest });
+    await expectLogged(published, { method: 'POST', route, status: 200 });
+    const publicId = track(
+      (published.body as PublicationMutationResponse).published?.publicId ?? 'missing-link',
+    );
+
+    // A reader is sent the published words, so only the log lines are checked for them.
+    const read = await withPrivateChannels(http().get(`/v1/public/studies/${publicId}${query()}`));
+    expect((await linesFor(read)).access).toMatchObject({
+      method: 'GET',
+      route: '/v1/public/studies/:publicId',
+      status: 200,
+    });
+    expect(leaks()).toStrictEqual([]);
+    await expectLogged(await send('delete', { expectedRevision: 3 }), {
+      method: 'DELETE',
+      route,
+      status: 200,
+    });
+    await expectLogged(
+      await withPrivateChannels(http().get(`/v1/public/studies/${publicId}${query()}`)),
+      { method: 'GET', route: '/v1/public/studies/:publicId', status: 404 },
+      { errorType: 'NotFoundError', body: NOT_FOUND },
     );
   });
 

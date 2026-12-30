@@ -31,6 +31,8 @@ import {
   NOTE_TRASHED,
   NOTE_UNCHANGED,
   NODE_ERROR_MESSAGES,
+  PUBLICATION_ERROR_MESSAGES,
+  type PublicationErrorCode,
   type NodeErrorCode,
   type NoteErrorCode,
   QUESTION_NOT_FOUND,
@@ -507,5 +509,17 @@ export class LimitReachedError extends Error {
   constructor(readonly code: LimitErrorCode) {
     super(LIMIT_ERROR_MESSAGES[code]);
     this.name = 'LimitReachedError';
+  }
+}
+
+/**
+ * A study can't be published or unpublished as asked (ADR 0004): it changed since the preview (409),
+ * the copy would be too large (413), no step is shared or it isn't published (422). Raised under
+ * the study lock, so nothing is written and nothing public changes. Fixed messages.
+ */
+export class PublicationError extends Error {
+  constructor(readonly code: PublicationErrorCode) {
+    super(PUBLICATION_ERROR_MESSAGES[code]);
+    this.name = 'PublicationError';
   }
 }

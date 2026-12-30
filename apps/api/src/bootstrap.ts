@@ -4,6 +4,7 @@ import {
   CORRELATION_ID_HEADER,
   IDEMPOTENT_REPLAYED_HEADER,
   MAX_NOTE_BODY_BYTES,
+  MAX_PUBLICATION_BODY_BYTES,
 } from '@bible-artisan/contracts';
 import { AllExceptionsFilter } from './common/filters/all-exceptions.filter';
 import { requireJsonBody } from './common/http/require-json-body';
@@ -45,6 +46,14 @@ export function configureApp(app: INestApplication, env: Env): INestApplication 
     '/v1/studies/:studyId/notes',
     parseBodyWhenSignedIn(app.get(SessionService), (req, res, next) => {
       noteJson(req, res, next);
+    }),
+  );
+  // A long study's sharing choices name every step (ADR 0004), so they pass 100 kB too.
+  const publicationJson = json({ limit: MAX_PUBLICATION_BODY_BYTES });
+  app.use(
+    '/v1/studies/:studyId/publication',
+    parseBodyWhenSignedIn(app.get(SessionService), (req, res, next) => {
+      publicationJson(req, res, next);
     }),
   );
   // Retry-After is exposed so the web client can show a resend countdown after a 429 (and back

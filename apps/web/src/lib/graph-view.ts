@@ -54,6 +54,8 @@ export interface GraphNodeData extends Record<string, unknown> {
   picture: string | null;
   branchRoot: boolean;
   hiddenCount: number;
+  /** A short fact in words under the label, for a published study: "From AI". */
+  badge?: string;
 }
 
 export type GraphFlowNode = Node<GraphNodeData, 'study'>;

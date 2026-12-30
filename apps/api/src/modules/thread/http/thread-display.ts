@@ -74,6 +74,9 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   study_unarchived: () => 'Unarchived the study',
   study_trashed: () => 'Moved the study to the trash',
   study_restored: () => 'Restored the study from the trash',
+  study_published: (i) =>
+    i.payload.update === true ? 'Updated the published study' : 'Published this study',
+  study_unpublished: () => 'Unpublished this study',
   main_question_changed: (i) => `Made ${name(i.target, 'a question')} the main question`,
   question_created: (i) => `Asked ${name(i.target, 'a question')}`,
   question_status_changed: (i) => {
