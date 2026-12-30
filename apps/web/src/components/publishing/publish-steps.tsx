@@ -26,6 +26,8 @@ export const STEPS_COPY = {
   quotation:
     'A source is shared with its excerpt. Share only quotations you have the right to share.',
   aNote: 'An empty note',
+  noLesson:
+    'Journey only steps are what readers get, in the order you studied. Choose Lesson for the ones they should see first. Private steps are never shared.',
   settings:
     'Lesson steps are what readers see first, in your order. Journey only steps are there when they switch to the full journey. Private steps are never shared.',
 } as const;
@@ -73,7 +75,11 @@ export function PublishSteps({
           {counts.join(' · ')}
         </p>
       </div>
-      <p className="text-[13px] text-muted">{STEPS_COPY.settings}</p>
+      <p className="text-[13px] text-muted">
+        {draft.steps.some((step) => step.setting === 'lesson')
+          ? STEPS_COPY.settings
+          : STEPS_COPY.noLesson}
+      </p>
       {added > 0 ? (
         <div className="well flex flex-wrap items-center justify-between gap-3">
           <p>
