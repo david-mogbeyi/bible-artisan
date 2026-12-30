@@ -11,6 +11,7 @@ export * from './user-text';
 export * from './study-edit';
 export * from './study-library';
 export * from './study-lifecycle';
+export * from './study-duplicate';
 export * from './note';
 export * from './annotation';
 export * from './node';

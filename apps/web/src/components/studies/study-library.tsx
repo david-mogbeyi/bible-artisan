@@ -18,6 +18,7 @@ import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { StillBlock } from '@/components/scene/block';
 import { StudyCard } from './study-card';
+import { type StudyMenu, useStudyQuickActions } from './study-quick-actions';
 import { RequireAuth } from '@/components/require-auth';
 import { classifyError } from '@/lib/api-errors';
 import { formatPurgeDate, type LibraryRequest, libraryQueryKey, listStudies } from '@/lib/studies';
@@ -109,9 +110,10 @@ function StudyLibrary() {
     tag: null,
     sort: 'recent',
   });
-  // The page's one polite status region: results after a search, filter or sort change, and
-  // Load more. Search errors go to their own alert region next to the field.
+  // The page's one polite status region: results after a search, filter or sort change, Load more,
+  // and what a quick action did. Search errors go to their own alert region next to the field.
   const [announcement, setAnnouncement] = useState('');
+  const quickActions = useStudyQuickActions({ announce: setAnnouncement });
   const searchRef = useRef<HTMLInputElement>(null);
   // Set when the listing changes on request; announced (with the results) once it has loaded.
   const pendingResults = useRef<string | null>(null);
@@ -405,7 +407,12 @@ function StudyLibrary() {
             )
           ) : null}
           {pinned.length > 0 ? (
-            <StudyGroup heading="Pinned" items={pinned} onTag={filterByTag} />
+            <StudyGroup
+              heading="Pinned"
+              items={pinned}
+              menu={quickActions.menu}
+              onTag={filterByTag}
+            />
           ) : null}
           {others.length > 0 ? (
             <StudyGroup
@@ -417,6 +424,7 @@ function StudyLibrary() {
                     : 'Studies'
               }
               items={others}
+              menu={quickActions.menu}
               onTag={filterByTag}
             />
           ) : null}
@@ -446,6 +454,7 @@ function StudyLibrary() {
           ))}
         </div>
       )}
+      {quickActions.ui}
     </main>
   );
 }
@@ -453,10 +462,12 @@ function StudyLibrary() {
 function StudyGroup({
   heading,
   items,
+  menu,
   onTag,
 }: {
   heading: string;
   items: StudyListItem[];
+  menu: StudyMenu;
   onTag: (tag: { id: string; name: string }) => void;
 }) {
   const headingId = useId();
@@ -467,7 +478,7 @@ function StudyGroup({
       </h2>
       <ul className="grid gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => (
-          <StudyCard key={item.id} study={item}>
+          <StudyCard key={item.id} study={item} menu={menu}>
             {item.purgeAt !== null ? (
               <p>Deleted permanently on {formatPurgeDate(item.purgeAt)}</p>
             ) : null}

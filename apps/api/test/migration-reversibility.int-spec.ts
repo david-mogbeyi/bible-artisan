@@ -101,6 +101,11 @@ const CHAT_DRAFTS_MIGRATION = '20261230090000_add_chat_drafts.ts';
 const CHAT_DRAFTS_REFUSED =
   'chat drafts drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
 
+/** A duplicated study's AI links, which have no suggestion of their own. */
+const COPIED_AI_EDGES_MIGRATION = '20261230200000_allow_copied_ai_edges.ts';
+const COPIED_AI_EDGES_REFUSED =
+  'copied AI edges drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
+
 const DOMAIN_TABLES = [
   'account_deletion',
   'ai_job',
@@ -522,6 +527,62 @@ describe('migration reversibility', () => {
       expect(await count('ai_suggestion')).toBe(0);
       expect(await count('study_node')).toBe(nodes);
       expect(await count('study_edge')).toBe((edges ?? 0) - 1);
+      await migrator.up();
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
+    } finally {
+      await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
+      await migrator.up();
+    }
+  });
+
+  it('reverts and re-applies copied AI links: refused while one exists, and with the opt-in only those go', async () => {
+    const userId = await seedStudyData();
+    const migrator = createMigrator(db);
+    const check = async () =>
+      (
+        await db.query<{ definition: string }>(
+          `SELECT pg_get_constraintdef(oid) AS definition FROM pg_constraint
+            WHERE conname = 'study_edge_ai_provenance_check'`,
+          { type: QueryTypes.SELECT },
+        )
+      ).map((row) => row.definition);
+    const origins = async () =>
+      (
+        await db.query<{ origin: string }>(
+          `SELECT origin FROM study_edge WHERE owner_id = $1 ORDER BY origin`,
+          { bind: [userId], type: QueryTypes.SELECT },
+        )
+      ).map((row) => row.origin);
+    try {
+      const relaxed = await check();
+      const seeded = await origins();
+      // No copied link yet: no opt-in is needed.
+      await migrator.down({ to: COPIED_AI_EDGES_MIGRATION });
+      const strict = await check();
+      expect(strict).toHaveLength(1);
+      expect(strict).not.toStrictEqual(relaxed);
+      await migrator.up();
+      expect(await check()).toStrictEqual(relaxed);
+
+      await db.query(
+        `INSERT INTO study_edge (study_id, owner_id, source_node_id, target_node_id, type, origin,
+                                 accepted_by)
+         SELECT p.study_id, p.owner_id, p.id, q.id, 'explains', 'ai', p.owner_id
+           FROM study_node p JOIN study_node q ON q.study_id = p.study_id AND q.type = 'question'
+          WHERE p.owner_id = $1 AND p.type = 'scripture' LIMIT 1`,
+        { bind: [userId] },
+      );
+      expect(await origins()).toStrictEqual(['ai', ...seeded]);
+      const refused = await migrator
+        .down({ to: COPIED_AI_EDGES_MIGRATION })
+        .catch((e: unknown) => e);
+      expect((refused as { cause?: unknown }).cause).toMatchObject({
+        message: COPIED_AI_EDGES_REFUSED,
+        parent: expect.objectContaining({ code: '23000' }),
+      });
+      await withStudyDataDropAllowed(() => migrator.down({ to: COPIED_AI_EDGES_MIGRATION }));
+      expect(await origins()).toStrictEqual(seeded);
+      expect(await check()).toStrictEqual(strict);
       await migrator.up();
       expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
     } finally {

@@ -778,6 +778,24 @@ describe('buildOpenApiDocument', () => {
             'Restores a trashed study inside its recovery window to the state it was trashed from (archived if it was archived, else active), with its nodes, events and branches intact. study_restored.',
           ),
         },
+        '/studies/{studyId}/duplicate': {
+          post: noteOperation(
+            [
+              'one transaction',
+              'one study_created event',
+              'no expectedRevision',
+              'STUDY_TRASHED',
+              'STORAGE_LIMIT_REACHED',
+              'Idempotency-Key',
+              'same 404',
+            ],
+            [idempotencyHeader, studyId],
+            201,
+            'The copy',
+            'DuplicateStudyResponse',
+            'DuplicateStudyRequest',
+          ),
+        },
         '/studies/{studyId}/notes': {
           post: noteOperation(
             [
@@ -1386,6 +1404,8 @@ describe('buildOpenApiDocument', () => {
       'UpdateStudyRequest',
       'UpdateStudyResponse',
       'StudyLifecycleRequest',
+      'DuplicateStudyRequest',
+      'DuplicateStudyResponse',
       'CreateNoteRequest',
       'CreateNoteResponse',
       'UpdateNoteRequest',

@@ -139,6 +139,7 @@ import {
 } from './study-library';
 import { updateStudyRequestSchema, updateStudyResponseSchema } from './study-edit';
 import { studyLifecycleRequestSchema } from './study-lifecycle';
+import { duplicateStudyRequestSchema, duplicateStudyResponseSchema } from './study-duplicate';
 import {
   createExportRequestSchema,
   deleteAccountRequestSchema,
@@ -300,6 +301,9 @@ const lifecycleOperation = (description: string): Record<string, unknown> => ({
     default: errorResponse,
   },
 });
+
+const DUPLICATE_STUDY_DESCRIPTION =
+  "Copies one of the signed-in user's active or archived studies into a new active one, in one transaction, titled like the original with (copy) after it. The copy has the original's description, questions, tags and AI switch, and everything live in it: nodes, relationships, branches, layout, pictures, notes and highlights. Its history starts fresh: one study_created event naming the original, one version of each note and conclusion; the original's Study Thread, earlier versions, trash, AI summary and open suggestions stay with it, and the copy is not pinned. The original does not change, so there is no expectedRevision. A trashed study is 422 STUDY_TRASHED, and at the account's storage cap it is 422 STORAGE_LIMIT_REACHED. Send an Idempotency-Key: a retry with the same key and body replays the original 201. Another user's, an absent, a malformed id, and a study trashed 30 or more days ago are the same 404.";
 
 const ACCOUNT_DELETION_DESCRIPTION =
   "Deletes the signed-in account (FR-PRIVACY-001). Needs a fresh code sent to the account's own email with POST /auth/otp/start; a challenge for any other email is 422 OTP_EXPIRED. Sign-in (422 ACCOUNT_DELETED) and every session stop at once, the session cookie is cleared, and the account's private data and export files are purged within seven days. A deletion tombstone keeps a restored backup from serving the account again.";
@@ -858,6 +862,26 @@ function buildDocument(): OpenApiDocument {
           'Restores a trashed study inside its recovery window to the state it was trashed from (archived if it was archived, else active), with its nodes, events and branches intact. study_restored.',
         ),
       },
+      '/studies/{studyId}/duplicate': {
+        post: {
+          description: DUPLICATE_STUDY_DESCRIPTION,
+          security: sessionCookie,
+          parameters: [
+            idempotencyKeyHeader,
+            {
+              name: 'studyId',
+              in: 'path',
+              required: true,
+              schema: { type: 'string', format: 'uuid' },
+            },
+          ],
+          requestBody: jsonBody('DuplicateStudyRequest'),
+          responses: {
+            201: jsonResponse('The copy', 'DuplicateStudyResponse'),
+            default: errorResponse,
+          },
+        },
+      },
       '/studies/{studyId}/notes': {
         post: {
           description: `Creates a note on the study, on one of its live nodes (targetNodeId; anything else is 422 NOTE_TARGET_NOT_FOUND), or on a Scripture range or phrase (targetAnchor, from POST /bible/anchors, re-checked against the corpus: a mismatch is 422 with the ANCHOR_* code; not together with targetNodeId), with version 1 (FR-NOTE-001). Creating a note is a study change: expectedRevision is the study's revision, which the creation bumps (studyRevision in the response); contentRevision moves. note_created. At most ${MAX_NOTES_PER_STUDY.toLocaleString('en-US')} live notes per study (422 NOTE_LIMIT_EXCEEDED); notes in the note trash do not count. The response carries no content. ${NOTE_DOCUMENT_RULES} ${NOTE_MUTATION_RULES}`,
@@ -1320,6 +1344,8 @@ function buildDocument(): OpenApiDocument {
         UpdateStudyRequest: toInputSchema(updateStudyRequestSchema),
         UpdateStudyResponse: toSchema(updateStudyResponseSchema),
         StudyLifecycleRequest: toSchema(studyLifecycleRequestSchema),
+        DuplicateStudyRequest: toSchema(duplicateStudyRequestSchema),
+        DuplicateStudyResponse: toSchema(duplicateStudyResponseSchema),
         CreateNoteRequest: toSchema(createNoteRequestSchema),
         CreateNoteResponse: toSchema(createNoteResponseSchema),
         UpdateNoteRequest: toSchema(updateNoteRequestSchema),

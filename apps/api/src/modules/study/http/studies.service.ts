@@ -3,8 +3,11 @@ import { fn } from 'sequelize';
 import {
   type CreateStudyResponse,
   createStudyRequestSchema,
+  duplicateStudyRequestSchema,
+  type DuplicateStudyResponse,
   listStudiesQuerySchema,
   type ScriptureReference,
+  STUDY_TRASHED,
   type StudyListResponse,
   type StudyLifecycleResponse,
   studyLifecycleRequestSchema,
@@ -19,6 +22,7 @@ import {
   QuestionNotFoundError,
   ReferenceNotFoundError,
   RevisionConflictError,
+  StudyLifecycleError,
   StudyUnchangedError,
 } from '../../../common/errors/domain-errors';
 import type { MutationRequestInfo } from '../../../common/mutation/mutation-request';
@@ -30,19 +34,23 @@ import { ENV } from '../../../config/config.module';
 import { cursorSecret, type Env } from '../../../config/env';
 import { StudyNode } from '../../../database/models/study-node.model';
 import { Study } from '../../../database/models/study.model';
+import { AiAccessService } from '../../ai/ai-access.service';
 import { AiJobsService } from '../../ai/ai-jobs.service';
 import type { AppendEventInput } from '../../thread/thread.service';
 import { ReferenceService } from '../../bible-content/reference/reference.service';
+import { GraphCopyService } from '../../graph/graph-copy.service';
+import { NotesCopyService } from '../../notes/notes-copy.service';
 import { NotesSearchService } from '../../notes/notes-search.service';
+import { AccountStorageService } from '../account-storage.service';
 import { StudyAccessService } from '../study-access.service';
 import { QUESTION_CREATED } from '../study-events';
 import { StudyGraphService } from '../study-graph.service';
 import type { StudyLifecycleTransition } from '../study-lifecycle';
-import { deriveStudyTitle } from '../study-title';
+import { copyStudyTitle, deriveStudyTitle } from '../study-title';
 import { libraryCursorKey } from './library-cursor';
 import { listStudies } from './study-library';
 import { readStudyState } from './study-state';
-import { applyTagChange } from './study-tags';
+import { applyTagChange, copyStudyTags } from './study-tags';
 
 /** PRD section 13: the thread-visible event every study starts with. */
 const STUDY_CREATED = 'study_created';
@@ -93,6 +101,10 @@ export class StudiesService {
     private readonly notesSearch: NotesSearchService,
     private readonly graph: StudyGraphService,
     private readonly aiJobs: AiJobsService,
+    private readonly graphCopy: GraphCopyService,
+    private readonly notesCopy: NotesCopyService,
+    private readonly aiAccess: AiAccessService,
+    private readonly storage: AccountStorageService,
     @Inject(ENV) env: Env,
   ) {
     this.cursorKey = libraryCursorKey(cursorSecret(env));
@@ -435,6 +447,70 @@ export class StudiesService {
         return { status: 200, body: changed };
       },
     });
+  }
+
+  /**
+   * Copies a study into a new active one: its description, questions, tags and AI switch, and
+   * everything live in its graph and notes. The copy's history starts fresh: one `study_created`
+   * event naming the original, and one version of each note and conclusion. The thread, the trash,
+   * the AI summary and open suggestions stay with the original, which is only read.
+   *
+   * The original is locked `FOR SHARE` while it is read, so the copy is of one committed moment.
+   */
+  async duplicate(
+    ownerId: string,
+    studyId: string,
+    mutation: MutationRequestInfo,
+  ): Promise<MutationResult> {
+    parseBody(duplicateStudyRequestSchema, mutation.body);
+    const original = await this.access.requireOwnedStudy(ownerId, studyId);
+    const title = copyStudyTitle(original.title);
+    const result = await this.mutations.create(ownerId, mutation, {
+      study: {
+        title,
+        description: original.description,
+        startingReferenceId: original.startingReferenceId,
+      },
+      work: async (m) => {
+        const source = await this.access.requireOwnedStudy(ownerId, studyId, {
+          transaction: m.transaction,
+          lock: 'share',
+        });
+        if (source.lifecycle === 'trashed') throw new StudyLifecycleError(STUDY_TRASHED);
+
+        const nodeIds = await this.graphCopy.copyNodes(m, source.id);
+        const noteIds = await this.notesCopy.copyNotes(m, source.id, nodeIds);
+        await this.notesCopy.copyHighlights(m, source.id);
+        await this.graphCopy.copyConnections(m, source.id, nodeIds, noteIds);
+        await copyStudyTags(m, source.id);
+        await this.aiAccess.copyStudySwitch(m, source.id);
+
+        const mainQuestionNodeId = nodeIds.get(source.mainQuestionNodeId ?? '') ?? null;
+        await m.updateCreatedStudy({
+          mainQuestionNodeId,
+          // Once deleted, the original question gives way to the main one, as in a study that
+          // started without a question.
+          originalQuestionNodeId:
+            nodeIds.get(source.originalQuestionNodeId ?? '') ?? mainQuestionNodeId,
+        });
+
+        const event = await m.appendEvent({
+          eventType: STUDY_CREATED,
+          payload: { copiedFromStudyId: source.id, questionNodeId: mainQuestionNodeId },
+        });
+        const copy: DuplicateStudyResponse = {
+          studyId: m.studyId,
+          title,
+          revision: 1,
+          contentRevision: m.contentRevision,
+          lastEventSequence: event.sequence,
+        };
+        return { status: 201, body: copy };
+      },
+    });
+    // A copy can be large: measure again before the next addition, not a minute from now.
+    this.storage.forget(ownerId);
+    return result;
   }
 
   /** The stored reference, in an active edition; otherwise 422 with nothing written. */

@@ -55,7 +55,10 @@ export class StudyEdge extends Model {
   @Column({ type: DataType.TEXT, allowNull: false })
   declare origin: EdgeOrigin;
 
-  /** The accepted AI suggestion this edge came from (BIB-42); set exactly when origin is `ai`. */
+  /**
+   * The accepted AI suggestion this edge came from (BIB-42). Only when origin is `ai`, and null
+   * there in a duplicated study: the suggestion belongs to the original.
+   */
   @Column({ field: 'suggestion_id', type: DataType.UUID, allowNull: true })
   declare suggestionId: string | null;
 

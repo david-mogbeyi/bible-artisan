@@ -34,6 +34,9 @@ export interface RevisionedUpdate<M extends Model & Revisioned> {
   where?: WhereAttributeHash<Attributes<M>>;
 }
 
+/** Rows per INSERT in `createChildren`. */
+const CHILD_BATCH = 200;
+
 /** Study columns the creating `work` may still set: never identity, owner, or counters. */
 export type CreatedStudyValues = Partial<
   Pick<Attributes<Study>, 'originalQuestionNodeId' | 'mainQuestionNodeId'>
@@ -152,6 +155,34 @@ export class StudyMutation {
     return model.create(row as unknown as CreationAttributes<M>, {
       transaction: this.transaction,
     });
+  }
+
+  /**
+   * `createChild` for many rows of one table, for a duplicated study: owner and study come from
+   * the lock in the same way. In batches, so one statement stays a reasonable size.
+   */
+  async createChildren<M extends Model>(
+    model: ModelStatic<M>,
+    values: readonly Omit<CreationAttributes<M>, 'studyId' | 'ownerId'>[],
+  ): Promise<M[]> {
+    this.assertWritable();
+    const attributes = model.getAttributes();
+    if (!('studyId' in attributes) || !('ownerId' in attributes)) {
+      throw new Error('StudyMutation: model is not a study-scoped child');
+    }
+    const created: M[] = [];
+    for (let start = 0; start < values.length; start += CHILD_BATCH) {
+      const rows = values
+        .slice(start, start + CHILD_BATCH)
+        .map((row) => ({ ...row, studyId: this.studyId, ownerId: this.ownerId }));
+      this.childWrites += rows.length;
+      created.push(
+        ...(await model.bulkCreate(rows as unknown as CreationAttributes<M>[], {
+          transaction: this.transaction,
+        })),
+      );
+    }
+    return created;
   }
 
   /**

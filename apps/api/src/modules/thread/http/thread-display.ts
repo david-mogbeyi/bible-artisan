@@ -59,9 +59,11 @@ function visitText({ payload, origin, branch }: DisplayInput): string {
 
 const SIMPLE: Record<string, (input: DisplayInput) => string> = {
   study_created: (i) =>
-    i.payload.fromClaude === true
-      ? 'Started this study from a chat with Claude'
-      : 'Started this study',
+    typeof i.payload.copiedFromStudyId === 'string'
+      ? 'Started this study as a copy of another'
+      : i.payload.fromClaude === true
+        ? 'Started this study from a chat with Claude'
+        : 'Started this study',
   study_renamed: () => 'Renamed the study',
   study_description_changed: (i) =>
     i.payload.cleared === true ? 'Cleared the description' : 'Changed the description',

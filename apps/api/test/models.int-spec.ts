@@ -2181,6 +2181,14 @@ describe('Sequelize models against the real schema', () => {
       targetNodeId: a.id,
       type: 'supports' as const,
     };
+    // A copy of a study keeps who adopted the link; the suggestion stays with the original.
+    const copied = await StudyEdge.create({ ...edgeBase, origin: 'ai', acceptedBy: owner.id });
+    expect([copied.origin, copied.suggestionId, copied.acceptedBy]).toStrictEqual([
+      'ai',
+      null,
+      owner.id,
+    ]);
+    await copied.destroy();
     for (const bad of [
       { origin: 'ai' },
       { origin: 'user', suggestionId: suggestion.id, acceptedBy: owner.id },

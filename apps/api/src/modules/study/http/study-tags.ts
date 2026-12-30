@@ -25,6 +25,22 @@ function database(): Sequelize {
 }
 
 /**
+ * Puts the tags of the owner's study `sourceStudyId` on the study this mutation is creating. The
+ * caller holds the source study's row lock, so its tags stay in use and none is cleaned up as an
+ * orphan meanwhile.
+ */
+export async function copyStudyTags(m: StudyMutation, sourceStudyId: string): Promise<void> {
+  const tags = await StudyTag.findAll({
+    where: { studyId: sourceStudyId, ownerId: m.ownerId },
+    attributes: ['tagId'],
+  });
+  await m.createChildren(
+    StudyTag,
+    tags.map(({ tagId }) => ({ tagId })),
+  );
+}
+
+/**
  * The study's tags, sorted by normalized name (then id, for a total order). One query, scoped by
  * the study's own `study_id` and `owner_id` on both tables (the composite FKs guarantee they
  * agree). Inside a mutation it joins the transaction (database/transaction-context.ts). Shared by

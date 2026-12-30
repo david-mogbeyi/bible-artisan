@@ -11,6 +11,8 @@ import { type StudyLifecycle, withinRecoveryWindow } from './study-lifecycle';
 export interface NewStudy {
   title: string;
   startingReferenceId: string | null;
+  /** Only a duplicate starts with one. */
+  description?: string | null;
 }
 
 /**
@@ -164,13 +166,13 @@ export class StudyRevisionService {
     if (!(transaction instanceof Transaction)) {
       throw new Error('StudyRevisionService.create requires a transaction');
     }
-    // A new study has no description yet; its search text is its folded title, and its title
-    // sort key the same fold (BIB-21).
+    // Its search text is its folded title and description, and its title sort key the same fold
+    // of the title (BIB-21).
     const study = await Study.create(
       {
         ...values,
         ownerId,
-        searchText: studySearchText(values.title, null),
+        searchText: studySearchText(values.title, values.description ?? null),
         titleSortKey: studyTitleSortKey(values.title),
       },
       { transaction },

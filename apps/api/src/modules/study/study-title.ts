@@ -17,19 +17,26 @@ export interface StudyTitleSources {
 export function deriveStudyTitle({ title, referenceLabel, question }: StudyTitleSources): string {
   if (title !== undefined) return title;
   if (referenceLabel !== undefined) return referenceLabel;
-  if (question !== undefined) return truncateTitle(question);
+  if (question !== undefined) return truncateTitle(question, MAX_STUDY_TITLE_LENGTH);
   return UNTITLED_STUDY_TITLE;
 }
 
+const COPY_SUFFIX = ' (copy)';
+
+/** A duplicate's title: the original's with "(copy)" after it, cut to fit the title limit. */
+export function copyStudyTitle(title: string): string {
+  return truncateTitle(title, MAX_STUDY_TITLE_LENGTH - COPY_SUFFIX.length) + COPY_SUFFIX;
+}
+
 /**
- * Cuts text to the title limit as the contract measures it (UTF-16 length), never inside a
+ * Cuts text to a limit as the contract measures it (UTF-16 length), never inside a
  * surrogate pair, and drops whitespace left at the cut.
  */
-function truncateTitle(text: string): string {
-  if (text.length <= MAX_STUDY_TITLE_LENGTH) return text;
+function truncateTitle(text: string, limit: number): string {
+  if (text.length <= limit) return text;
   let cut = '';
   for (const codePoint of text) {
-    if (cut.length + codePoint.length > MAX_STUDY_TITLE_LENGTH) break;
+    if (cut.length + codePoint.length > limit) break;
     cut += codePoint;
   }
   return cut.trimEnd();

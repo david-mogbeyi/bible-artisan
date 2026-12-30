@@ -6,6 +6,7 @@ import {
   type AiJobErrorCode,
 } from '@bible-artisan/contracts';
 import type { Transaction } from 'sequelize';
+import type { StudyMutation } from '../../common/mutation/study-mutation';
 import { AiRuleError, AiUnavailableError, NotFoundError } from '../../common/errors/domain-errors';
 import { StudyAiSetting } from '../../database/models/study-ai-setting.model';
 import { UserAiConsentService, type UserAiConsent } from '../identity/user-ai-consent.service';
@@ -52,6 +53,12 @@ export class AiAccessService {
       attributes: ['aiEnabled', 'revision'],
     });
     return { aiEnabled: row?.aiEnabled ?? true, revision: row?.revision ?? 1 };
+  }
+
+  /** A duplicate of a study with AI turned off has it off too (NFR-PRIV-002): same private text. */
+  async copyStudySwitch(m: StudyMutation, sourceStudyId: string): Promise<void> {
+    const { aiEnabled } = await this.studySwitch(m.ownerId, sourceStudyId);
+    if (!aiEnabled) await m.createChild(StudyAiSetting, { aiEnabled });
   }
 
   /** For a new request: 503 without a provider, 422 without consent or with AI off for the study. */
