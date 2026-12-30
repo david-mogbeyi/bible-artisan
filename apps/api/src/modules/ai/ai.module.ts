@@ -16,6 +16,7 @@ import { AiSettingsService } from './ai-settings.service';
 import { AiSuggestionsService } from './ai-suggestions.service';
 import { AiSummaryService } from './ai-summary.service';
 import { AiConsentController, StudyAiController, StudySummaryController } from './ai.controller';
+import { ChatDraftsService } from './chat-drafts.service';
 import { ContextCandidatesService } from './context/context-candidates.service';
 import {
   AI_PROVIDER,
@@ -46,7 +47,7 @@ export function providerFromEnv(env: Env): AiProvider | null {
 
 /**
  * AI bounded context (PRD section 26). Owns `ai_job`, `context_manifest`, `ai_result`,
- * `ai_suggestion` (BIB-42) and `study_ai_setting`; an accepted suggestion becomes an edge only
+ * `ai_suggestion` (BIB-42; drafts from a chat with Claude, ADR 0003) and `study_ai_setting`; an accepted suggestion becomes an edge only
  * through Graph's `connectNodes`, inside the accept mutation; reads the account's consent through Identity's `UserAiConsentService` and
  * study content through the Study, Graph, Notes and Thread read services. AI creates derived
  * artifacts only: it never updates conclusions, statuses or any other study content.
@@ -81,9 +82,17 @@ export function providerFromEnv(env: Env): AiProvider | null {
     AiSettingsService,
     AiJobRunnerService,
     AiSuggestionsService,
+    ChatDraftsService,
     AiSummaryService,
     ContextCandidatesService,
   ],
-  exports: [AiJobRunnerService, AiJobsService, AiOperationsService],
+  // ChatDraftsService and AiAccessService: Claude's side of a chat (McpModule, ADR 0003).
+  exports: [
+    AiJobRunnerService,
+    AiJobsService,
+    AiOperationsService,
+    ChatDraftsService,
+    AiAccessService,
+  ],
 })
 export class AiModule {}

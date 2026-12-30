@@ -17,5 +17,7 @@ import { ExportsService } from './exports.service';
   imports: [StudyModule, BibleContentModule, MutationModule],
   controllers: [ExportsController],
   providers: [ExportsService, { provide: EXPORT_LIMITS, useValue: DEFAULT_EXPORT_LIMITS }],
+  // McpModule reads a study through it for the owner's own Claude (ADR 0003).
+  exports: [ExportsService],
 })
 export class ExportsModule {}

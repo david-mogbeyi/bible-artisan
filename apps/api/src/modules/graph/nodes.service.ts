@@ -424,17 +424,28 @@ export class NodesService {
   }
 
   /**
-   * A node from an accepted AI proposal (BIB-44 questions, BIB-45 passages), inside the AI
-   * module's accept mutation (whose revision check is the proposal's). A question becomes an open
-   * Question node with an AI origin (PRD section 16: adopted AI text keeps its AI-origin badge),
-   * through the same insert step as `create`. A passage becomes the study's canonical Scripture
+   * A node from an accepted AI proposal (BIB-44 questions, BIB-45 passages, ADR 0003 drafts from a
+   * chat), inside the AI module's accept mutation (whose revision check is the proposal's). A
+   * question becomes an open Question node, a thought a Thought node, with an AI origin (PRD section
+   * 16: adopted AI text keeps its AI-origin badge), through the same insert step as `create`. A passage becomes the study's canonical Scripture
    * node for the corpus-verified reference, or focuses the live one it already has (no write).
    * The node cap applies. Never changes any existing node.
    */
   async addFromAiProposal(
     m: StudyMutation,
-    input: { type: 'question'; text: string } | { type: 'scripture'; referenceId: string },
+    input:
+      | { type: 'question'; text: string }
+      | { type: 'thought'; text: string }
+      | { type: 'scripture'; referenceId: string },
   ): Promise<{ nodeId: string; outcome: 'created' | 'existing' }> {
+    if (input.type === 'thought') {
+      const { node } = await this.insertNode(m, {
+        type: 'thought',
+        origin: 'ai',
+        body: input.text,
+      });
+      return { nodeId: node.id, outcome: 'created' };
+    }
     if (input.type === 'question') {
       const { node } = await this.insertNode(m, {
         type: 'question',

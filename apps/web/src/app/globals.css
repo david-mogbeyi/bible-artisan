@@ -1127,6 +1127,16 @@ body {
 .react-flow .scene-wire-current {
   stroke-width: 4.5;
 }
+/* Suggested by Claude and not in the study: dashed all over, besides saying so in words. */
+.react-flow .scene-wire-draft {
+  stroke: var(--color-muted);
+  stroke-width: 2.5;
+  stroke-dasharray: 3 9;
+}
+.scene-draft .scene-outline {
+  stroke: var(--color-ink);
+  stroke-dasharray: 10 9;
+}
 /* Keyboard focus on a wire (an SVG path, which takes no outline): much thicker and in the focus
    colour, so the change is in width as well as color (1.4.1). */
 .react-flow .react-flow__edge.selectable:focus-visible .scene-wire {

@@ -6,6 +6,7 @@ import {
   exportDownloadQuerySchema,
   type ExportFormat,
   type ExportResponse,
+  type StudyExport,
   type StudyExportDocument,
 } from '@bible-artisan/contracts';
 import { literal, Op, QueryTypes, Transaction } from 'sequelize';
@@ -168,15 +169,23 @@ export class ExportsService {
     }
   }
 
+  /** Everything one study holds, at one committed moment, for its owner's own Claude (ADR 0003). */
+  async readStudy(
+    ownerId: string,
+    studyId: string,
+  ): Promise<{ data: StudyExport; exportedAt: string }> {
+    return this.snapshot(async () => {
+      const study = await this.access.requireOwnedStudy(ownerId, studyId);
+      return readStudyExport(study, this.scripture);
+    });
+  }
+
   private async renderStudy(
     ownerId: string,
     studyId: string,
     format: ExportFormat,
   ): Promise<RenderedExport> {
-    const { data, exportedAt } = await this.snapshot(async () => {
-      const study = await this.access.requireOwnedStudy(ownerId, studyId);
-      return readStudyExport(study, this.scripture);
-    });
+    const { data, exportedAt } = await this.readStudy(ownerId, studyId);
     const document: StudyExportDocument = {
       schema: 'bible-artisan.study-export',
       schemaVersion: EXPORT_SCHEMA_VERSION,

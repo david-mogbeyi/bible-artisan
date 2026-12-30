@@ -96,6 +96,11 @@ const MOVED_AI_EDGES_MIGRATION = '20261228200000_allow_moved_ai_edges.ts';
 const MOVED_AI_EDGES_REFUSED =
   'moved AI edges drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
 
+/** ADR 0003's drafts from a chat with Claude. */
+const CHAT_DRAFTS_MIGRATION = '20261230090000_add_chat_drafts.ts';
+const CHAT_DRAFTS_REFUSED =
+  'chat drafts drop refused: study data exists (set ALLOW_STUDY_DATA_DROP=1)';
+
 const DOMAIN_TABLES = [
   'account_deletion',
   'ai_job',
@@ -108,6 +113,7 @@ const DOMAIN_TABLES = [
   'bible_edition',
   'bible_superscription',
   'bible_verse',
+  'claude_connection',
   'context_manifest',
   'export_file',
   'mutation_receipt',
@@ -464,6 +470,63 @@ describe('migration reversibility', () => {
     } finally {
       await migrator.up();
       await db.query('DELETE FROM "user" WHERE id = $1', { bind: [user?.id] });
+    }
+  });
+
+  it('reverts and re-applies the chat drafts (ADR 0003): refused while a draft exists, and with the opt-in only the drafts and their links go', async () => {
+    const userId = await seedStudyData();
+    const migrator = createMigrator(db);
+    const count = async (table: string) => {
+      const [row] = await db.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM ${table} WHERE owner_id = $1`,
+        { bind: [userId], type: QueryTypes.SELECT },
+      );
+      return row?.n;
+    };
+    try {
+      await migrator.down({ to: CHAT_DRAFTS_MIGRATION });
+      expect(await publicTables(db, ['claude_connection'])).toStrictEqual([]);
+      await migrator.up();
+      await db.query(
+        `WITH nodes AS (
+           INSERT INTO study_node (study_id, owner_id, type, origin, body)
+           SELECT s.id, s.owner_id, 'thought', 'ai', b
+             FROM study s, unnest(ARRAY['One', 'Two']) b
+            WHERE s.owner_id = $1 AND s.id = (SELECT min(id::text)::uuid FROM study WHERE owner_id = $1)
+           RETURNING id, study_id, owner_id, body
+         ), ids AS (
+           SELECT a.study_id, a.owner_id, a.id AS source, b.id AS target,
+                  gen_random_uuid() AS suggestion, gen_random_uuid() AS edge
+             FROM nodes a JOIN nodes b ON a.body = 'One' AND b.body = 'Two'
+         ), draft AS (
+           INSERT INTO ai_suggestion (id, study_id, owner_id, capability, status, source_node_id,
+                                      target_node_id, edge_type, proposal_json, signature,
+                                      basis_content_revision, dependency_versions, model_id,
+                                      prompt_version, decided_at, decided_by, accepted_edge_id)
+           SELECT suggestion, study_id, owner_id, 'chat_links', 'accepted', source, target,
+                  'supports', '{}', 's', 1, '{}', 'm', 'p', now(), owner_id, edge FROM ids
+         )
+         INSERT INTO study_edge (id, study_id, owner_id, source_node_id, target_node_id, type,
+                                 origin, suggestion_id, accepted_by)
+         SELECT edge, study_id, owner_id, source, target, 'supports', 'ai', suggestion, owner_id
+           FROM ids`,
+        { bind: [userId] },
+      );
+      const [nodes, edges] = [await count('study_node'), await count('study_edge')];
+      const refused = await migrator.down({ to: CHAT_DRAFTS_MIGRATION }).catch((e: unknown) => e);
+      expect((refused as { cause?: unknown }).cause).toMatchObject({
+        message: CHAT_DRAFTS_REFUSED,
+        parent: expect.objectContaining({ code: '23000' }),
+      });
+      await withStudyDataDropAllowed(() => migrator.down({ to: CHAT_DRAFTS_MIGRATION }));
+      expect(await count('ai_suggestion')).toBe(0);
+      expect(await count('study_node')).toBe(nodes);
+      expect(await count('study_edge')).toBe((edges ?? 0) - 1);
+      await migrator.up();
+      expect(await recordedMigrations(db)).toStrictEqual(shippedMigrationNames());
+    } finally {
+      await db.query(`DELETE FROM "user" WHERE id = $1`, { bind: [userId] });
+      await migrator.up();
     }
   });
 

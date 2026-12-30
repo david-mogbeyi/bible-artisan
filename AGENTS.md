@@ -10,7 +10,7 @@ A private, single-user Bible study workspace: reader + typed study graph + chron
 
 ```
 apps/api         NestJS modular monolith. src/main.ts = REST API (/v1), src/worker.ts = background worker
-  src/modules/   one folder per bounded context (identity, study, bible-content, graph, thread, notes, ai, exports, observability)
+  src/modules/   one folder per bounded context (identity, study, bible-content, graph, thread, notes, ai, mcp, exports, observability)
   migrations/    SQL-first migrations run by our Umzug-based migrator (src/database/migrator.ts)
   test/          integration tests (*.int-spec.ts) against real PostgreSQL
 apps/web         Next.js App Router + React + Tailwind + TanStack Query (React Flow and Tiptap get added with their tickets)

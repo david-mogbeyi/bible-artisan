@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { aboutResponseSchema } from './about';
+import { claudeConnectionSchema, connectClaudeResponseSchema } from './ai-drafts';
 import {
   accountSecurityResponseSchema,
   changeEmailRequestSchema,
@@ -478,6 +479,18 @@ function accountPaths(): Record<string, Record<string, unknown>> {
         { 204: { description: 'Disconnected' } },
         { requestBody: jsonBody('DisconnectGoogleRequest') },
       ),
+    },
+    '/me/claude': {
+      get: operation('Whether a chat with Claude may read and draft in this account.', {
+        200: jsonResponse('The connection', 'ClaudeConnection'),
+      }),
+      post: operation(
+        'Makes the key Claude connects with, replacing the one before it. The key is shown this once; only its hash is kept.',
+        { 201: jsonResponse('The new key', 'ConnectClaudeResponse') },
+      ),
+      delete: operation('Disconnects Claude: its key stops working at once.', {
+        204: { description: 'Disconnected' },
+      }),
     },
     '/me/devices': {
       delete: operation('Signs out every device but this one.', {
@@ -1283,6 +1296,8 @@ function buildDocument(): OpenApiDocument {
         StartGoogleResponse: toSchema(startGoogleResponseSchema),
         DisconnectGoogleRequest: toSchema(disconnectGoogleRequestSchema),
         PreferencesResponse: toSchema(preferencesResponseSchema),
+        ClaudeConnection: toSchema(claudeConnectionSchema),
+        ConnectClaudeResponse: toSchema(connectClaudeResponseSchema),
         UpdatePreferencesRequest: toSchema(updatePreferencesRequestSchema),
         ResolveReferenceRequest: toSchema(resolveReferenceRequestSchema),
         ResolveReferenceResponse: toSchema(resolveReferenceResponseSchema),

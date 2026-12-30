@@ -15,6 +15,7 @@ import { AiJob } from '../src/database/models/ai-job.model';
 import { AiResult } from '../src/database/models/ai-result.model';
 import { AiSuggestion } from '../src/database/models/ai-suggestion.model';
 import { Annotation } from '../src/database/models/annotation.model';
+import { ClaudeConnection } from '../src/database/models/claude-connection.model';
 import { ContextManifest } from '../src/database/models/context-manifest.model';
 import { ExportFile } from '../src/database/models/export-file.model';
 import { StudyAiSetting } from '../src/database/models/study-ai-setting.model';
@@ -1432,6 +1433,72 @@ describe('Sequelize models against the real schema', () => {
     await user.destroy();
     expect(await UserTwoStep.count({ where: { userId: user.id } })).toBe(0);
     expect(await UserRecoveryCode.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  it('creates a ClaudeConnection with only its key hash, refuses an unhashed key, and loses it with its user', async () => {
+    const user = await createUser();
+    await expect(
+      ClaudeConnection.create({ userId: user.id, keyHash: 'ba_claude_key' }),
+    ).rejects.toMatchObject({ parent: { constraint: 'claude_connection_key_hash_check' } });
+    const keyHash = randomUUID().replaceAll('-', '').repeat(2);
+    await ClaudeConnection.create({ userId: user.id, keyHash });
+    const found = await ClaudeConnection.findByPk(user.id, { rejectOnEmpty: true });
+    expect(found.get({ plain: true })).toStrictEqual({
+      userId: user.id,
+      keyHash,
+      connectedAt: expect.any(Date),
+      lastUsedAt: null,
+    });
+    await user.destroy();
+    expect(await ClaudeConnection.count({ where: { userId: user.id } })).toBe(0);
+  });
+
+  it('creates chat drafts through AiSuggestion: a node, and a link to it; each shape is a CHECK, and neither end can be another study’s (ADR 0003)', async () => {
+    const owner = await createUser();
+    const study = await createStudy(owner.id);
+    const other = await createStudy(owner.id);
+    const base = {
+      ownerId: owner.id,
+      studyId: study.id,
+      proposalJson: { rationale: 'Because.', evidence: [], text: 'A thought' },
+      signature: 'sig',
+      basisContentRevision: 1,
+      dependencyVersions: {},
+      modelId: 'claude-chat',
+      promptVersion: 'p',
+    };
+    const node = { ...base, capability: 'chat_nodes' as const, nodeType: 'thought' as const };
+    const draft = await AiSuggestion.create(node);
+    const target = await StudyNode.create({ ownerId: owner.id, studyId: study.id, ...THOUGHT });
+    const link = {
+      ...base,
+      capability: 'chat_links' as const,
+      edgeType: 'supports' as const,
+      sourceSuggestionId: draft.id,
+      targetNodeId: target.id,
+    };
+    const stored = await AiSuggestion.findByPk((await AiSuggestion.create(link)).id, {
+      rejectOnEmpty: true,
+    });
+    expect([
+      stored.jobId,
+      stored.nodeType,
+      stored.sourceNodeId,
+      stored.sourceSuggestionId,
+      stored.targetNodeId,
+      stored.targetSuggestionId,
+    ]).toStrictEqual([null, null, null, draft.id, target.id, null]);
+    for (const bad of [
+      { ...node, nodeType: 'conclusion' },
+      { ...node, nodeType: null },
+      { ...node, sourceNodeId: target.id },
+      { ...link, sourceNodeId: target.id },
+      { ...link, targetNodeId: null },
+      { ...link, capability: 'relationships' },
+      { ...link, studyId: other.id },
+    ]) {
+      await expect(AiSuggestion.create(bad as never)).rejects.toBeInstanceOf(DatabaseError);
+    }
   });
 
   it('refuses to store anything but a hash as a UserPassword (CHECK)', async () => {

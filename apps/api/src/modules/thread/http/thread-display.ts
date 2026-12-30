@@ -128,6 +128,10 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
         return `Added the AI-suggested question ${name(i.target, 'a question')}`;
       case 'passages':
         return `Added the AI-suggested passage ${name(i.target, 'a passage')}`;
+      case 'chat_nodes':
+        return `Added ${name(i.target, 'a node')}, drafted by Claude`;
+      case 'chat_links':
+        return `Added a link drafted by Claude from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
       default:
         return `Accepted an AI-suggested relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
     }
@@ -140,6 +144,9 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
         return 'Dismissed an AI-suggested question';
       case 'passages':
         return 'Dismissed an AI-suggested passage';
+      case 'chat_nodes':
+      case 'chat_links':
+        return 'Dismissed a draft by Claude';
       default:
         return `Dismissed an AI-suggested relationship between ${name(i.origin, 'a node')} and ${name(i.target, 'a node')}`;
     }

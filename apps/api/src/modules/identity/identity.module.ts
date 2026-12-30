@@ -6,6 +6,8 @@ import { MutationModule } from '../../common/mutation/mutation.module';
 import { AuthController } from './auth.controller';
 import { NotificationEmailModule } from './email/notification-email.module';
 import { AuthService } from './auth.service';
+import { ClaudeConnectionController } from './claude-connection.controller';
+import { ClaudeConnectionService } from './claude-connection.service';
 import { GoogleAuthService } from './google/google-auth.service';
 import { GOOGLE_CLIENT, type GoogleClient, HttpGoogleClient } from './google/google-client';
 import { GoogleController } from './google/google.controller';
@@ -23,8 +25,8 @@ import { TwoStepService } from './two-step/two-step.service';
 import { UserAiConsentService } from './user-ai-consent.service';
 
 /**
- * Identity bounded context (PRD §26). Owns `user`, `user_password`, `auth_challenge`, and
- * `auth_session`: password sign-in, emailed codes, sessions, and the global default-deny SessionGuard that gives every private route
+ * Identity bounded context (PRD §26). Owns `user`, `user_password`, `auth_challenge`,
+ * `auth_session` and `claude_connection`: password sign-in, emailed codes, sessions, and the global default-deny SessionGuard that gives every private route
  * its owner (`@CurrentUserId()`).
  */
 @Module({
@@ -35,6 +37,7 @@ import { UserAiConsentService } from './user-ai-consent.service';
     TwoStepController,
     GoogleController,
     PreferencesController,
+    ClaudeConnectionController,
   ],
   providers: [
     AuthService,
@@ -55,6 +58,7 @@ import { UserAiConsentService } from './user-ai-consent.service';
     PasswordAuthService,
     PreferencesService,
     SessionService,
+    ClaudeConnectionService,
     UserAiConsentService,
     { provide: APP_GUARD, useClass: SessionGuard },
     {
@@ -76,6 +80,6 @@ import { UserAiConsentService } from './user-ai-consent.service';
       },
     },
   ],
-  exports: [SessionService, UserAiConsentService],
+  exports: [SessionService, UserAiConsentService, ClaudeConnectionService],
 })
 export class IdentityModule {}

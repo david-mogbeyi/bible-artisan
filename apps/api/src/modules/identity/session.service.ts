@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { createHash, randomBytes } from 'node:crypto';
 import { literal, Op, type Transaction } from 'sequelize';
 import { AuthSession } from '../../database/models/auth-session.model';
+import { ClaudeConnection } from '../../database/models/claude-connection.model';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** PRD §29: 30-day absolute expiry. */
@@ -78,12 +79,16 @@ export class SessionService {
     return (await AuthSession.count({ where, transaction })) > 0;
   }
 
-  /** Revokes every live session of the user (BIB-48: account deletion signs out everywhere). */
+  /**
+   * Revokes every live session of the user (BIB-48: account deletion signs out everywhere), and
+   * their Claude key (ADR 0003): whoever got in may have made it.
+   */
   async revokeAll(userId: string, transaction: Transaction, now: Date = new Date()): Promise<void> {
     await AuthSession.update(
       { revokedAt: now },
       { where: { userId, revokedAt: null }, transaction },
     );
+    await ClaudeConnection.destroy({ where: { userId }, transaction });
   }
 
   /** Whether the user has ever signed in on a device of this name. */
@@ -111,7 +116,10 @@ export class SessionService {
     });
   }
 
-  /** Revokes every live session of the user but `keepSessionId`: the device asking stays in. */
+  /**
+   * Revokes every live session of the user but `keepSessionId`: the device asking stays in. Their
+   * Claude key goes with the others.
+   */
   async revokeOthers(
     userId: string,
     keepSessionId: string,
@@ -122,6 +130,7 @@ export class SessionService {
       { revokedAt: now },
       { where: { userId, revokedAt: null, id: { [Op.ne]: keepSessionId } }, transaction },
     );
+    await ClaudeConnection.destroy({ where: { userId }, transaction });
   }
 
   /** Revokes one of the user's own live sessions; false when they have no such session. */

@@ -14,7 +14,7 @@ import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert
 import { ABOUT_QUERY_KEY, fetchAbout } from '@/lib/about';
 
 /** Change it with the words below. */
-const LAST_CHANGED = '28 December 2026';
+const LAST_CHANGED = '30 December 2026';
 
 const LOAD_COPY: ProblemCopy = {
   notFound: "Couldn't load this part of the page.",
@@ -93,8 +93,9 @@ export function PrivacyPage() {
               Mac”, and when you signed in and last used it.
             </li>
             <li>
-              <strong>If you use them:</strong> the encrypted secret for two-step sign-in, and
-              Google&apos;s id for the Google account you connected.
+              <strong>If you use them:</strong> the encrypted secret for two-step sign-in,
+              Google&apos;s id for the Google account you connected, and a hash of the key that lets
+              your Claude in.
             </li>
           </List>
         </Part>
@@ -104,6 +105,11 @@ export function PrivacyPage() {
             No other user can open them, and there are no public links. They are not end-to-end
             encrypted: the server has to read your notes to save, search and export them, so the
             people who run it could read them too.
+          </p>
+          <p>
+            If you connect Claude in Settings, your own Claude can read all your studies, except
+            those with AI turned off. What it reads goes to Anthropic, under the terms of your
+            Claude account.
           </p>
         </Part>
 
