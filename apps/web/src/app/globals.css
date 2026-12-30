@@ -988,6 +988,14 @@ body {
     --player-height: calc(100dvh - var(--shell-header-height) - 9rem);
   }
 
+  /* Where a dragged lesson step would land. */
+  .lesson-row[data-drop='before'] {
+    box-shadow: 0 -2px 0 var(--color-ink);
+  }
+  .lesson-row[data-drop='after'] {
+    box-shadow: 0 2px 0 var(--color-ink);
+  }
+
   /* The scene's ground (docs/design/design-system.md). */
   .scene-stage {
     position: relative;

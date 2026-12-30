@@ -26,10 +26,13 @@ export const STEPS_COPY = {
   quotation:
     'A source is shared with its excerpt. Share only quotations you have the right to share.',
   aNote: 'An empty note',
+  settings:
+    'Lesson steps are what readers see first, in your order. Journey only steps are there when they switch to the full journey. Private steps are never shared.',
 } as const;
 
 const SETTINGS: readonly { setting: StepSetting; name: string }[] = [
-  { setting: 'journey', name: 'Shared' },
+  { setting: 'lesson', name: 'Lesson' },
+  { setting: 'journey', name: 'Journey only' },
   { setting: 'private', name: 'Private' },
 ];
 
@@ -49,10 +52,11 @@ export function PublishSteps({
   const headingId = useId();
   const added = newSteps(draft).length;
   const shared = draft.steps.filter((step) => isShared(step.setting));
-  const isPrivate = draft.steps.filter((step) => step.setting === 'private').length;
   const counts = [
-    `Shared ${shared.length.toLocaleString('en-US')}`,
-    `Private ${isPrivate.toLocaleString('en-US')}`,
+    ...SETTINGS.map(({ setting, name }) => {
+      const having = draft.steps.filter((step) => step.setting === setting).length;
+      return `${name} ${having.toLocaleString('en-US')}`;
+    }),
     added > 0 ? `New ${added.toLocaleString('en-US')}` : null,
   ].filter(Boolean);
   const numbers = new Map<string, number[]>();
@@ -69,6 +73,7 @@ export function PublishSteps({
           {counts.join(' · ')}
         </p>
       </div>
+      <p className="text-[13px] text-muted">{STEPS_COPY.settings}</p>
       {added > 0 ? (
         <div className="well flex flex-wrap items-center justify-between gap-3">
           <p>
@@ -162,9 +167,7 @@ function StepRow({
               <button
                 key={setting}
                 type="button"
-                aria-pressed={
-                  setting === 'journey' ? isShared(step.setting) : step.setting === setting
-                }
+                aria-pressed={step.setting === setting}
                 onClick={() => onChange((now) => setStep(now, step.id, setting))}
                 className="btn btn-sm"
               >

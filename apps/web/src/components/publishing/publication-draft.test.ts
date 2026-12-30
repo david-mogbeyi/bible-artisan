@@ -3,9 +3,14 @@ import { describe, expect, it } from 'vitest';
 import {
   draftFrom,
   isChanged,
+  lessonOf,
+  moveTo,
   newSteps,
+  outOfOrder,
+  type PublicationDraft,
   setNote,
   setStep,
+  setWhy,
   shareAllNew,
   toRequest,
   unsharedMentions,
@@ -129,5 +134,75 @@ describe('the publishing choices', () => {
     if (!note) throw new Error('no note');
     expect(unsharedMentions(draft, note)).toStrictEqual([null]);
     expect(unsharedMentions(setStep(draft, 's2', 'private'), note)).toStrictEqual(['Node b', null]);
+  });
+});
+
+describe('the lesson', () => {
+  const steps = ['s1', 's2', 's3', 's4'].map((id, i) => step(id, 'abcd'.charAt(i), 'journey'));
+  const plain = draftFrom(response({ steps }), null);
+  const order = (draft: PublicationDraft) => lessonOf(draft).map(({ step: s }) => s.id);
+  const pick = (...ids: string[]) => ids.reduce((d, id) => setStep(d, id, 'lesson'), plain);
+
+  it('takes a step in at its place in the study, whatever order steps are picked in', () => {
+    expect(order(pick('s3', 's1', 's4'))).toStrictEqual(['s1', 's3', 's4']);
+    // Among steps the author moved, it goes before the first one that came after it.
+    const moved = moveTo(pick('s1', 's3', 's4'), 's4', 0);
+    expect(order(setStep(moved, 's2', 'lesson'))).toStrictEqual(['s2', 's4', 's1', 's3']);
+  });
+
+  it('moves a step to a place, and no further than the ends', () => {
+    const draft = pick('s1', 's2', 's3');
+    expect(order(moveTo(draft, 's3', 0))).toStrictEqual(['s3', 's1', 's2']);
+    expect(order(moveTo(draft, 's1', 1))).toStrictEqual(['s2', 's1', 's3']);
+    expect(order(moveTo(draft, 's2', 9))).toStrictEqual(['s1', 's3', 's2']);
+    expect(order(moveTo(draft, 's2', -1))).toStrictEqual(['s2', 's1', 's3']);
+    expect(order(moveTo(draft, 's4', 0))).toStrictEqual(['s1', 's2', 's3']);
+  });
+
+  it('keeps the words of a step taken out, so putting it back loses nothing', () => {
+    const written = setWhy(pick('s1', 's2'), 's2', 'It starts here.');
+    const out = setStep(written, 's2', 'private');
+    expect(toRequest(out, 3)).toMatchObject({
+      privateNodeIds: ['b'],
+      lesson: [{ stepId: 's1', why: '' }],
+    });
+    expect(toRequest(setStep(out, 's2', 'lesson'), 3).lesson).toStrictEqual([
+      { stepId: 's1', why: '' },
+      { stepId: 's2', why: 'It starts here.' },
+    ]);
+    expect(isChanged(setStep(out, 's2', 'lesson'), written)).toBe(false);
+  });
+
+  it('says which linked step came first in the study but comes later in the lesson', () => {
+    const links = [
+      { from: 'a', to: 'c' },
+      { from: 'd', to: 'c' },
+    ];
+    const draft = { ...pick('s1', 's3', 's4'), links };
+    expect([...outOfOrder(draft)]).toStrictEqual([]);
+    // s3 now comes before s1, which it is linked to and which came first; s4 is after both.
+    expect([...outOfOrder(moveTo(draft, 's3', 0))]).toStrictEqual([['s3', 1]]);
+    // Of two, the earliest.
+    const last = moveTo(
+      moveTo({ ...draft, links: [...links, { from: 'a', to: 'd' }] }, 's4', 0),
+      's3',
+      1,
+    );
+    expect([...outOfOrder(last)]).toStrictEqual([
+      ['s4', 1],
+      ['s3', 1],
+    ]);
+  });
+
+  it('is content when the reader has met the linked node by another of its steps', () => {
+    const twice = draftFrom(
+      response({
+        steps: [step('s1', 'a', 'lesson'), step('s2', 'a', 'lesson'), step('s3', 'b', 'lesson')],
+        lesson: ['s2', 's3', 's1'].map((stepId) => ({ stepId, why: '' })),
+        links: [{ from: 'a', to: 'b' }],
+      }),
+      null,
+    );
+    expect([...outOfOrder(twice)]).toStrictEqual([]);
   });
 });

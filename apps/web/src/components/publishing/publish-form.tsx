@@ -19,6 +19,7 @@ import {
   sharedNodeIds,
   toRequest,
 } from './publication-draft';
+import { PublishLesson } from './publish-lesson';
 import { PublishSteps } from './publish-steps';
 
 export const FORM_COPY = {
@@ -36,7 +37,7 @@ const SAVE_COPY: ProblemCopy = {
   unavailable: "Couldn't confirm your choices were saved. Try again.",
 };
 
-/** What readers get: a title, a name, and which steps and notes. Saved before it is previewed. */
+/** What readers get: a title, a name, which steps and notes, and the lesson. Saved before it is previewed. */
 export function PublishForm({
   publication,
   revision,
@@ -172,6 +173,7 @@ export function PublishForm({
         </div>
       </div>
       <PublishSteps draft={draft} notes={publication.notes} onChange={update} />
+      <PublishLesson draft={draft} onChange={update} />
       <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-line bg-canvas px-4 py-3">
         {problem && !titleProblem ? (
           <p ref={alert} role="alert" tabIndex={-1}>

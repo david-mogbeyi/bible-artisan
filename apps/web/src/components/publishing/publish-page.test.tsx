@@ -10,6 +10,7 @@ import { expectNoA11yViolations } from '@/test/axe';
 import { PUBLISHED } from '@/test/published-fixtures';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
 import { FORM_COPY } from './publish-form';
+import { LESSON_COPY } from './publish-lesson';
 import { PREVIEW_COPY } from './publish-preview';
 import { PUBLISH_COPY, PublishPage } from './publish-page';
 import { STEPS_COPY } from './publish-steps';
@@ -167,8 +168,8 @@ describe('PublishPage', () => {
     expect(screen.getByRole<HTMLInputElement>('textbox', { name: /Name shown/ }).value).toBe(
       'A. Reader',
     );
-    expect(screen.getByText('Shared 4 · Private 0')).toBeTruthy();
-    expect(pressed(/^Step 1, Question/, 'Shared')).toBe(true);
+    expect(screen.getByText('Lesson 0 · Journey only 4 · Private 0')).toBeTruthy();
+    expect(pressed(/^Step 1, Question/, 'Journey only')).toBe(true);
     expect(screen.getByRole<HTMLInputElement>('checkbox').checked).toBe(false);
     // Each earlier wording of a conclusion is there to be seen before it is shared.
     expect(screen.getByText('A guide')).toBeTruthy();
@@ -280,10 +281,10 @@ describe('PublishPage', () => {
     };
     await open();
     expect(screen.getAllByText(STEPS_COPY.isNew)).toHaveLength(2);
-    expect(screen.getByText('Shared 2 · Private 0 · New 2')).toBeTruthy();
-    expect(pressed(/^Step 1/, 'Shared')).toBe(false);
+    expect(screen.getByText('Lesson 0 · Journey only 2 · Private 0 · New 2')).toBeTruthy();
+    expect(pressed(/^Step 1/, 'Journey only')).toBe(false);
     press(STEPS_COPY.shareNew);
-    expect(screen.getByText('Shared 4 · Private 0')).toBeTruthy();
+    expect(screen.getByText('Lesson 0 · Journey only 4 · Private 0')).toBeTruthy();
     press('Save');
     expect(await screen.findByText(FORM_COPY.saved)).toBeTruthy();
     expect(sent[0]?.body['journeyStepIds']).toStrictEqual([STEP_Q, STEP_S, STEP_C, STEP_C2]);
@@ -423,5 +424,110 @@ describe('PublishPage', () => {
     renderWithQuery(<PublishPage />);
     expect(await screen.findByText(PUBLISH_COPY.trashed)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Preview as a reader' })).toBeNull();
+  });
+});
+
+describe('the lesson on the publish screen', () => {
+  const lessonRows = () =>
+    within(screen.getByRole('list', { name: 'Lesson steps' }))
+      .getAllByRole('listitem')
+      .map((row) => textOf(row).match(/Step (\d+) in your study/)?.[1]);
+  const choose = (name: RegExp, setting: string) =>
+    fireEvent.click(group(name).getByRole('button', { name: setting }));
+  const words = (name: string | RegExp) =>
+    screen.getByRole<HTMLTextAreaElement>('textbox', { name });
+  const type = (name: string | RegExp, value: string) =>
+    fireEvent.change(words(name), { target: { value } });
+
+  it('says an introduction goes nowhere without a lesson, and starts one with its first step', async () => {
+    const { container } = await open();
+    expect(screen.getByText(LESSON_COPY.none)).toBeTruthy();
+    expect(screen.queryByRole('list', { name: 'Lesson steps' })).toBeNull();
+    choose(/^Step 4/, 'Lesson');
+    choose(/^Step 1/, 'Lesson');
+    expect(screen.queryByText(LESSON_COPY.none)).toBeNull();
+    expect(screen.getByText('Lesson 2 · Journey only 2 · Private 0')).toBeTruthy();
+    // In the study's order, whichever was chosen first.
+    expect(lessonRows()).toStrictEqual(['1', '4']);
+    await expectNoA11yViolations(container);
+  });
+
+  it('sends the lesson in its order with its words', async () => {
+    await open();
+    for (const name of [/^Step 1/, /^Step 2/, /^Step 3/]) choose(name, 'Lesson');
+    press('Move up: A guide');
+    type(/^Why this matters .*: A guide$/, 'Start from the end.');
+    type('Introduction (optional)', 'Where this goes.');
+    type('Closing words (optional)', 'What to take away.');
+    press('Save');
+    expect(await screen.findByText(FORM_COPY.saved)).toBeTruthy();
+    expect(sent[0]?.body).toMatchObject({
+      introduction: 'Where this goes.',
+      closingWords: 'What to take away.',
+      journeyStepIds: [STEP_C2],
+      lesson: [
+        { stepId: STEP_Q, why: '' },
+        { stepId: STEP_C, why: 'Start from the end.' },
+        { stepId: STEP_S, why: '' },
+      ],
+    });
+  });
+
+  it('moves a step with buttons that keep the keyboard, say where it went and stop at the ends', async () => {
+    await open();
+    for (const name of [/^Step 1/, /^Step 2/, /^Step 3/]) choose(name, 'Lesson');
+    const down = () => screen.getByRole('button', { name: 'Move down: What is conscience?' });
+    down().focus();
+    fireEvent.click(down());
+    expect(lessonRows()).toStrictEqual(['2', '1', '3']);
+    expect(document.activeElement).toBe(down());
+    expect(screen.getByText('What is conscience?: now 2 of 3 in the lesson.')).toBeTruthy();
+    fireEvent.click(down());
+    expect(lessonRows()).toStrictEqual(['2', '3', '1']);
+    expect(down().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(down());
+    expect(lessonRows()).toStrictEqual(['2', '3', '1']);
+    expect(document.activeElement).toBe(down());
+  });
+
+  it('moves a step by dragging, to the side of the row it is dropped on', async () => {
+    await open();
+    for (const name of [/^Step 1/, /^Step 2/, /^Step 3/]) choose(name, 'Lesson');
+    const rows = () =>
+      within(screen.getByRole('list', { name: 'Lesson steps' })).getAllByRole('listitem');
+    const dataTransfer = { setData: vi.fn(), setDragImage: vi.fn(), effectAllowed: '' };
+    const drag = (from: number, onto: number, clientY: number) => {
+      const target = rows()[onto] as HTMLElement;
+      target.getBoundingClientRect = () => ({ top: 0, height: 100 }) as DOMRect;
+      fireEvent.dragStart(within(rows()[from] as HTMLElement).getByTitle('Drag to move'), {
+        dataTransfer,
+      });
+      const event = new MouseEvent('dragover', { bubbles: true, cancelable: true, clientY });
+      fireEvent(target, event);
+      fireEvent.drop(target);
+    };
+    drag(0, 2, 90);
+    expect(lessonRows()).toStrictEqual(['2', '3', '1']);
+    drag(2, 0, 10);
+    expect(lessonRows()).toStrictEqual(['1', '2', '3']);
+    drag(0, 1, 10);
+    expect(lessonRows()).toStrictEqual(['1', '2', '3']);
+    // Nothing of the study is handed to whatever else it could be dropped on.
+    expect(dataTransfer.setData.mock.calls[0]).toStrictEqual(['application/x-lesson-step', '1']);
+  });
+
+  it('points out a step that comes before one it is linked to, and lets it be', async () => {
+    publication = { ...PUBLICATION, links: [{ from: S, to: Q }] };
+    await open();
+    choose(/^Step 1/, 'Lesson');
+    choose(/^Step 2/, 'Lesson');
+    expect(textOf(document.body)).not.toContain('which came first in your study');
+    press('Move up: A commentary');
+    expect(screen.getByText('Linked to step 1, which came first in your study.')).toBeTruthy();
+    await openPreview();
+    expect(sent[0]?.body['lesson']).toStrictEqual([
+      { stepId: STEP_S, why: '' },
+      { stepId: STEP_Q, why: '' },
+    ]);
   });
 });
