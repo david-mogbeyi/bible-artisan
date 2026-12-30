@@ -5,6 +5,7 @@ import type { INestApplication } from '@nestjs/common';
 import type {
   ConnectClaudeResponse,
   CreateStudyResponse,
+  DuplicateStudyResponse,
   PublicationPreview,
 } from '@bible-artisan/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -605,5 +606,19 @@ describe("the user's own Claude", () => {
       ],
       [true],
     ]);
+
+    // A duplicated study has none of that history, nor has a duplicate of the duplicate.
+    let copyId = studyId;
+    for (let n = 0; n < 2; n += 1) {
+      const copy = await send(owner, 'post', `/v1/studies/${copyId}/duplicate`, {});
+      copyId = (copy.body as DuplicateStudyResponse).studyId;
+      const copied = await send(owner, 'get', `/v1/studies/${copyId}/publication/preview`);
+      expect(
+        (copied.body as PublicationPreview).study.nodes.map((node) => [node.type, node.fromAi]),
+      ).toStrictEqual([
+        ['question', false],
+        ['scripture', true],
+      ]);
+    }
   });
 });

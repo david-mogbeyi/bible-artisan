@@ -83,6 +83,7 @@ const material = (values: Partial<PublicationMaterial>): PublicationMaterial => 
   edges: [],
   versions: [],
   events: [],
+  copiedFromAi: [],
   positions: new Map(),
   pictures: new Map(),
   passages: new Map(),

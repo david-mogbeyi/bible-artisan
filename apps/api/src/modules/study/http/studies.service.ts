@@ -498,9 +498,16 @@ export class StudiesService {
             nodeIds.get(source.originalQuestionNodeId ?? '') ?? mainQuestionNodeId,
         });
 
+        // What AI added is told from the history, which stays behind, so it is written down here.
+        const fromAi = await this.publications.nodesFromAi(ownerId, source.id);
+        const fromAiNodeIds = [...fromAi].flatMap((id) => nodeIds.get(id) ?? []);
         const event = await m.appendEvent({
           eventType: STUDY_CREATED,
-          payload: { copiedFromStudyId: source.id, questionNodeId: mainQuestionNodeId },
+          payload: {
+            copiedFromStudyId: source.id,
+            questionNodeId: mainQuestionNodeId,
+            ...(fromAiNodeIds.length > 0 ? { fromAiNodeIds } : {}),
+          },
         });
         const copy: DuplicateStudyResponse = {
           studyId: m.studyId,

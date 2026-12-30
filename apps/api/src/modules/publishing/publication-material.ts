@@ -12,6 +12,8 @@ export interface PublicationMaterial extends LiveGraph {
   studyTitle: string;
   /** The visible path events, oldest first. */
   events: PathEvent[];
+  /** In a duplicated study, the nodes that were AI's in the original. */
+  copiedFromAi: readonly string[];
   /** By reference id. */
   passages: ReadonlyMap<string, ExportScripture>;
   /** Live notes on live nodes, oldest first. */

@@ -69,9 +69,12 @@ function families(material: PublicationMaterial): (nodeId: string) => string {
   return rootOf;
 }
 
-/** The nodes AI added, and the nodes changed from one. (A duplicate keeps the origin itself.) */
-export function nodesFromAi(material: PublicationMaterial): ReadonlySet<string> {
+/** The nodes AI added, here or before the study was duplicated, and those made from one. */
+export function nodesFromAi(
+  material: Pick<PublicationMaterial, 'nodes' | 'events' | 'copiedFromAi'>,
+): ReadonlySet<string> {
   const added = new Set([
+    ...material.copiedFromAi,
     ...material.nodes.filter((node) => node.origin === 'ai').map((node) => node.id),
     ...material.events
       .filter(
@@ -84,8 +87,9 @@ export function nodesFromAi(material: PublicationMaterial): ReadonlySet<string> 
       .flatMap((event) => event.nodeId ?? []),
   ]);
   // Oldest first, so a chain of changes passes the mark along in one pass.
-  for (const { nodeId, changedFromNodeId } of material.events) {
-    if (nodeId && changedFromNodeId && added.has(changedFromNodeId)) added.add(nodeId);
+  for (const { nodeId, changedFromNodeId, duplicateOfNodeId } of material.events) {
+    if (!nodeId) continue;
+    if ([changedFromNodeId, duplicateOfNodeId].some((id) => id && added.has(id))) added.add(nodeId);
   }
   return added;
 }

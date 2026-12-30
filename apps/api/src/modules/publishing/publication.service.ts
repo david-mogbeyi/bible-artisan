@@ -294,6 +294,18 @@ export class PublicationService {
     return publishedStudySchema.parse(row.snapshot);
   }
 
+  /**
+   * The live nodes AI added to a study, for a copy of it, whose own history can't tell. Part of
+   * duplicating a study (`StudiesService`).
+   */
+  async nodesFromAi(ownerId: string, studyId: string): Promise<ReadonlySet<string>> {
+    const { nodes } = await this.graph.liveGraph(ownerId, studyId);
+    const events = await this.thread.pathEvents(ownerId, studyId);
+    const copiedFromAi = await this.thread.copiedFromAi(ownerId, studyId);
+    const fromAi = nodesFromAi({ nodes, events, copiedFromAi });
+    return new Set(nodes.map((node) => node.id).filter((id) => fromAi.has(id)));
+  }
+
   /** The nodes with a step that `choices` shares by name. */
   private async nodesShared(m: StudyMutation, choices: PublicationChoices): Promise<Set<string>> {
     const material = await this.material(m.ownerId, m.studyId);
@@ -340,6 +352,7 @@ export class PublicationService {
       ...graph,
       studyTitle: study.title,
       events,
+      copiedFromAi: await this.thread.copiedFromAi(ownerId, studyId),
       notes,
       passages: new Map(passages.map((passage) => [passage.referenceId, passage])),
     };

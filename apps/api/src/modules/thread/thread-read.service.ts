@@ -97,6 +97,16 @@ export class ThreadReadService {
     }));
   }
 
+  /** The nodes that were AI's in the study this one was duplicated from; empty for any other. */
+  async copiedFromAi(ownerId: string, studyId: string): Promise<string[]> {
+    const created = await StudyEvent.findOne({
+      where: { ownerId, studyId, eventType: 'study_created' },
+      order: [['sequence', 'ASC']],
+    });
+    const ids = created?.payloadJson.fromAiNodeIds;
+    return Array.isArray(ids) ? ids.filter(isUuid) : [];
+  }
+
   async recentEvents(ownerId: string, studyId: string, limit: number): Promise<RecentEvent[]> {
     const rows = await StudyEvent.findAll({
       where: { ownerId, studyId },
