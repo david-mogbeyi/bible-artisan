@@ -915,6 +915,65 @@ body {
     }
   }
 
+  /* A published study: the scene, and the step beside it with Back and Next always in reach. On a
+     phone, one column: title, scene, step, outline. */
+  .player {
+    display: flex;
+    flex-direction: column;
+  }
+  .player-stage {
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+    gap: 0.875rem;
+    padding: 1rem 1rem 0;
+  }
+  .player-scene {
+    block-size: 44svh;
+    min-block-size: 260px;
+    scroll-margin-block-start: 0.5rem;
+  }
+  .player-side {
+    position: relative;
+    display: flex;
+    min-inline-size: 0;
+    flex-direction: column;
+  }
+  /* Always at the foot, so Next never moves; the keyboard comes to it straight after the step. */
+  .player-move {
+    order: 1;
+    position: sticky;
+    margin-block-start: auto;
+    inset-block-end: 0;
+    z-index: 10;
+    display: flex;
+    gap: 0.625rem;
+    border-block-start: 1px solid var(--color-line);
+    background: var(--color-canvas);
+    padding: 0.75rem 1rem;
+  }
+  @media (min-width: 900px) {
+    .player {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) clamp(356px, 30vw, 460px);
+      block-size: var(--player-height, 100dvh);
+      min-block-size: 520px;
+    }
+    .player-stage {
+      padding: 1.25rem;
+    }
+    .player-scene {
+      block-size: auto;
+      flex: 1;
+    }
+    .player-side {
+      border-inline-start: 1px solid var(--color-line);
+      overflow-y: auto;
+      /* What the keyboard reaches is never under Back and Next (WCAG 2.4.11). */
+      scroll-padding-block-end: 4.5rem;
+    }
+  }
+
   /* The scene's ground (docs/design/design-system.md). */
   .scene-stage {
     position: relative;
