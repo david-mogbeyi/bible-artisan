@@ -979,6 +979,10 @@ body {
   :root:has(.publish-actions) {
     scroll-padding-bottom: 7.5rem;
   }
+  /* They are in that space themselves, and always in view: focusing one must not move the page. */
+  .publish-actions * {
+    scroll-margin-bottom: -7.5rem;
+  }
 
   /* The author's preview: the reader's page in a frame, under what it would change. */
   .publish-preview {
