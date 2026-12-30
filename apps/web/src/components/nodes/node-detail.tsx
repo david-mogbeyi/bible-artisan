@@ -183,7 +183,8 @@ export function NodeDetail({
     onFocused();
   }, [focusOnLoad, node.data, onFocused]);
 
-  if (node.isError) {
+  // A failed refresh in the background never takes away an open edit form and what is typed in it.
+  if (node.isError && !(editing && node.data)) {
     return <ProblemAlert error={node.error} copy={LOAD_COPY} onRetry={() => void node.refetch()} />;
   }
   if (!node.data) {
