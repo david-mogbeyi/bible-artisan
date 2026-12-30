@@ -133,13 +133,13 @@ publishedNodeSchema   // by type; common: { id, fromAi, picture|null, position: 
   scripture { label, edition: { abbreviation, name, attribution, noticeUrl|null }, verses: {chapter,verse,text}[]|null }
 publicationChoicesSchema      { title, authorName, introduction, closingWords, privateNodeIds, journeyStepIds, lesson, includedNoteIds }
 savePublicationRequestSchema  choices + expectedRevision
-publishStudyRequestSchema     { expectedRevision, contentRevision, viewRevision }
+publishStudyRequestSchema     { expectedRevision, digest }
 unpublishStudyRequestSchema   { expectedRevision }
 publicationResponseSchema     { studyId, revision, saved, published: { publicId, publishedAt }|null, publishedBefore,
                                 title, authorName, introduction, closingWords, lesson,
                                 steps: { id, nodeId, type, label, change, conclusion, fromAi, setting }[],
                                 links: { from, to }[], notes: { id, nodeId, preview, included, mentionedNodeIds }[] }
-publicationPreviewSchema      { revision, contentRevision, viewRevision, study: PublishedStudy, changes: PublicationChange[]|null }
+publicationPreviewSchema      { revision, digest, study: PublishedStudy, changes: PublicationChange[]|null }
 publicationChangeSchema       { kind: 'details'|'step_added'|'step_removed'|'wording'|'link_added'|'link_changed'|'link_removed'|'note'|'lesson'|'scene', text }
 publicationMutationResponseSchema { studyId, revision, published }
 PUBLICATION_PREVIEW_STALE (409) · PUBLICATION_EMPTY (422) · NOT_PUBLISHED (422) · PUBLICATION_TOO_LARGE (413)
@@ -166,7 +166,7 @@ Published notes use `noteDocumentSchema` refined to refuse `scriptureReference` 
 
 ```ts
 interface PublicationMaterial {
-  studyTitle: string; contentRevision: number; viewRevision: number;
+  studyTitle: string; copiedFromAi: string[];
   nodes: MaterialNode[]; edges: MaterialEdge[]; versions: MaterialVersion[]; events: MaterialEvent[];
   positions: Map<string, XY>; pictures: Map<string, NodePicture>;
   passages: Map<string, ExportScripture>; notes: { id; nodeId; content: NoteDocument }[];
@@ -197,7 +197,7 @@ type PublicationSources = { nodes: string[]; links: string[]; steps: string[] } 
 GET, preview and the builder read inside one REPEATABLE READ, read-only transaction. Publish reads under the study lock and answers 409 `PUBLICATION_PREVIEW_STALE` when either named revision moved. The public read is one owner-less query on `study_publication` by `public_id`, then the study (`StudyAccessService`) and the account (`identity`) are checked through exported services.
 
 - [ ] The leak test first: publish a study holding a distinct marker in every private place the spec names, then assert that no marker, no real id, no email and no year appears in the raw public body, nor in the preview's `study`.
-- [ ] Then: preview's `study` equals the public body; edits, deletes and additions change nothing public until an update, and an update leaves out unset steps; unpublish, trash and confirmed account deletion each make the next request a 404 identical to an unknown and a malformed id; restore doesn't republish; publishing again gives a new id; a stale `contentRevision` or `viewRevision` is 409 and publishes nothing; 428, 409, idempotent replay; an archived study publishes, a trashed one is 422; unpublish works at the event and storage caps; a duplicate has no publication; other user → 404 on all five routes; the 61st request in a minute is 429 with `Retry-After`; `no-store` on the public route; logs hold neither the link id nor any marker.
+- [ ] Then: preview's `study` equals the public body; edits, deletes and additions change nothing public until an update, and an update leaves out unset steps; unpublish, trash and confirmed account deletion each make the next request a 404 identical to an unknown and a malformed id; restore doesn't republish; publishing again gives a new id; a digest of anything but what would be published is 409 and publishes nothing; 428, 409, idempotent replay; an archived study publishes, a trashed one is 422; unpublish works at the event and storage caps; a duplicate has no publication; other user → 404 on all five routes; the 61st request in a minute is 429 with `Retry-After`; `no-store` on the public route; logs hold neither the link id nor any marker.
 - [ ] FAIL → write → PASS with the affected specs. Commit per route group.
 
 ### Task 7: The player

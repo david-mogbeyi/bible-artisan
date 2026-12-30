@@ -108,9 +108,9 @@ export function PrivacyPage() {
           </p>
           <p>
             Publishing a study makes a copy of only what you chose to share. Anyone with its link
-            can read that copy without an account: the steps, how they are linked and why, what each
-            conclusion said before it changed, the notes you added, and the name you gave, if any.
-            What you change later stays private until you update the copy.
+            can read that copy without an account: its title, the steps, how they are linked and
+            why, what each conclusion said before it changed and why, the notes you added, and the
+            name you gave, if any. What you change later stays private until you update the copy.
           </p>
           <p>
             Unpublishing deletes the copy and its link at once. It can&apos;t take back what someone
