@@ -87,9 +87,12 @@ export function nodesFromAi(
       .flatMap((event) => event.nodeId ?? []),
   ]);
   // Oldest first, so a chain of changes passes the mark along in one pass.
-  for (const { nodeId, changedFromNodeId, duplicateOfNodeId } of material.events) {
-    if (!nodeId) continue;
-    if ([changedFromNodeId, duplicateOfNodeId].some((id) => id && added.has(id))) added.add(nodeId);
+  for (const { type, nodeId, changedFromNodeId, duplicateOfNodeId } of material.events) {
+    // A passage's "duplicate" is only another node of the same verses, which the author may have added.
+    const copiedFrom = type === 'scripture_added_to_graph' ? null : duplicateOfNodeId;
+    if (nodeId && [changedFromNodeId, copiedFrom].some((id) => id && added.has(id))) {
+      added.add(nodeId);
+    }
   }
   return added;
 }

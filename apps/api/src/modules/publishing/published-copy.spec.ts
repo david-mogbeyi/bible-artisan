@@ -9,7 +9,7 @@ import type {
   MaterialVersion,
   PublicationMaterial,
 } from './publication-material';
-import { defaultChoices, settledSteps } from './publication-settings';
+import { defaultChoices, nodesFromAi, settledSteps } from './publication-settings';
 
 /** `id('a')` is always the same uuid. */
 const id = (name: string): string => {
@@ -385,6 +385,21 @@ describe('publicationChanges', () => {
       );
     expect(publicationChanges(conclusion('Before'), conclusion('After'))).toEqual([
       { kind: 'wording', text: 'After' },
+    ]);
+  });
+
+  it("tells the author's own copy of a passage from a node copied from AI's", () => {
+    const events = [
+      event('ai_suggestion_accepted', 'passage', { outcome: 'created' }),
+      event('ai_suggestion_accepted', 'thought', { outcome: 'created' }),
+      // The same verses again, by the author; and a copy of AI's words, by "Duplicate".
+      event('scripture_added_to_graph', 'again', { duplicateOfNodeId: id('passage') }),
+      event('thought_created', 'copy', { duplicateOfNodeId: id('thought') }),
+    ];
+    expect([...nodesFromAi({ nodes: [], events, copiedFromAi: [] })]).toStrictEqual([
+      id('passage'),
+      id('thought'),
+      id('copy'),
     ]);
   });
 });
