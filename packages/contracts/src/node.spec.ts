@@ -267,7 +267,7 @@ describe('nodePreview', () => {
   it('names every origin as text', () => {
     expect(NODE_ORIGINS.map((origin) => NODE_ORIGIN_NAMES[origin])).toStrictEqual([
       'You',
-      'AI Suggested',
+      'From AI',
       'External Source',
       'Scripture Text',
     ]);

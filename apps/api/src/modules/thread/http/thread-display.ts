@@ -129,9 +129,9 @@ const SIMPLE: Record<string, (input: DisplayInput) => string> = {
       case 'passages':
         return `Added the AI-suggested passage ${name(i.target, 'a passage')}`;
       case 'chat_nodes':
-        return `Added ${name(i.target, 'a node')}, drafted by Claude`;
+        return `Added ${name(i.target, 'a node')} from a chat with Claude`;
       case 'chat_links':
-        return `Added a link drafted by Claude from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
+        return `Linked ${name(i.origin, 'a node')} to ${name(i.target, 'a node')} from a chat with Claude`;
       default:
         return `Accepted an AI-suggested relationship from ${name(i.origin, 'a node')} to ${name(i.target, 'a node')}`;
     }
