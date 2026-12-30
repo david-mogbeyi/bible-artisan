@@ -30,6 +30,8 @@ const FURTHEST = 0.5;
 /** On a phone the scene is small: the current block, at a size its words can be read at. */
 const PHONE_FURTHEST = 0.62;
 const PADDING = 0.14;
+/** The zoom buttons' strip, which on a phone would otherwise lie over the current block's words. */
+const PHONE_BUTTONS = 60;
 /** Past this many blocks only those on screen are drawn, and coming on screen is not news. */
 const MANY = 100;
 
@@ -67,8 +69,9 @@ function Scene({
   const lookedAt = useRef<string | null>(null);
 
   const lookAt = (ids: Iterable<string>, furthest: number, glide: boolean) => {
-    const [width = 0, height = 0] = size.split('x').map(Number);
-    if (width === 0 || height === 0) return;
+    const [width = 0, full = 0] = size.split('x').map(Number);
+    if (width === 0 || full === 0) return;
+    const height = narrow ? full - PHONE_BUTTONS : full;
     const shown = fitNodeIds(ids, stage.positions, near[0] ?? null, { width, height }, furthest);
     const at = shown.flatMap((id) => stage.positions[id] ?? []);
     if (at.length === 0) return;
