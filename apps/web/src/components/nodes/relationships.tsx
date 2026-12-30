@@ -74,12 +74,12 @@ const LOAD_COPY: ProblemCopy = {
 };
 
 /**
- * Who a relationship came from. An accepted AI proposal keeps its AI origin and shows the user's
- * adoption separately (FR-AI-013), even after the user edits it.
+ * Who a relationship came from. One from the AI keeps that
+ * origin even after the user edits it.
  */
 const ORIGIN_TEXT: Record<EdgeOrigin, string> = {
   user: 'Added by You',
-  ai: 'Origin: AI suggestion · Adopted by you',
+  ai: 'Origin: AI',
 };
 
 /**

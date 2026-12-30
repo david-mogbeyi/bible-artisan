@@ -111,7 +111,7 @@ describe('renderStudyMarkdown (BIB-47)', () => {
       },
       T,
     );
-    expect(markdown).toContain('(origin: AI suggestion; adopted by me)');
+    expect(markdown).toContain('(origin: AI)');
   });
 
   it('writes the AI summary under its own heading, labelled AI-generated with its basis, and says when it is stale', () => {
