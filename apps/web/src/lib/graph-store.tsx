@@ -21,7 +21,8 @@ export type GraphViewMode = 'graph' | 'list';
 
 /**
  * "Play my study": the scene rebuilt one step at a time, up to `index`. The one mode that hides
- * items; null shows everything. Never saved, and it never changes the selection.
+ * nodes; null shows everything. Never saved, and it never changes the selection. The user steps
+ * through it by hand; `playing` moves it on by itself.
  */
 export interface Replay {
   index: number;

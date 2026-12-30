@@ -40,6 +40,8 @@ import {
 } from 'react';
 import { SceneDefs } from '@/components/scene/block';
 import {
+  ArrowLeft,
+  ArrowRight,
   Crosshair,
   LayoutGrid,
   Link2,
@@ -140,7 +142,8 @@ export const GRAPH_COPY = {
   tidyPreview: 'Previewing a tidier layout. Nothing is saved until you apply it.',
   play: 'Play my study',
   showEverything: 'Show everything',
-  replayDone: 'That was your study. Everything is shown again.',
+  replayDone: 'That was your study.',
+  autoPlay: 'Auto-play',
   locked:
     'This study was archived or moved to the trash somewhere else, so nothing was saved. Reload to see it.',
   selectToConnect: 'Select one or two nodes to connect.',
@@ -162,10 +165,12 @@ export const GRAPH_COPY = {
  * BIB-53: React Flow's own screen-reader text, matched to this canvas. Its defaults offer Delete
  * without asking (off here) and announce each arrow-key move with the position from before the move.
  */
-function canvasAriaLabels(movable: boolean): Partial<AriaLabelConfig> {
-  const node = movable
-    ? 'Enter or Space selects this node and opens it in the Nodes tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.'
-    : 'Enter or Space selects this node and opens it in the Nodes tab. Shift+F10 opens its quick actions. Escape clears the selection.';
+function canvasAriaLabels(movable: boolean, replaying: boolean): Partial<AriaLabelConfig> {
+  const node = replaying
+    ? 'Your study is being played. The left and right arrow keys go back and forward one step. Escape shows everything.'
+    : movable
+      ? 'Enter or Space selects this node and opens it in the Nodes tab. Arrow keys then move it. Delete asks before deleting it. Shift+F10 opens its quick actions. Escape clears the selection.'
+      : 'Enter or Space selects this node and opens it in the Nodes tab. Shift+F10 opens its quick actions. Escape clears the selection.';
   return {
     'node.a11yDescription.default': node,
     'node.a11yDescription.keyboardDisabled': node,
@@ -196,7 +201,7 @@ const itemElement = (canvas: HTMLElement | null, nodeId: string) =>
     (element) => element.dataset.id === nodeId,
   );
 const NOTHING: ReadonlyMap<string, number> = new Map();
-/** How long "Play my study" stays on each step. */
+/** How long "Play my study" stays on each step when it plays by itself. */
 export const REPLAY_STEP_MS = 2200;
 /** A step is looked at from at least this near; the camera never zooms in past 1. */
 const READING_ZOOM = 0.7;
@@ -552,6 +557,8 @@ function GraphCanvas({
   );
   // "Play my study" shows exactly the steps so far, whatever is filtered or focused.
   const replayIndex = replay ? Math.min(replay.index, steps.length - 1) : null;
+  const inReplay = replayIndex !== null;
+  const replayNode = replayIndex === null ? null : (steps[replayIndex]?.nodeId ?? null);
   const replayed = useMemo(
     () => (replayIndex === null ? null : replayView(steps, replayIndex)),
     [replayIndex, steps],
@@ -572,7 +579,11 @@ function GraphCanvas({
     () => new Map(graph.nodes.map((node) => [node.id, node])),
     [graph.nodes],
   );
-  const selected = useMemo(() => new Set(selectedNodeIds), [selectedNodeIds]);
+  // While the study is played, the step it has reached stands out, not what was selected before.
+  const selected = useMemo(
+    () => new Set(replayNode ? [replayNode] : selectedNodeIds),
+    [replayNode, selectedNodeIds],
+  );
   // Handles start a drag-to-connect only where nodes can be moved too (editable and wide).
   // One item alone can still be dragged from: on empty ground that adds the next one.
   const connectable = movable && !preview && !replay;
@@ -610,7 +621,7 @@ function GraphCanvas({
         : edges,
     [content, draftPlaces, drafting, edges, scene, settled, view.visible],
   );
-  const ariaLabels = useMemo(() => canvasAriaLabels(movable), [movable]);
+  const ariaLabels = useMemo(() => canvasAriaLabels(movable, inReplay), [inReplay, movable]);
 
   const onNodesChange = useCallback(
     (changes: NodeChange[]) => {
@@ -635,7 +646,8 @@ function GraphCanvas({
         );
         save(moved);
       }
-      if (selection) store.getState().select(selection, 'canvas');
+      // Selecting ends a replay, and a stray click must not bring every node back.
+      if (selection && !store.getState().replay) store.getState().select(selection, 'canvas');
     },
     [save, store],
   );
@@ -776,37 +788,46 @@ function GraphCanvas({
     );
   }, [draftPlaces, drafting, draftsLoaded, flow, flowStore, scene, viewMode]);
 
-  // "Play my study": one step at a time, the camera on each, then everything again.
-  const replayNode = replayIndex === null ? null : (steps[replayIndex]?.nodeId ?? null);
+  // "Play my study": one step at a time, the camera on each. The user moves it, or auto-play does.
   useEffect(() => {
     if (replayNode) lookAt(replayNode);
   }, [lookAt, replayIndex, replayNode]);
   const replaying = replay?.playing ?? false;
   useEffect(() => {
     if (!replaying || replayIndex === null) return;
+    // It stops on the last step, where the user can still go back.
+    const last = steps.length - 1;
     const timer = setTimeout(() => {
-      if (replayIndex < steps.length - 1) {
-        store.getState().setReplay({ index: replayIndex + 1, playing: true });
-        return;
-      }
-      store.getState().setReplay(null);
-      setAnnouncement(GRAPH_COPY.replayDone);
-      setTimeout(() => void fitShown(), 0);
+      const index = Math.min(replayIndex + 1, last);
+      store.getState().setReplay({ index, playing: index < last });
     }, REPLAY_STEP_MS);
     return () => clearTimeout(timer);
-  }, [fitShown, replayIndex, replaying, steps.length, store]);
+  }, [replayIndex, replaying, steps.length, store]);
+
+  /** One step back or forward by hand, which also stops auto-play. */
+  function stepReplay(delta: -1 | 1) {
+    if (replayIndex === null) return;
+    const index = Math.min(Math.max(replayIndex + delta, 0), steps.length - 1);
+    store.getState().setReplay({ index, playing: false });
+  }
+
+  function toggleAutoPlay() {
+    if (!replay || replayIndex === null) return;
+    // From the last step it starts over.
+    const index = !replay.playing && replayIndex >= steps.length - 1 ? 0 : replayIndex;
+    store.getState().setReplay({ index, playing: !replay.playing });
+  }
 
   // The buttons that start and end a replay replace each other: focus goes to the one that is there
   // now, unless the user has moved on to something else.
-  const pauseButton = useRef<HTMLButtonElement>(null);
+  const forwardButton = useRef<HTMLButtonElement>(null);
   const playButton = useRef<HTMLButtonElement>(null);
   const wasReplaying = useRef(false);
-  const inReplay = replayIndex !== null;
   useEffect(() => {
     if (wasReplaying.current === inReplay) return;
     wasReplaying.current = inReplay;
     if (document.activeElement && document.activeElement !== document.body) return;
-    (inReplay ? pauseButton : playButton).current?.focus({ preventScroll: true });
+    (inReplay ? forwardButton : playButton).current?.focus({ preventScroll: true });
   }, [inReplay]);
 
   function endReplay() {
@@ -1166,6 +1187,15 @@ function GraphCanvas({
       return onMenuKey(event);
     }
     if (event.key === 'Delete' || event.key === 'Backspace') return onDeleteKey(event);
+    if (
+      replay &&
+      (event.key === 'ArrowLeft' || event.key === 'ArrowRight') &&
+      (event.target as Element).closest('.scene-stage')
+    ) {
+      event.preventDefault();
+      stepReplay(event.key === 'ArrowLeft' ? -1 : 1);
+      return;
+    }
     if (event.key !== 'Escape') return;
     if (preview) {
       event.preventDefault();
@@ -1542,22 +1572,43 @@ function GraphCanvas({
                   className="absolute top-3 right-3 z-10 flex flex-wrap items-center justify-end gap-2"
                 >
                   <p className="scene-float px-3 py-1.5 text-[13.5px] font-semibold">
-                    Step {replayIndex + 1} of {steps.length}. Later nodes are hidden.
+                    {`Step ${replayIndex + 1} of ${steps.length}`}
+                    {/* On a phone the short form leaves Back and Forward beside it. */}
+                    <span className="max-[899px]:sr-only">
+                      {replayIndex < steps.length - 1
+                        ? '. Later nodes are hidden.'
+                        : `. ${GRAPH_COPY.replayDone}`}
+                    </span>
                   </p>
+                  {/* aria-disabled at the ends, not disabled: the keyboard keeps its place. */}
                   <button
                     type="button"
-                    ref={pauseButton}
-                    onClick={() =>
-                      store.getState().setReplay({ index: replayIndex, playing: !replay.playing })
-                    }
+                    aria-label="Back one step"
+                    aria-disabled={replayIndex === 0}
+                    onClick={() => stepReplay(-1)}
                     className="btn btn-sm"
                   >
+                    <ArrowLeft aria-hidden="true" className="size-3.5" />
+                    Back
+                  </button>
+                  <button
+                    type="button"
+                    ref={forwardButton}
+                    aria-label="Forward one step"
+                    aria-disabled={replayIndex >= steps.length - 1}
+                    onClick={() => stepReplay(1)}
+                    className="btn btn-sm"
+                  >
+                    Forward
+                    <ArrowRight aria-hidden="true" className="size-3.5" />
+                  </button>
+                  <button type="button" onClick={toggleAutoPlay} className="btn btn-sm">
                     {replay.playing ? (
                       <Pause aria-hidden="true" className="size-3.5" />
                     ) : (
                       <Play aria-hidden="true" className="size-3.5" />
                     )}
-                    {replay.playing ? 'Pause' : 'Continue'}
+                    {replay.playing ? 'Pause' : GRAPH_COPY.autoPlay}
                   </button>
                   <button type="button" onClick={endReplay} className="btn btn-sm">
                     {GRAPH_COPY.showEverything}
@@ -1569,7 +1620,7 @@ function GraphCanvas({
                   ref={playButton}
                   onClick={() => {
                     setAnnouncement('');
-                    store.getState().setReplay({ index: 0, playing: true });
+                    store.getState().setReplay({ index: 0, playing: false });
                   }}
                   className="btn absolute top-3 right-3 z-10 !shadow-popover"
                 >
@@ -1619,7 +1670,7 @@ function GraphCanvas({
                   onConnectEnd={onConnectEnd}
                   nodesFocusable
                   edgesFocusable
-                  elementsSelectable
+                  elementsSelectable={!replay}
                   deleteKeyCode={null}
                   selectionKeyCode={null}
                   multiSelectionKeyCode="Shift"

@@ -6,7 +6,7 @@ import { useGraphViewStore } from '@/lib/graph-store';
 import { expectNoA11yViolations } from '@/test/axe';
 import { jsonResponse, renderWithQuery, textOf } from '@/test/render';
 import { ViewStateSaver } from '@/components/studies/view-state-saver';
-import { GRAPH_COPY, GraphSection } from './graph-section';
+import { GRAPH_COPY, GraphSection, REPLAY_STEP_MS } from './graph-section';
 import { POSITION_SAVE_DEBOUNCE_MS } from './use-position-saver';
 
 const STUDY_ID = 'aaaaaaaa-2222-4333-8444-555555555555';
@@ -934,38 +934,60 @@ describe('GraphSection (BIB-28)', () => {
     expect(await screen.findByRole('button', { name: GRAPH_COPY.tidy })).toBeTruthy();
   });
 
-  it('plays the study one step at a time, hides later nodes only while it plays, and saves nothing', async () => {
-    const events = [Q, O, S].map((nodeId, i) => ({
-      id: `event-${i}`,
-      nodeId,
-      node: GRAPH.nodes.find((n) => n.id === nodeId) as GraphResponse['nodes'][number],
-      change: null,
-      text: 'Added',
-      occurredAt: T,
-      links: nodeId === O ? [{ id: 'l', text: 'Connected', nodeIds: [O, Q] }] : [],
-    }));
+  const STEPS = [Q, O, S].map((nodeId, i) => ({
+    id: `event-${i}`,
+    nodeId,
+    node: GRAPH.nodes.find((n) => n.id === nodeId) as GraphResponse['nodes'][number],
+    change: null,
+    text: 'Added',
+    occurredAt: T,
+    links: nodeId === O ? [{ id: 'l', text: 'Connected', nodeIds: [O, Q] }] : [],
+  }));
+  const press = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
+  const sourceNode = () => within(canvas()).queryByRole('group', { name: /^Source:/ });
+  const caption = () =>
+    screen.getByRole('group', { name: GRAPH_COPY.play }).querySelector('p')?.textContent;
+  const openSteps = async () => {
     graphReplies.push(() => jsonResponse(200, GRAPH));
-    renderWithQuery(<GraphSection study={STUDY} steps={events} />);
+    renderWithQuery(<GraphSection study={STUDY} steps={STEPS} />);
     await screen.findByRole('group', { name: 'Study graph' });
+  };
+
+  it('plays the study by hand, forward and back, and hides later nodes until their step', async () => {
+    await openSteps();
     const shown = () => within(canvas()).getAllByRole('group').length;
     const all = shown();
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
-    fireEvent.click(screen.getByRole('button', { name: GRAPH_COPY.play }));
-    expect(screen.getByText('Step 1 of 3. Later nodes are hidden.')).toBeTruthy();
-    expect(within(canvas()).queryByRole('group', { name: OBS })).toBeNull();
-    await act(() => vi.advanceTimersByTimeAsync(2200));
-    expect(canvasNode(OBS)).toBeTruthy();
-    expect(within(canvas()).queryByRole('group', { name: /^Source:/ })).toBeNull();
-
-    // Paused, it stays where it is.
-    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    press(GRAPH_COPY.play);
+    // It waits on the first step.
     await act(() => vi.advanceTimersByTimeAsync(10_000));
-    expect(screen.getByText('Step 2 of 3. Later nodes are hidden.')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await act(() => vi.advanceTimersByTimeAsync(4400));
     vi.useRealTimers();
-    // It ends by itself with everything back.
-    expect(screen.getByText(GRAPH_COPY.replayDone)).toBeTruthy();
+    expect(caption()).toBe('Step 1 of 3. Later nodes are hidden.');
+    expect(within(canvas()).queryByRole('group', { name: OBS })).toBeNull();
+    const back = () => screen.getByRole('button', { name: 'Back one step' });
+    const forward = () => screen.getByRole('button', { name: 'Forward one step' });
+    expect(back().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(back());
+    expect(caption()).toBe('Step 1 of 3. Later nodes are hidden.');
+
+    fireEvent.click(forward());
+    expect(canvasNode(OBS)).toBeTruthy();
+    expect(sourceNode()).toBeNull();
+    // A click on a node or an arrow key never brings the later nodes back early.
+    fireEvent.click(canvasNode(OBS));
+    expect(sourceNode()).toBeNull();
+    fireEvent.keyDown(canvasNode(OBS), { key: 'ArrowLeft' });
+    expect(within(canvas()).queryByRole('group', { name: OBS })).toBeNull();
+    fireEvent.keyDown(forward(), { key: 'ArrowRight' });
+    fireEvent.click(forward());
+
+    // The last step stays, so the user can go back from it.
+    expect(caption()).toBe(`Step 3 of 3. ${GRAPH_COPY.replayDone}`);
+    expect(shown()).toBe(all);
+    expect(forward().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(back());
+    expect(sourceNode()).toBeNull();
+    press(GRAPH_COPY.showEverything);
     expect(shown()).toBe(all);
     expect(textOf(status())).not.toContain('selected');
 
@@ -973,17 +995,40 @@ describe('GraphSection (BIB-28)', () => {
     const play = () => screen.getByRole('button', { name: GRAPH_COPY.play });
     play().focus();
     fireEvent.click(play());
-    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Pause' }));
-    fireEvent.keyDown(screen.getByRole('button', { name: 'Pause' }), { key: 'Escape' });
-    expect(screen.queryByRole('button', { name: 'Pause' })).toBeNull();
+    expect(document.activeElement).toBe(forward());
+    fireEvent.keyDown(forward(), { key: 'Escape' });
+    expect(screen.queryByRole('button', { name: 'Forward one step' })).toBeNull();
     expect(document.activeElement).toBe(play());
     expect(shown()).toBe(all);
 
     // List View always has every item.
     fireEvent.click(play());
-    fireEvent.click(screen.getByRole('button', { name: 'List' }));
+    press('List');
     expect(screen.getAllByRole('checkbox', { name: /^Select / })).toHaveLength(3);
     expect(saves()).toStrictEqual([]);
+  });
+
+  it('plays by itself only when asked, and stops for a step by hand and on the last step', async () => {
+    await openSteps();
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    press(GRAPH_COPY.play);
+    press('Auto-play');
+    await act(() => vi.advanceTimersByTimeAsync(REPLAY_STEP_MS));
+    expect(caption()).toBe('Step 2 of 3. Later nodes are hidden.');
+    press('Pause');
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(caption()).toBe('Step 2 of 3. Later nodes are hidden.');
+    press('Auto-play');
+    press('Back one step');
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(caption()).toBe('Step 1 of 3. Later nodes are hidden.');
+    press('Auto-play');
+    await act(() => vi.advanceTimersByTimeAsync(10_000));
+    expect(caption()).toBe(`Step 3 of 3. ${GRAPH_COPY.replayDone}`);
+    // From the end, it plays again from the first step.
+    press('Auto-play');
+    expect(caption()).toBe('Step 1 of 3. Later nodes are hidden.');
+    vi.useRealTimers();
   });
 
   it('turns off a filter that hides the step the user chose, and says so', async () => {
