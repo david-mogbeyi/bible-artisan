@@ -8,6 +8,7 @@ import { BranchesService } from './branches.service';
 import { EdgesController } from './edges.controller';
 import { EdgesService } from './edges.service';
 import { GraphCopyService } from './graph-copy.service';
+import { GraphReadService } from './graph-read.service';
 import { GraphController } from './graph.controller';
 import { GraphService } from './graph.service';
 import { NodesController } from './nodes.controller';
@@ -37,7 +38,8 @@ import { ThreadModule } from '../thread/thread.module';
  * from Thread's `ThreadService.lastVisit`. A node converted from a note (BIB-57) checks and reads
  * that note through `NotesService`. The deterministic reasoning path (BIB-45, `GET
  * /studies/:id/nodes/:nodeId/reasoning`) reads conclusion versions here and events through
- * Thread's `ThreadReadService`. `GraphCopyService` copies the live graph into a duplicated study.
+ * Thread's `ThreadReadService`. `GraphCopyService` copies the live graph into a duplicated study, and
+ * `GraphReadService` hands it to Publishing (ADR 0004).
  */
 @Module({
   imports: [MutationModule, StudyModule, BibleContentModule, ThreadModule, NotesModule],
@@ -54,10 +56,11 @@ import { ThreadModule } from '../thread/thread.module';
     EdgesService,
     GraphService,
     GraphCopyService,
+    GraphReadService,
     BranchesService,
     ResumeService,
     ReasoningService,
   ],
-  exports: [NodesService, EdgesService, GraphCopyService],
+  exports: [NodesService, EdgesService, GraphCopyService, GraphReadService],
 })
 export class GraphModule {}

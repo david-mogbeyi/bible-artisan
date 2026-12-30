@@ -520,6 +520,26 @@ export class NotesService {
     };
   }
 
+  /** The live notes on these nodes with their words, oldest first (ADR 0004: publishing a study). */
+  async liveNodeNotes(
+    ownerId: string,
+    studyId: string,
+    nodeIds: readonly string[],
+  ): Promise<{ id: string; nodeId: string; content: NoteDocument }[]> {
+    if (nodeIds.length === 0) return [];
+    const rows = await Note.findAll({
+      where: { ownerId, studyId, deletedAt: null, targetNodeId: [...nodeIds] },
+      attributes: ['id', 'targetNodeId', 'richTextJson'],
+      order: [
+        ['createdAt', 'ASC'],
+        ['id', 'ASC'],
+      ],
+    });
+    return rows.flatMap(({ id, targetNodeId, richTextJson }) =>
+      targetNodeId === null ? [] : [{ id, nodeId: targetNodeId, content: richTextJson }],
+    );
+  }
+
   /** `GET /studies/:studyId/notes/:noteId`: the note with its content (live or trashed). */
   async get(ownerId: string, studyId: string, noteId: string): Promise<NoteResponse> {
     await this.access.requireOwnedStudy(ownerId, studyId);
