@@ -204,7 +204,12 @@ export function toRequest(
     privateNodeIds: [...new Set(having('private').map((step) => step.nodeId))],
     journeyStepIds: having('journey').map((step) => step.id),
     lesson,
-    setAside: draft.lesson.filter(({ stepId, why }) => !inLesson.has(stepId) && why.trim() !== ''),
+    // In the study's order, so taking a step in and out again is no change.
+    setAside: draft.steps.flatMap(({ id }) =>
+      draft.lesson.filter(
+        ({ stepId, why }) => stepId === id && !inLesson.has(id) && why.trim() !== '',
+      ),
+    ),
     includedNoteIds: draft.includedNoteIds,
   };
 }

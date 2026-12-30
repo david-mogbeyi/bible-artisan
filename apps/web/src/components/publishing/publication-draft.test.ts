@@ -187,6 +187,13 @@ describe('the lesson', () => {
     expect(isChanged(setStep(out, 's2', 'lesson'), written)).toBe(false);
   });
 
+  it('sees no change in a step taken in and out again, whichever others have words', () => {
+    const setAside = ['s2', 's3'].map((stepId) => ({ stepId, why: `Words for ${stepId}` }));
+    const saved = draftFrom(response({ steps, setAside }), null);
+    const back = setStep(setStep(saved, 's3', 'lesson'), 's3', 'journey');
+    expect(isChanged(back, saved)).toBe(false);
+  });
+
   it('says which linked step came first in the study but comes later in the lesson', () => {
     const links = [
       { from: 'a', to: 'c' },
