@@ -14,9 +14,10 @@ export interface ItemAction {
 const EDGE = 8;
 
 /**
- * An item's quick actions, opened where it was right-clicked (or beside it, from the keyboard). A
- * shortcut only: every action is also a button somewhere on the page. The arrow keys, Home and End
- * move between the actions; Escape, Tab, a press anywhere else, scrolling or zooming closes it.
+ * An item's quick actions, opened where it was right-clicked (or beside it, from the keyboard).
+ * Never the only way in: each action, or the menu itself, also has a button on the page. The arrow
+ * keys, Home and End move between the actions; Escape, Tab, a press anywhere else, scrolling or
+ * zooming closes it.
  */
 export function ItemMenu({
   label,
