@@ -20,6 +20,7 @@ export * from './branch';
 export * from './graph';
 export * from './study-steps';
 export * from './thread';
+export * from './publication';
 export * from './ai';
 export * from './preferences';
 export * from './ai-insights';

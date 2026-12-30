@@ -39,7 +39,7 @@
 - **From AI** is `origin = 'ai'`, or an `ai_suggestion_accepted` event with outcome `created` naming the node or one it was changed from.
 - **Rate limit:** 60 requests a minute per client address, in memory, at most 10,000 addresses. Behind a proxy every reader shares one address until the API trusts it, so ADR 0004 lists that under hosting.
 - **Unplaced nodes** are placed by the player with the canvas's own `fallbackPositions`, over the whole snapshot, so a node never moves between steps.
-- **The name field starts empty.** The account has no name to offer.
+- **The name field** starts with the account's display name, if it has one, until something is saved (`saved: false`). It is sent only by saving the form that shows it.
 
 ## Files
 
@@ -135,7 +135,7 @@ publicationChoicesSchema      { title, authorName, introduction, closingWords, p
 savePublicationRequestSchema  choices + expectedRevision
 publishStudyRequestSchema     { expectedRevision, contentRevision, viewRevision }
 unpublishStudyRequestSchema   { expectedRevision }
-publicationResponseSchema     { studyId, revision, published: { publicId, publishedAt }|null, publishedBefore,
+publicationResponseSchema     { studyId, revision, saved, published: { publicId, publishedAt }|null, publishedBefore,
                                 title, authorName, introduction, closingWords, lesson,
                                 steps: { id, nodeId, type, label, change, conclusion, fromAi, setting }[],
                                 links: { from, to }[], notes: { id, nodeId, preview, included, mentionedNodeIds }[] }
