@@ -132,7 +132,11 @@ export function PublishedPlayer({
             {step ? `Step ${index + 1} of ${steps.length}: ${stepTitle(step)}, ${step.label}` : ''}
           </p>
           {view === 'lesson' && index === 0 && study.introduction ? (
-            <AuthorWords title="Introduction" words={study.introduction} />
+            <AuthorWords
+              title="Introduction"
+              words={study.introduction}
+              className="border-b pb-3.5"
+            />
           ) : null}
           {step ? (
             <PlayerStepContent
@@ -142,7 +146,11 @@ export function PublishedPlayer({
             />
           ) : null}
           {view === 'lesson' && index === last && study.closingWords ? (
-            <AuthorWords title="Closing words" words={study.closingWords} />
+            <AuthorWords
+              title="Closing words"
+              words={study.closingWords}
+              className="border-t pt-3.5"
+            />
           ) : null}
         </section>
         {/* aria-disabled at the ends, not disabled: the keyboard keeps its place. */}
@@ -183,9 +191,18 @@ export function PublishedPlayer({
 }
 
 /** What the author says before the lesson's first step, or after its last. */
-function AuthorWords({ title, words }: { title: string; words: string }) {
+function AuthorWords({
+  title,
+  words,
+  className,
+}: {
+  title: string;
+  words: string;
+  /** The line between them and the step. */
+  className: string;
+}) {
   return (
-    <div className="border-line not-first:border-t not-first:pt-3.5 not-last:border-b not-last:pb-3.5">
+    <div className={`border-line ${className}`}>
       <h2 className="mb-1 text-[13px] !font-bold !tracking-normal text-muted">{title}</h2>
       <p className="break-words whitespace-pre-wrap">{words}</p>
     </div>
