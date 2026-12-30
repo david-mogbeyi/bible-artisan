@@ -974,6 +974,20 @@ body {
     }
   }
 
+  /* The author's preview: the reader's page in a frame, under what it would change. */
+  .publish-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    padding: 1.25rem 1rem;
+  }
+  .publish-player {
+    border: 1px solid var(--color-line);
+    border-radius: var(--radius-card);
+    overflow: clip;
+    --player-height: calc(100dvh - var(--shell-header-height) - 9rem);
+  }
+
   /* The scene's ground (docs/design/design-system.md). */
   .scene-stage {
     position: relative;

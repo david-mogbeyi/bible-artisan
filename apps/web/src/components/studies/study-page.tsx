@@ -2,7 +2,7 @@
 
 import type { PaneName, StudyResponse } from '@bible-artisan/contracts';
 import { useQuery } from '@tanstack/react-query';
-import { Pin } from 'lucide-react';
+import { Pin, Share2 } from 'lucide-react';
 import Link from 'next/link';
 import { type ComponentProps, useCallback, useId, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'next/navigation';
@@ -22,6 +22,7 @@ import { classifyError } from '@/lib/api-errors';
 import { createStudyExport } from '@/lib/exports';
 import { GraphViewProvider, useGraphViewStore } from '@/lib/graph-store';
 import { fetchResume, resumeQueryKey } from '@/lib/resume';
+import { publishHref } from '@/lib/publication';
 import { useUnsavedWork } from '@/lib/save-status';
 import { useShowItem } from '@/lib/show-item';
 import { useStudySteps } from '@/lib/steps';
@@ -255,6 +256,12 @@ function StudyDetails({
                   </p>
                 ) : null}
               </div>
+              {study.lifecycle === 'trashed' ? null : (
+                <Link href={publishHref(study.id)} className="btn btn-sm order-1 no-underline">
+                  <Share2 aria-hidden="true" className="size-3.5" />
+                  Publish
+                </Link>
+              )}
               <ul aria-label="About this study" className="flex flex-wrap gap-1.5 pt-1">
                 <li className="tag !bg-node-conclusion-soft">{lifecycle}</li>
                 {steps.length > 0 ? (
