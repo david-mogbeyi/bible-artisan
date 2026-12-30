@@ -133,6 +133,15 @@ describe('buildOpenApiDocument', () => {
           { parameters: [idempotencyKey], ...body('UpdatePreferencesRequest') },
         ),
       },
+      '/me/claude': {
+        get: account(['read and draft'], {
+          200: { description: 'The connection', content: json('ClaudeConnection') },
+        }),
+        post: account(['shown this once', 'only its hash'], {
+          201: { description: 'The new key', content: json('ConnectClaudeResponse') },
+        }),
+        delete: account(['stops working at once'], { 204: { description: 'Disconnected' } }),
+      },
       '/me/password': {
         put: account(
           ['signs out every other device', ...PASSWORD_AGAIN],
@@ -1356,6 +1365,8 @@ describe('buildOpenApiDocument', () => {
       'StartGoogleResponse',
       'DisconnectGoogleRequest',
       'PreferencesResponse',
+      'ClaudeConnection',
+      'ConnectClaudeResponse',
       'UpdatePreferencesRequest',
       'ResolveReferenceRequest',
       'ResolveReferenceResponse',
