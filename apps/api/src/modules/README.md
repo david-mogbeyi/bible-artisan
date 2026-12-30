@@ -2,6 +2,7 @@
 
 One Nest module per bounded context from PRD §26, each in its own folder here:
 `identity`, `study`, `bible-content`, `graph`, `thread`, `notes`, `ai`, `exports`, `observability`.
+`mcp` serves the user's own Claude (ADR 0003): it owns no tables, and calls the others' services.
 
 Rules (see /AGENTS.md for the full list):
 
