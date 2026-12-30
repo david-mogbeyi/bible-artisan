@@ -98,6 +98,25 @@ describe('PublicStudyPage', () => {
     await waitFor(() => expect(textOf(scene())).toContain('From AI'));
   });
 
+  it('names the translation once when its notice already names it', async () => {
+    search = 'step=2';
+    const notice = 'World English Bible (WEB), public domain.';
+    replies = [
+      serve({
+        ...PUBLISHED,
+        nodes: PUBLISHED.nodes.map((node) =>
+          node.type === 'scripture'
+            ? { ...node, edition: { ...node.edition, attribution: notice } }
+            : node,
+        ),
+      }),
+    ];
+    renderWithQuery(<PublicStudyPage />);
+    const card = await stepCard();
+    expect(within(card).getByText(notice)).toBeTruthy();
+    expect(textOf(card).split('World English Bible')).toHaveLength(2);
+  });
+
   it("says a conclusion's status and why it changed", async () => {
     search = 'step=4';
     renderWithQuery(<PublicStudyPage />);

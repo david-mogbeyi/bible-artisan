@@ -114,7 +114,9 @@ function Verses({ node }: { node: Extract<PublishedNode, { type: 'scripture' }> 
         <p>{STEP_COPY.noVerses}</p>
       )}
       <figcaption className="flex flex-col gap-0.5 text-[13px]">
-        {edition.name ? <span className="font-semibold">{edition.name}</span> : null}
+        {edition.attribution.includes(edition.name) ? null : (
+          <span className="font-semibold">{edition.name}</span>
+        )}
         <Attribution edition={edition} />
       </figcaption>
     </figure>
