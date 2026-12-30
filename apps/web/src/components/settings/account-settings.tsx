@@ -26,7 +26,7 @@ import {
   startOtp,
 } from '@/lib/auth';
 import { dateFormat } from '@/lib/dates';
-import { CLAUDE_QUERY_KEY } from '@/lib/drafts';
+import { CLAUDE_QUERY_KEY } from '@/lib/claude';
 import { GoogleSetting, useGoogleResult } from './google-setting';
 import { same, Setting, SettingForm, useFirstField } from './setting-form';
 import { TwoStepSetting } from './two-step-setting';

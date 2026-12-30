@@ -57,15 +57,7 @@ import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert
 import { useAddFrom } from '@/components/nodes/use-add-from';
 import { useItemDeletion } from '@/components/nodes/use-item-deletion';
 import { branchLabel, branchNodeIds } from '@/lib/branches';
-import {
-  type CanvasNode,
-  draftScene,
-  type DraftScene,
-  placeDrafts,
-  toDraftEdges,
-  toDraftNodes,
-} from '@/lib/draft-view';
-import { type Draft, useDrafts } from '@/lib/drafts';
+import { useClaudeAdditions } from '@/lib/claude';
 import { fetchGraph, graphQueryKey } from '@/lib/graph';
 import { type GraphViewMode, useGraphView, useGraphViewStore } from '@/lib/graph-store';
 import {
@@ -74,6 +66,7 @@ import {
   FOCUS_DEPTH,
   fitNodeIds,
   focusStart,
+  type GraphFlowNode,
   isValidConnection,
   MAX_ARRANGE_NODES,
   MAX_ZOOM,
@@ -106,20 +99,12 @@ import {
   type ConnectOutcome,
   type ConnectPrefill,
 } from './connect-dialog';
-import { DraftNode } from './draft-node';
-import { DraftTray } from './draft-tray';
-import { DraftWire } from './draft-wire';
 import { GraphListView } from './graph-list-view';
 import { type ItemAction, ItemMenu } from './item-menu';
 import { NODE_TYPES } from './graph-node';
 import { Popover } from './popover';
 import { EDGE_TYPES, SceneGround } from './scene-wire';
-import { DraftDecisionsContext, useDraftDecisions } from './use-draft-decisions';
 import { type LayoutSaveStatus, usePositionSaver } from './use-position-saver';
-
-/** Stable for React Flow, as the two they add to. */
-const CANVAS_NODE_TYPES = { ...NODE_TYPES, draft: DraftNode };
-const CANVAS_EDGE_TYPES = { ...EDGE_TYPES, draft: DraftWire };
 
 export const GRAPH_COPY = {
   loading: 'Loading the graph…',
@@ -183,7 +168,6 @@ const LOAD_COPY: ProblemCopy = {
 };
 
 const NO_STEPS: readonly StudyStep[] = [];
-const NO_DRAFTS: readonly Draft[] = [];
 const STATS = [
   { type: 'scripture', one: 'passage', many: 'passages' },
   { type: 'question', one: 'question', many: 'questions' },
@@ -263,103 +247,69 @@ export function GraphSection({
     queryKey: graphQueryKey(study.id),
     queryFn: () => fetchGraph(study.id),
   });
-  // ADR 0003: what Claude drew while the user talks with it, beside the study and not in it.
-  const active = study.lifecycle === 'active';
-  const drafted = useDrafts(study.id, active);
-  const drafts = (active ? drafted.data?.items : null) ?? NO_DRAFTS;
-  const { decide, pending, message, added } = useDraftDecisions(study.id, drafts);
-  const decisions = useMemo(() => ({ decide, pending }), [decide, pending]);
-  const scene = useMemo(
-    () => draftScene({ nodes: graph.data?.nodes ?? [] }, drafts, added),
-    [added, drafts, graph.data?.nodes],
-  );
-  const suggested = useMemo(() => {
-    const ids = new Set([...scene.nodes, ...scene.links].map((draft) => draft.id));
-    return drafts.filter((draft) => ids.has(draft.id));
-  }, [drafts, scene]);
-  // Closed over the scene, which has the same buttons; open beside List View, which hasn't.
-  const listed = useGraphView((s) => s.viewMode === 'list');
-  const [trayOpen, setTrayOpen] = useState<boolean | null>(null);
-  const showWhy = trayOpen ?? listed;
-  const tray = (
-    <DraftTray
-      studyId={study.id}
-      drafts={suggested}
-      nodes={graph.data?.nodes ?? []}
-      decisions={decisions}
-      message={message}
-      open={showWhy}
-      onToggle={() => setTrayOpen(!showWhy)}
-    />
-  );
+  const follow = useClaudeAdditions(study, graph.data?.contentRevision);
   return (
-    <DraftDecisionsContext value={decisions}>
-      <section
-        aria-labelledby={headingId}
-        // The scene never shrinks into the path under it: in a short window the sheet scrolls.
-        className="flex min-h-0 flex-1 flex-col gap-2 has-[.scene-stage]:min-h-fit"
-      >
-        <h2 id={headingId} className="sr-only">
-          Graph
-        </h2>
-        {graph.data ? (
-          <>
-            {/* A failed background refetch: the canvas stays, with a non-blocking alert. */}
-            {graph.isError ? (
-              <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
-                <p>{GRAPH_COPY.refreshFailed}</p>
-                <button type="button" onClick={() => void graph.refetch()} className="link">
-                  Retry
-                </button>
+    <section
+      aria-labelledby={headingId}
+      // The scene never shrinks into the path under it: in a short window the sheet scrolls.
+      className="flex min-h-0 flex-1 flex-col gap-2 has-[.scene-stage]:min-h-fit"
+    >
+      <h2 id={headingId} className="sr-only">
+        Graph
+      </h2>
+      {graph.data ? (
+        <>
+          {/* A failed background refetch: the canvas stays, with a non-blocking alert. */}
+          {graph.isError ? (
+            <div role="alert" className="flex flex-wrap items-center gap-3 text-sm">
+              <p>{GRAPH_COPY.refreshFailed}</p>
+              <button type="button" onClick={() => void graph.refetch()} className="link">
+                Retry
+              </button>
+            </div>
+          ) : null}
+          {graph.data.nodes.length === 0 ? (
+            <>
+              {tools}
+              <div className="scene-stage flex min-h-[320px] flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
+                {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
+                <img src="/scene/book.webp" alt="" width={180} height={180} />
+                <p className="font-semibold">{GRAPH_COPY.empty}</p>
+                {onAdd && study.lifecycle === 'active' ? (
+                  <button type="button" onClick={onAdd} className="btn btn-primary mt-2">
+                    <Plus aria-hidden="true" className="size-4" />
+                    Add node
+                  </button>
+                ) : null}
               </div>
-            ) : null}
-            {graph.data.nodes.length === 0 && scene.nodes.length === 0 ? (
-              <>
-                {tools}
-                {tray}
-                <div className="scene-stage flex min-h-[320px] flex-1 flex-col items-center justify-center gap-2 p-6 text-center">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- a small local picture */}
-                  <img src="/scene/book.webp" alt="" width={180} height={180} />
-                  <p className="font-semibold">{GRAPH_COPY.empty}</p>
-                  {onAdd && study.lifecycle === 'active' ? (
-                    <button type="button" onClick={onAdd} className="btn btn-primary mt-2">
-                      <Plus aria-hidden="true" className="size-4" />
-                      Add node
-                    </button>
-                  ) : null}
-                </div>
-              </>
-            ) : (
-              <ReactFlowProvider>
-                <GraphCanvas
-                  study={study}
-                  graph={graph.data}
-                  onReload={onReload}
-                  savedViewport={savedViewport}
-                  openedNodeId={openedNodeId}
-                  steps={steps}
-                  tools={tools}
-                  onAdd={onAdd}
-                  scene={scene}
-                  added={added}
-                  draftsLoaded={drafted.data !== undefined}
-                  tray={tray}
-                />
-              </ReactFlowProvider>
-            )}
-          </>
-        ) : graph.isError ? (
-          <ProblemAlert error={graph.error} copy={LOAD_COPY} onRetry={() => void graph.refetch()} />
-        ) : (
-          <div
-            role="status"
-            className="scene-stage flex min-h-[320px] flex-1 items-center justify-center text-muted"
-          >
-            {GRAPH_COPY.loading}
-          </div>
-        )}
-      </section>
-    </DraftDecisionsContext>
+            </>
+          ) : (
+            <ReactFlowProvider>
+              <GraphCanvas
+                study={study}
+                graph={graph.data}
+                onReload={onReload}
+                savedViewport={savedViewport}
+                openedNodeId={openedNodeId}
+                steps={steps}
+                tools={tools}
+                onAdd={onAdd}
+                follow={follow}
+              />
+            </ReactFlowProvider>
+          )}
+        </>
+      ) : graph.isError ? (
+        <ProblemAlert error={graph.error} copy={LOAD_COPY} onRetry={() => void graph.refetch()} />
+      ) : (
+        <div
+          role="status"
+          className="scene-stage flex min-h-[320px] flex-1 items-center justify-center text-muted"
+        >
+          {GRAPH_COPY.loading}
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -395,10 +345,7 @@ function GraphCanvas({
   steps,
   tools,
   onAdd,
-  scene,
-  added,
-  draftsLoaded,
-  tray,
+  follow,
 }: {
   study: StudyResponse;
   graph: GraphResponse;
@@ -408,12 +355,8 @@ function GraphCanvas({
   steps: readonly StudyStep[];
   tools: ReactNode;
   onAdd: (() => void) | undefined;
-  /** What Claude suggests (ADR 0003), drawn beside the graph and never part of it. */
-  scene: DraftScene;
-  /** Which draft each node just added was: it stays where the draft stood. */
-  added: Readonly<Record<string, string>>;
-  draftsLoaded: boolean;
-  tray: ReactNode;
+  /** Claude is connected (ADR 0003): the camera follows what it adds. */
+  follow: boolean;
 }) {
   const store = useGraphViewStore();
   const flow = useReactFlow();
@@ -491,28 +434,10 @@ function GraphCanvas({
   const stored = useMemo(() => storedPositions(graph.positions), [graph.positions]);
   const [fallback, setFallback] = useState(() => fallbackPositions(content, stored));
   const [placedFor, setPlacedFor] = useState(graph.nodes);
-  // The drafts' places, never saved. An added node takes its draft's.
-  const [draftPlaces, setDraftPlaces] = useState(() =>
-    placeDrafts(content, scene, { ...fallback, ...stored, ...localPositions }),
-  );
-  const [draftsPlacedFor, setDraftsPlacedFor] = useState({ scene, fallback });
   if (placedFor !== graph.nodes) {
     setPlacedFor(graph.nodes);
-    setFallback((previous) => {
-      const drafted = Object.entries(added).flatMap(([nodeId, draftId]) => {
-        const at = draftPlaces[draftId];
-        return at ? [[nodeId, at] as const] : [];
-      });
-      return fallbackPositions(
-        content,
-        { ...stored, ...localPositions },
-        { ...Object.fromEntries(drafted), ...previous },
-      );
-    });
-  } else if (draftsPlacedFor.scene !== scene || draftsPlacedFor.fallback !== fallback) {
-    setDraftsPlacedFor({ scene, fallback });
-    setDraftPlaces((previous) =>
-      placeDrafts(content, scene, { ...fallback, ...stored, ...localPositions }, previous),
+    setFallback((previous) =>
+      fallbackPositions(content, { ...stored, ...localPositions }, previous),
     );
   }
 
@@ -597,19 +522,6 @@ function GraphCanvas({
       : content.edges;
     return toFlowEdges({ nodes: content.nodes, edges: shown }, view.visible, settled);
   }, [content, replayed, settled, view.visible]);
-  // Not while the study is replayed or a layout previewed: those show the study alone.
-  const drafting = !replay && !preview && scene.nodes.length + scene.links.length > 0;
-  const canvasNodes = useMemo<CanvasNode[]>(
-    () => (drafting ? [...nodes, ...toDraftNodes(scene, draftPlaces)] : nodes),
-    [draftPlaces, drafting, nodes, scene],
-  );
-  const canvasEdges = useMemo(
-    () =>
-      drafting
-        ? [...edges, ...toDraftEdges(content, scene, view.visible, { ...settled, ...draftPlaces })]
-        : edges,
-    [content, draftPlaces, drafting, edges, scene, settled, view.visible],
-  );
   const ariaLabels = useMemo(() => canvasAriaLabels(movable), [movable]);
 
   const onNodesChange = useCallback(
@@ -642,10 +554,10 @@ function GraphCanvas({
 
   // A node picked in the Nodes list is brought into view on the canvas: only when the selection
   // changes, so the latest positions are read through a ref rather than being a dependency.
-  const placement = useRef({ positions, content, visible: view.visible, scene, draftPlaces });
+  const placement = useRef({ positions, content, visible: view.visible });
   useEffect(() => {
-    placement.current = { positions, content, visible: view.visible, scene, draftPlaces };
-  }, [content, draftPlaces, positions, scene, view.visible]);
+    placement.current = { positions, content, visible: view.visible };
+  }, [content, positions, view.visible]);
 
   /**
    * Fits the canvas to what it shows (BIB-52): every shown node, or, when they can't all fit at
@@ -654,7 +566,7 @@ function GraphCanvas({
    * at 25% could show none of them.
    */
   const fitShown = useCallback(() => {
-    const { positions: shownAt, visible, scene: suggested } = placement.current;
+    const { positions: shownAt, visible } = placement.current;
     const { focus: focused, selectedNodeIds: picked } = store.getState();
     const anchor = [focused?.nodeId, picked.at(-1)].find((id) => id && visible.has(id)) ?? null;
     const { width, height } = flowStore.getState();
@@ -662,15 +574,7 @@ function GraphCanvas({
     // Queued by React Flow until its nodes are measured, so it also replaces the initial fit.
     return flow.fitView({
       ...FIT,
-      ...(ids.length > 0
-        ? {
-            nodes: [
-              ...ids.map((id) => ({ id })),
-              // With everything in view, what Claude suggests is too.
-              ...(ids.length === visible.size ? suggested.nodes.map(({ id }) => ({ id })) : []),
-            ],
-          }
-        : {}),
+      ...(ids.length > 0 ? { nodes: ids.map((id) => ({ id })) } : {}),
     });
   }, [flow, flowStore, store]);
 
@@ -740,41 +644,53 @@ function GraphCanvas({
     void fitShown();
   }, [canvasSize, fitShown, store, viewMode]);
 
-  // While the user talks with Claude, the scene follows what is drawn: new drafts out of view are
-  // brought into it with what they are linked to. Those already there on opening move nothing.
-  const seenDrafts = useRef<ReadonlySet<string> | null>(null);
+  // While the user talks with Claude, the scene follows what it adds: new nodes out of view are
+  // brought into it with what they are linked to. Not one the user just picked: that has its own.
+  const seen = useRef<ReadonlySet<string> | null>(null);
   useEffect(() => {
-    if (!draftsLoaded) return;
-    const before = seenDrafts.current;
-    seenDrafts.current = new Set(scene.nodes.map(({ id }) => id));
-    if (!before || !drafting || viewMode !== 'graph') return;
-    const fresh = scene.nodes.filter(({ id }) => !before.has(id)).map(({ id }) => id);
-    const { width, height, transform } = flowStore.getState();
-    const [x, y, zoom] = transform;
-    const hidden = fresh.some((id) => {
-      const at = draftPlaces[id];
-      if (!at) return false;
-      const left = at.x * zoom + x;
-      const top = at.y * zoom + y;
-      return (
-        left < 0 || top < 0 || left + NODE_WIDTH * zoom > width || top + NODE_HEIGHT * zoom > height
-      );
-    });
-    if (!hidden) return;
-    const linked = scene.links.flatMap(({ source, target }) =>
-      fresh.includes(source.id) || fresh.includes(target.id) ? [source.id, target.id] : [],
+    const before = seen.current;
+    seen.current = new Set(content.nodes.map(({ id }) => id));
+    if (!before || !follow) return;
+    const fresh = content.nodes.filter(({ id }) => !before.has(id)).map(({ id }) => id);
+    if (fresh.length === 0) return;
+    const linked = content.edges.flatMap(({ sourceNodeId, targetNodeId }) =>
+      fresh.includes(sourceNodeId) || fresh.includes(targetNodeId)
+        ? [sourceNodeId, targetNodeId]
+        : [],
     );
     // In a task of its own, once React Flow has the new nodes. Not cancelled by a later render.
-    setTimeout(
-      () =>
-        void flow.fitView({
-          ...FIT,
-          nodes: [...new Set([...fresh, ...linked])].map((id) => ({ id })),
-          ...(prefersReducedMotion() ? {} : { duration: CAMERA_MS }),
-        }),
-      0,
-    );
-  }, [draftPlaces, drafting, draftsLoaded, flow, flowStore, scene, viewMode]);
+    setTimeout(() => {
+      const { selectedNodeIds: picked, replay: playing } = store.getState();
+      if (playing || fresh.some((id) => picked.includes(id))) return;
+      setAnnouncement(
+        `${fresh.length.toLocaleString('en-US')} new ${fresh.length === 1 ? 'node' : 'nodes'} in your study.`,
+      );
+      if (store.getState().viewMode !== 'graph') return;
+      const { positions: at, visible } = placement.current;
+      const { width, height, transform } = flowStore.getState();
+      const [x, y, zoom] = transform;
+      const hidden = fresh.some((id) => {
+        const p = at[id];
+        if (!p || !visible.has(id)) return false;
+        const left = p.x * zoom + x;
+        const top = p.y * zoom + y;
+        return (
+          left < 0 ||
+          top < 0 ||
+          left + NODE_WIDTH * zoom > width ||
+          top + NODE_HEIGHT * zoom > height
+        );
+      });
+      if (!hidden) return;
+      void flow.fitView({
+        ...FIT,
+        nodes: [...new Set([...fresh, ...linked])]
+          .filter((id) => visible.has(id))
+          .map((id) => ({ id })),
+        ...(prefersReducedMotion() ? {} : { duration: CAMERA_MS }),
+      });
+    }, 0);
+  }, [content, flow, flowStore, follow, store]);
 
   // "Play my study": one step at a time, the camera on each, then everything again.
   const replayNode = replayIndex === null ? null : (steps[replayIndex]?.nodeId ?? null);
@@ -1103,8 +1019,8 @@ function GraphCanvas({
     [store],
   );
   const onNodeContextMenu = useCallback(
-    (event: ReactMouseEvent, node: CanvasNode) => {
-      if (!menuAllowed || node.type !== 'study') return;
+    (event: ReactMouseEvent, node: GraphFlowNode) => {
+      if (!menuAllowed) return;
       event.preventDefault();
       openMenu(node.id, event.currentTarget as HTMLElement, { x: event.clientX, y: event.clientY });
     },
@@ -1155,7 +1071,7 @@ function GraphCanvas({
   function onMenuKey(event: KeyboardEvent<HTMLDivElement>) {
     const element = (event.target as Element).closest<HTMLElement>('.react-flow__node');
     const id = element?.dataset.id;
-    if (!menuAllowed || !element || !id || !nodesById.has(id)) return;
+    if (!menuAllowed || !element || !id) return;
     event.preventDefault();
     const box = element.getBoundingClientRect();
     openMenu(id, element, { x: box.left + box.width / 2, y: box.top + box.height / 2 });
@@ -1393,7 +1309,6 @@ function GraphCanvas({
       <p role="status" aria-live="polite" className="sr-only">
         {announcement}
       </p>
-      {tray}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted">
         {/* Only worth reading when something is hidden or picked together; always announced. */}
@@ -1591,10 +1506,10 @@ function GraphCanvas({
                 className="absolute inset-0"
               >
                 <ReactFlow
-                  nodes={canvasNodes}
-                  edges={canvasEdges}
-                  nodeTypes={CANVAS_NODE_TYPES}
-                  edgeTypes={CANVAS_EDGE_TYPES}
+                  nodes={nodes}
+                  edges={edges}
+                  nodeTypes={NODE_TYPES}
+                  edgeTypes={EDGE_TYPES}
                   onNodesChange={onNodesChange}
                   onNodeContextMenu={onNodeContextMenu}
                   minZoom={MIN_ZOOM}
@@ -1625,7 +1540,7 @@ function GraphCanvas({
                   multiSelectionKeyCode="Shift"
                   disableKeyboardA11y={false}
                   ariaLabelConfig={ariaLabels}
-                  onlyRenderVisibleElements={canvasNodes.length > 100}
+                  onlyRenderVisibleElements={nodes.length > 100}
                   attributionPosition={wide ? 'bottom-center' : 'bottom-left'}
                 >
                   <SceneGround />
@@ -1633,7 +1548,7 @@ function GraphCanvas({
                   {wide && editable && addSource ? (
                     <AddBeside node={addSource} onAdd={openAddFrom} />
                   ) : null}
-                  {wide && canvasNodes.length > MINIMAP_FROM ? (
+                  {wide && nodes.length > MINIMAP_FROM ? (
                     <MiniMap
                       ariaLabel="Graph overview"
                       pannable
@@ -1697,8 +1612,7 @@ function GraphCanvas({
 }
 
 const SNAP: [number, number] = [GRID_X, GRID_Y];
-const minimapColor = (node: CanvasNode) =>
-  BLOCK_STYLE[node.type === 'draft' ? node.data.draft.type : node.data.summary.type].right;
+const minimapColor = (node: GraphFlowNode) => BLOCK_STYLE[node.data.summary.type].right;
 
 /**
  * When the canvas itself can't be drawn (PRD section 11: "error offers List View"), the same
