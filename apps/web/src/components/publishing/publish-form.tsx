@@ -174,7 +174,7 @@ export function PublishForm({
       </div>
       <PublishSteps draft={draft} notes={publication.notes} onChange={update} />
       <PublishLesson draft={draft} onChange={update} />
-      <div className="sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-line bg-canvas px-4 py-3">
+      <div className="publish-actions sticky bottom-0 z-10 -mx-4 flex flex-col gap-3 border-t border-line bg-canvas px-4 py-3">
         {problem && !titleProblem ? (
           <p ref={alert} role="alert" tabIndex={-1}>
             {problem}

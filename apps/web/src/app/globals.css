@@ -974,6 +974,12 @@ body {
     }
   }
 
+  /* What the keyboard reaches is never under Save and Preview, two lines of them on a phone
+     (WCAG 2.4.11). */
+  :root:has(.publish-actions) {
+    scroll-padding-bottom: 7.5rem;
+  }
+
   /* The author's preview: the reader's page in a frame, under what it would change. */
   .publish-preview {
     display: flex;
