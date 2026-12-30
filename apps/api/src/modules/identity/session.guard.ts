@@ -18,8 +18,8 @@ export interface AuthenticatedRequest {
  * never from the request body or params (NFR-SEC-001). No valid session → 401.
  *
  * A route marked `@ForClaude()` takes the account's Claude key instead (`Authorization: Bearer`),
- * and only that; every other route takes only a session. So Claude's key can never add its own
- * drafts to a study or reach the rest of the API (ADR 0003).
+ * and only that; every other route takes only a session. So Claude's key can do only
+ * what its tools do, and never reach the rest of the API (ADR 0003).
  */
 @Injectable()
 export class SessionGuard implements CanActivate {

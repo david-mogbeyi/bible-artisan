@@ -1,6 +1,6 @@
 'use client';
 
-import { NODE_ORIGIN_NAMES, NODE_TYPE_NAMES } from '@bible-artisan/contracts';
+import { NODE_TYPE_NAMES } from '@bible-artisan/contracts';
 import { Handle, type NodeProps, Position, useStore } from '@xyflow/react';
 import { Check } from 'lucide-react';
 import { memo, useState } from 'react';
@@ -90,9 +90,6 @@ function GraphNodeComponent({ data, selected, isConnectable }: NodeProps<GraphFl
         </div>
         {!compact || hiddenCount > 0 ? (
           <p className="flex flex-wrap justify-center gap-1 empty:hidden">
-            {!compact && summary.origin === 'ai' ? (
-              <span className="chip !text-[13px]">{NODE_ORIGIN_NAMES.ai}</span>
-            ) : null}
             {!compact && summary.canonicalNodeId ? (
               <span className="chip !text-[13px]">Duplicate</span>
             ) : null}

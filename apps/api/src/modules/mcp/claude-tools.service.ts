@@ -1,18 +1,25 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   AI_DISABLED_FOR_STUDY,
-  DRAFT_NODE_TYPES,
+  CLAUDE_NODE_TYPES,
   EDGE_PHRASES,
   EDGE_TYPES,
-  MAX_DRAFT_REASON_LENGTH,
+  MAX_CLAUDE_REASON_LENGTH,
   userTextSchema,
 } from '@bible-artisan/contracts';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { AiRuleError, NotFoundError, StudyLifecycleError } from '../../common/errors/domain-errors';
+import {
+  AiRuleError,
+  EdgeRuleError,
+  LimitReachedError,
+  NodeRuleError,
+  NotFoundError,
+  StudyLifecycleError,
+} from '../../common/errors/domain-errors';
 import { AiAccessService } from '../ai/ai-access.service';
-import { ChatDraftsService } from '../ai/chat-drafts.service';
+import { ClaudeAdditionsService } from '../ai/claude-additions.service';
 import { ReferenceService } from '../bible-content/reference/reference.service';
 import { renderStudyMarkdown } from '../exports/markdown';
 import { ExportsService } from '../exports/exports.service';
@@ -22,8 +29,8 @@ import { studyForClaude } from './study-text';
 
 const MAX_STUDIES = 100;
 const MAX_PASSAGE_CHARACTERS = 20_000;
-/** A drafted question or thought is drawn on a block: it says one thing. */
-const MAX_DRAFT_TEXT_LENGTH = 1000;
+/** A question or thought is drawn on a block: it says one thing. */
+const MAX_TEXT_LENGTH = 1000;
 const MAX_NODES_PER_CALL = 30;
 const MAX_LINKS_PER_CALL = 60;
 
@@ -31,35 +38,42 @@ const INSTRUCTIONS = `Bible Artisan is the user's own Bible study workspace. A s
 
 While you and the user talk about Scripture, draw the conversation into their study as you go, without being asked each time:
 - Find the study first with list_studies. If more than one could fit, ask which. Then call read_study once, so you link to what is already there.
-- After each answer that makes a point worth keeping, call draft: the passages discussed, the questions raised, the thoughts reached, and how they connect. Link everything you draft to something. A few good nodes beat many.
-- What you draft is a suggestion. It appears dashed in the study within seconds, and the user adds or dismisses it there. You cannot add it yourself, and never say it is in the study.
-- Never draft a conclusion: only the user concludes. Word a thought as an observation from the conversation, not as a settled answer.
+- After each answer that makes a point worth keeping, call add_to_study: the passages discussed, the questions raised, the thoughts reached, and how they connect. Link everything you add to something. A few good nodes beat many.
+- What you add is in the study at once, and the user sees it appear within seconds. You cannot change or remove anything there, so add only what you would stand by. The user removes what they do not want, and what you added and they removed stays out.
+- Never add a conclusion: only the user concludes. Word a thought as an observation from the conversation, not as a settled answer.
 - Use read_passage for the wording of any verse you quote. Never quote Scripture from memory.
-- Mention drafts in a few words at most. The conversation comes first.`;
+- Mention what you added in a few words at most. The conversation comes first.`;
 
 const LINK_TYPES = EDGE_TYPES.map((type) => `${type}: FROM ${EDGE_PHRASES[type].outgoing} TO`).join(
   '; ',
 );
 
 const studyId = z.uuid().describe('The study, from list_studies');
-const reason = userTextSchema({ max: MAX_DRAFT_REASON_LENGTH });
+const reason = userTextSchema({ max: MAX_CLAUDE_REASON_LENGTH });
 
 /** What a tool may tell Claude went wrong. Fixed text, never a database or validation message. */
 function problemOf(error: unknown): string | null {
   if (error instanceof NotFoundError) return 'There is no such study. Call list_studies.';
   if (error instanceof AiRuleError && error.code === AI_DISABLED_FOR_STUDY) {
-    return 'The user turned AI off for this study, so you cannot read it or draft in it.';
+    return 'The user turned AI off for this study, so you cannot read it or add to it.';
   }
   if (error instanceof StudyLifecycleError) {
-    return 'This study is archived or in the trash. It can be read but not drafted in.';
+    return 'This study is archived or in the trash. It can be read but not added to.';
+  }
+  if (
+    error instanceof LimitReachedError ||
+    error instanceof NodeRuleError ||
+    error instanceof EdgeRuleError
+  ) {
+    return `Nothing was added. ${error.message}.`;
   }
   return null;
 }
 
 /**
  * The tools the user's own Claude has in their account (ADR 0003): it may read every study whose
- * AI switch is on, read the Bible text, and draft. It has no tool that changes a study, and its
- * key opens no other route.
+ * AI switch is on, read the Bible text, and add nodes and links. It has no tool that changes or
+ * removes what is in a study, and its key opens no other route.
  */
 @Injectable()
 export class ClaudeToolsService {
@@ -68,13 +82,13 @@ export class ClaudeToolsService {
   constructor(
     private readonly access: StudyAccessService,
     private readonly aiAccess: AiAccessService,
-    private readonly drafts: ChatDraftsService,
+    private readonly additions: ClaudeAdditionsService,
     private readonly exports: ExportsService,
     private readonly references: ReferenceService,
   ) {}
 
   /** A server for one request of this owner. Every tool is scoped to them. */
-  serverFor(ownerId: string): McpServer {
+  serverFor(ownerId: string, correlationId?: string): McpServer {
     const server = new McpServer(
       { name: 'bible-artisan', title: 'Bible Artisan', version: '1.0.0' },
       { instructions: INSTRUCTIONS },
@@ -95,7 +109,7 @@ export class ClaudeToolsService {
       {
         title: 'Read a study',
         description:
-          'Everything in one study: its nodes and links with their ids, notes, highlights and open drafts. Read it before you draft.',
+          'Everything in one study: its nodes and links with their ids, notes and highlights. Read it before you add to it.',
         inputSchema: {
           studyId,
           history: z
@@ -130,10 +144,10 @@ export class ClaudeToolsService {
     );
 
     server.registerTool(
-      'draft',
+      'add_to_study',
       {
-        title: 'Draft in a study',
-        description: `Draws passages, questions, thoughts and links from the conversation in the study, as drafts the user adds or dismisses. Send the points of one answer together. What the study or its drafts already hold is reported, not repeated. Link types: ${LINK_TYPES}. "answers" and "raises_question" must point to a question.`,
+        title: 'Add to a study',
+        description: `Adds passages, questions, thoughts and links from the conversation to the study, at once. Send the points of one answer together. What the study already holds is reported, not repeated. Link types: ${LINK_TYPES}. "answers" and "raises_question" must point to a question.`,
         inputSchema: {
           studyId,
           nodes: z
@@ -141,9 +155,9 @@ export class ClaudeToolsService {
               z.object({
                 key: z.string().min(1).max(60).describe('Your own short name for it, for links'),
                 type: z
-                  .enum(DRAFT_NODE_TYPES)
+                  .enum(CLAUDE_NODE_TYPES)
                   .describe('scripture for a passage. There is no type for a conclusion'),
-                text: userTextSchema({ max: MAX_DRAFT_TEXT_LENGTH }).describe(
+                text: userTextSchema({ max: MAX_TEXT_LENGTH }).describe(
                   'For scripture, only the reference, such as "Isaiah 6:9-10". Otherwise the question or thought in one or two sentences',
                 ),
                 reason: reason.describe('Why it belongs in the study, in a sentence'),
@@ -158,7 +172,7 @@ export class ClaudeToolsService {
                   .string()
                   .min(1)
                   .max(60)
-                  .describe('A key from this call, or the id of a node or an open draft'),
+                  .describe('A key from this call, or the id of a node'),
                 to: z.string().min(1).max(60).describe('The same'),
                 type: z.enum(EDGE_TYPES),
                 reason: reason.describe(
@@ -177,27 +191,9 @@ export class ClaudeToolsService {
         },
       },
       ({ studyId: id, nodes, links }) =>
-        this.answer('draft', () => this.drafts.record(ownerId, id, { nodes, links })),
-    );
-
-    server.registerTool(
-      'withdraw_drafts',
-      {
-        title: 'Take back drafts',
-        description:
-          'Removes drafts you got wrong, with the links that name them, if the user has not decided on them yet.',
-        inputSchema: { studyId, draftIds: z.array(z.uuid()).min(1).max(MAX_LINKS_PER_CALL) },
-        annotations: {
-          readOnlyHint: false,
-          destructiveHint: true,
-          idempotentHint: true,
-          openWorldHint: false,
-        },
-      },
-      ({ studyId: id, draftIds }) =>
-        this.answer('withdraw_drafts', async () => ({
-          withdrawn: await this.drafts.withdraw(ownerId, id, draftIds),
-        })),
+        this.answer('add_to_study', () =>
+          this.additions.add(ownerId, id, { nodes, links }, correlationId),
+        ),
     );
 
     return server;
@@ -227,14 +223,14 @@ export class ClaudeToolsService {
   private async readStudy(ownerId: string, id: string, history = false) {
     await this.readable(ownerId, id);
     const { data, exportedAt } = await this.exports.readStudy(ownerId, id);
-    const study = studyForClaude(data, await this.drafts.openDrafts(ownerId, data.study.id));
+    const study = studyForClaude(data);
     return history ? { ...study, record: renderStudyMarkdown(data, exportedAt) } : study;
   }
 
   private async readPassage(ownerId: string, id: string, reference: string) {
     const study = await this.readable(ownerId, id);
-    const resolved = await this.drafts.resolvePassage(
-      await this.drafts.editionOf(ownerId, study),
+    const resolved = await this.additions.resolvePassage(
+      await this.additions.editionOf(ownerId, study),
       reference,
     );
     if ('problem' in resolved) return resolved;

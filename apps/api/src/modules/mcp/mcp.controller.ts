@@ -3,6 +3,7 @@ import { All, Controller, Req, Res } from '@nestjs/common';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { CurrentUserId } from '../identity/current-user.decorator';
 import { ForClaude } from '../identity/public.decorator';
+import { correlationIdOf } from '../observability/correlation';
 import { ClaudeToolsService } from './claude-tools.service';
 
 /**
@@ -27,7 +28,7 @@ export class McpController {
       response.writeHead(405, { Allow: 'POST' }).end();
       return;
     }
-    const server = this.tools.serverFor(ownerId);
+    const server = this.tools.serverFor(ownerId, correlationIdOf(request));
     const transport = new StreamableHTTPServerTransport({
       sessionIdGenerator: undefined,
       enableJsonResponse: true,

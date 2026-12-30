@@ -4,6 +4,7 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { UNDO_COPY, UndoControls } from '@/components/graph/undo-controls';
 import { NODE_ADD_COPY } from '@/lib/add-node';
+import { nodeQueryKey } from '@/lib/nodes';
 import { libraryQueryKey, studyQueryKey } from '@/lib/studies';
 import { EDITION_ID, TRANSLATION } from '@/test/bible-fixtures';
 import { expectNoA11yViolations } from '@/test/axe';
@@ -861,6 +862,30 @@ describe('NodesSection', () => {
     const unsafe = await screen.findByRole('region', { name: 'Source' });
     expect(within(unsafe).getByText('javascript:alert(1)')).toBeTruthy();
     expect(within(unsafe).queryByRole('link')).toBeNull();
+  });
+
+  it('keeps an open edit and what is typed in it when a refresh in the background fails', async () => {
+    reply(`GET ${NODES}`, jsonResponse(200, { items: [summary()] }));
+    reply(
+      `GET ${NODE}`,
+      jsonResponse(200, { type: 'thought', ...common(), text: 'T', derivedFromNote: null }),
+      new Error('offline'),
+    );
+    const { queryClient } = renderSection();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Thought · You Maybe a second witness' }),
+    );
+    const region = await screen.findByRole('region', { name: 'Thought' });
+    fireEvent.click(within(region).getByRole('button', { name: 'Edit' }));
+    // Looked up on the page each time: a form taken off it would still hold its text.
+    const text = () => screen.getByLabelText<HTMLTextAreaElement>('Text');
+    fireEvent.change(text(), { target: { value: 'Half written' } });
+    const detail = nodeQueryKey(STUDY_ID, NODE_ID);
+    await act(() => queryClient.invalidateQueries({ queryKey: detail, exact: true }));
+    expect(queryClient.getQueryState(detail)?.status).toBe('error');
+    // The query tells the page in a task of its own.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+    expect(text().value).toBe('Half written');
   });
 
   it('edits an observation: Saved only after the 200, then focus returns to Edit', async () => {

@@ -8,8 +8,8 @@ import { McpController } from './mcp.controller';
 
 /**
  * Where the user's own Claude reaches their studies (ADR 0003), over MCP. Owns no table: it reads
- * through the other contexts' services, and the only thing it writes is drafts (`ai_suggestion`),
- * which the user adds or dismisses in the app.
+ * through the other contexts' services, and adds nodes and links through the AI module's
+ * `ClaudeAdditionsService`.
  */
 @Module({
   imports: [StudyModule, BibleContentModule, ExportsModule, AiModule],

@@ -98,7 +98,7 @@ export function renderStudyMarkdown(data: StudyExport, exportedAt: string): stri
         node.conclusionStatus ? `status: ${words(node.conclusionStatus)}` : null,
         node.observationKind ? `kind: ${words(node.observationKind)}` : null,
         node.establishedAt ? 'established by me' : null,
-        node.origin === 'ai' ? 'origin: AI suggestion accepted by me' : null,
+        node.origin === 'ai' ? 'origin: AI' : null,
         node.deletedAt ? 'deleted' : null,
       ].filter(Boolean);
       out.push(`### ${nodeLabel(node)}${status.length > 0 ? ` (${status.join('; ')})` : ''}`, '');
@@ -126,8 +126,7 @@ export function renderStudyMarkdown(data: StudyExport, exportedAt: string): stri
           const other = nodes.get(outgoing ? edge.targetNodeId : edge.sourceNodeId);
           const arrow = outgoing ? `${words(edge.type)} →` : `← ${words(edge.type)}`;
           const note = edge.note ? ` — ${inline(edge.note)}` : '';
-          // AI origin and the user's adoption stay distinct in the export (FR-AI-013).
-          const origin = edge.origin === 'ai' ? ' (origin: AI suggestion; adopted by me)' : '';
+          const origin = edge.origin === 'ai' ? ' (origin: AI)' : '';
           out.push(`- ${arrow} ${nodeLabel(other)}${origin}${note}`);
         }
         out.push('');

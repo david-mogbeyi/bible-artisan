@@ -134,7 +134,7 @@ describe('buildOpenApiDocument', () => {
         ),
       },
       '/me/claude': {
-        get: account(['read and draft'], {
+        get: account(['read and add to'], {
           200: { description: 'The connection', content: json('ClaudeConnection') },
         }),
         post: account(['shown this once', 'only its hash'], {

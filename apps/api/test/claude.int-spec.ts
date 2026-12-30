@@ -2,29 +2,26 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
-import type {
-  AcceptDraftsResponse,
-  ConnectClaudeResponse,
-  CreateStudyResponse,
-  DraftLink,
-  DraftListResponse,
-  DraftNode,
-} from '@bible-artisan/contracts';
+import type { ConnectClaudeResponse, CreateStudyResponse } from '@bible-artisan/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import request, { type Response } from 'supertest';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { DATABASE } from '../src/database/database.module';
 import type { Database } from '../src/database/database';
+import { AiSuggestion } from '../src/database/models/ai-suggestion.model';
 import { StudyEdge } from '../src/database/models/study-edge.model';
 import { StudyEvent } from '../src/database/models/study-event.model';
 import { StudyNode } from '../src/database/models/study-node.model';
 import { Study } from '../src/database/models/study.model';
 import { User } from '../src/database/models/user.model';
-import type { DraftReport } from '../src/modules/ai/chat-drafts.service';
+import {
+  type AdditionReport,
+  ClaudeAdditionsService,
+} from '../src/modules/ai/claude-additions.service';
 import { SessionService } from '../src/modules/identity/session.service';
 import { createTestApp } from './app';
-import { envelope, NOT_FOUND, UNAUTHENTICATED } from './support/envelopes';
+import { UNAUTHENTICATED } from './support/envelopes';
 
 interface Owner {
   id: string;
@@ -34,9 +31,8 @@ interface Owner {
 const anyId: unknown = expect.stringMatching(/^[0-9a-f]{8}-/);
 const anyTime: unknown = expect.stringMatching(/^\d{4}-\d{2}-\d{2}T/);
 
-const draftsPath = (studyId: string): string => `/v1/studies/${studyId}/ai/drafts`;
-const acceptPath = (studyId: string): string => `/v1/studies/${studyId}/ai/drafts/accept`;
-const dismissPath = (studyId: string): string => `/v1/studies/${studyId}/ai/drafts/dismiss`;
+const REMOVED =
+  'The user removed or replaced this before. Do not add it again. read_study shows what is there now.';
 
 /** The points of a real conversation: Moses' words, Isaiah's, and John's use of them. */
 const CONVERSATION = {
@@ -54,10 +50,10 @@ const CONVERSATION = {
 };
 
 /**
- * ADR 0003, through the real HTTP API and the official MCP client, as Claude connects: what the
- * chat draws stays outside the study until the user adds it with their own session.
+ * ADR 0003, through the real HTTP API and the official MCP client, as Claude connects: what comes
+ * out of the chat is in the study at once, and Claude can only ever add.
  */
-describe('drafts from a chat with Claude', () => {
+describe("the user's own Claude", () => {
   let app: INestApplication<Server>;
   let db: Database;
   const userIds: string[] = [];
@@ -121,11 +117,13 @@ describe('drafts from a chat with Claude', () => {
     const [content] = result.content as { type: string; text: string }[];
     return { failed: result.isError === true, text: content?.text ?? '' };
   }
-  async function draft(client: Client, studyId: string, batch: object): Promise<DraftReport> {
-    const { failed, text } = await use(client, 'draft', { studyId, ...batch });
-    expect(failed).toBe(false);
-    return JSON.parse(text) as DraftReport;
+  async function add(client: Client, studyId: string, batch: object): Promise<AdditionReport> {
+    const { failed, text } = await use(client, 'add_to_study', { studyId, ...batch });
+    expect([failed, text]).toStrictEqual([false, text]);
+    return JSON.parse(text) as AdditionReport;
   }
+  const statuses = (report: AdditionReport) =>
+    [...report.nodes, ...report.links].map((entry) => entry.status);
 
   async function newStudy(owner: Owner, question = 'Why could Israel not see?') {
     const res = await send(owner, 'post', '/v1/studies', { question });
@@ -133,18 +131,7 @@ describe('drafts from a chat with Claude', () => {
     const { studyId, questionNodeId } = res.body as CreateStudyResponse;
     return { studyId, question: questionNodeId ?? '' };
   }
-  async function openDrafts(owner: Owner, studyId: string) {
-    const { items } = (await send(owner, 'get', draftsPath(studyId))).body as DraftListResponse;
-    return {
-      items,
-      nodes: items.filter((item): item is DraftNode => item.kind === 'node'),
-      links: items.filter((item): item is DraftLink => item.kind === 'link'),
-    };
-  }
-  const decision = (drafts: { id: string; revision: number }[]) => ({
-    drafts: drafts.map(({ id, revision }) => ({ id, expectedRevision: revision })),
-  });
-  /** Everything a study holds that a draft must not touch. */
+  /** What a study holds, to tell whether anything was written. */
   async function studyState(studyId: string) {
     const study = await Study.findByPk(studyId, { rejectOnEmpty: true });
     return {
@@ -153,121 +140,115 @@ describe('drafts from a chat with Claude', () => {
       nodes: await StudyNode.count({ where: { studyId } }),
       edges: await StudyEdge.count({ where: { studyId } }),
       events: await StudyEvent.count({ where: { studyId } }),
+      suggestions: await AiSuggestion.count({ where: { studyId } }),
     };
   }
 
-  it('draws a conversation as drafts, changing nothing in the study, and adds the group the user accepts', async () => {
+  it('adds a conversation to the study at once, each node and link with its events, and repeats nothing', async () => {
     const owner = await signedInUser();
     const { studyId } = await newStudy(owner);
     const claude = await claudeWith(await connect(owner));
     const before = await studyState(studyId);
 
-    const { studies } = JSON.parse((await use(claude, 'list_studies')).text) as {
-      studies: { id: string }[];
-    };
-    expect(studies.map((study) => study.id)).toStrictEqual([studyId]);
-    const report = await draft(claude, studyId, CONVERSATION);
-    expect([...report.nodes, ...report.links].map((entry) => entry.status)).toStrictEqual(
-      Array(7).fill('drafted'),
-    );
-    expect(await studyState(studyId)).toStrictEqual(before);
-
-    const { items, nodes, links } = await openDrafts(owner, studyId);
-    const idOf = new Map(nodes.map((node) => [node.label, node.id]));
-    expect(nodes.map((node) => [node.type, node.label])).toStrictEqual([
-      ['scripture', 'Deuteronomy 29:4'],
-      ['scripture', 'Isaiah 6:9–10'],
-      ['scripture', 'John 12:37–40'],
-      ['question', 'Is Moses blaming God?'],
+    const { tools } = await claude.listTools();
+    expect(tools.map((tool) => tool.name)).toStrictEqual([
+      'list_studies',
+      'read_study',
+      'read_passage',
+      'add_to_study',
     ]);
-    expect(links[1]).toStrictEqual({
-      id: anyId,
-      kind: 'link',
-      revision: 1,
-      type: 'quotation',
-      source: { kind: 'draft', id: idOf.get('John 12:37–40') },
-      target: { kind: 'draft', id: idOf.get('Isaiah 6:9–10') },
-      reason: 'John 12:40 quotes Isaiah 6:10',
-      createdAt: anyTime,
-    });
+    const report = await add(claude, studyId, CONVERSATION);
+    expect(statuses(report)).toStrictEqual(Array(7).fill('added'));
 
-    const key = randomUUID();
-    const accepted = await send(owner, 'post', acceptPath(studyId), decision(items), key);
-    expect(accepted.status).toBe(200);
-    const body = accepted.body as AcceptDraftsResponse;
-    expect(body.accepted.map((one) => one.outcome)).toStrictEqual(Array(7).fill('created'));
+    const nodes = await StudyNode.findAll({
+      where: { id: report.nodes.map((node) => ('nodeId' in node ? node.nodeId : '')) },
+    });
+    const byId = new Map(nodes.map((node) => [node.id, node]));
+    expect(
+      report.nodes.map((entry) => {
+        const node = byId.get('nodeId' in entry ? entry.nodeId : '');
+        return [node?.type, node?.origin, node?.title, node?.questionStatus];
+      }),
+    ).toStrictEqual([
+      ['scripture', 'scripture', null, null],
+      ['scripture', 'scripture', null, null],
+      ['scripture', 'scripture', null, null],
+      ['question', 'ai', 'Is Moses blaming God?', 'open'],
+    ]);
     const edges = await StudyEdge.findAll({ where: { studyId }, order: [['createdAt', 'ASC']] });
-    expect(edges.map((edge) => [edge.type, edge.origin, edge.note])).toStrictEqual([
+    expect(edges.map((edge) => [edge.type, edge.origin, edge.note]).sort()).toStrictEqual([
       ['parallels', 'ai', 'Heart, eyes and ears in both'],
       ['quotation', 'ai', 'John 12:40 quotes Isaiah 6:10'],
       ['raises_question', 'ai', 'The LORD has not given it'],
     ]);
     const after = await studyState(studyId);
-    // Seven created events, and one acceptance beside each.
+    // One created event for each, and beside it the one that says it came from Claude.
     expect(after).toStrictEqual({
-      ...after,
+      revision: before.revision,
+      contentRevision: before.contentRevision + 1,
       nodes: before.nodes + 4,
       edges: 3,
       events: before.events + 14,
+      suggestions: 7,
     });
-    expect((await openDrafts(owner, studyId)).items).toStrictEqual([]);
-
-    // The same request again, and the same decision under a new key: nothing is added twice.
-    expect(answer(await send(owner, 'post', acceptPath(studyId), decision(items), key))).toEqual([
-      200,
-      body,
-    ]);
-    const again = await send(owner, 'post', acceptPath(studyId), decision(items), randomUUID());
-    expect((again.body as AcceptDraftsResponse).accepted.map((one) => one.outcome)).toStrictEqual(
-      Array(7).fill('existing'),
+    const said = await send(owner, 'get', `/v1/studies/${studyId}/events?limit=50`);
+    const texts = (said.body as { items: { displayText: string }[] }).items.map(
+      (item) => item.displayText,
     );
+    expect(texts.filter((text) => text.endsWith('from a chat with Claude'))).toHaveLength(7);
+
+    // Claude repeating itself finds it all there, and writes nothing.
+    const repeated = await add(claude, studyId, CONVERSATION);
+    expect(statuses(repeated)).toStrictEqual(Array(7).fill('already_in_study'));
     expect(await studyState(studyId)).toStrictEqual(after);
-
-    // Claude repeating itself finds it all there.
-    const repeated = await draft(claude, studyId, CONVERSATION);
-    expect([...repeated.nodes, ...repeated.links].map((entry) => entry.status)).toStrictEqual(
-      Array(7).fill('already_in_study'),
-    );
   });
 
-  it('links to nodes of the study and to drafts by id, and follows a drafted node once it is added', async () => {
+  it('links to nodes of the study by id, and adds each passage and link once however it is written', async () => {
     const owner = await signedInUser();
     const { studyId, question } = await newStudy(owner);
     const claude = await claudeWith(await connect(owner));
-    await draft(claude, studyId, {
-      nodes: [{ key: 't', type: 'thought', text: 'Sight is a gift.', reason: 'So far' }],
-      links: [{ from: 't', to: question, type: 'answers', reason: 'A first answer' }],
+    const first = await add(claude, studyId, {
+      nodes: [
+        { key: 't', type: 'thought', text: 'Sight is a gift.', reason: 'So far' },
+        { key: 'a', type: 'scripture', text: 'Isaiah 6:9', reason: 'The passage' },
+        { key: 'b', type: 'scripture', text: 'Isa 6:9', reason: 'The same passage' },
+        { key: 'a', type: 'thought', text: 'Another', reason: 'A key used twice' },
+      ],
+      links: [
+        { from: 't', to: question, type: 'answers', reason: 'A first answer' },
+        { from: 't', to: 'a', type: 'related_to', reason: 'One way' },
+        { from: 'b', to: 't', type: 'related_to', reason: 'And the other' },
+      ],
     });
-    const first = await openDrafts(owner, studyId);
-    const [thought] = first.nodes;
-    const [link] = first.links;
-    expect(link?.target).toStrictEqual({ kind: 'node', id: question });
-
-    // The link alone has nothing to start from.
-    expect(
-      answer(await send(owner, 'post', acceptPath(studyId), decision([link as DraftLink]))),
-    ).toStrictEqual([
-      422,
-      envelope({
-        code: 'AI_DRAFT_NEEDS_NODE',
-        message: 'Add the drafted nodes this link joins first',
-      }),
-    ]);
-    const added = await send(owner, 'post', acceptPath(studyId), decision([thought as DraftNode]));
-    const nodeId = (added.body as AcceptDraftsResponse).accepted[0]?.nodeId;
-    expect((await openDrafts(owner, studyId)).links.map((one) => one.source)).toStrictEqual([
-      { kind: 'node', id: nodeId },
-    ]);
-    expect(
-      (await send(owner, 'post', acceptPath(studyId), decision([link as DraftLink]))).status,
-    ).toBe(200);
+    const [thought, passage] = first.nodes.map((node) => ('nodeId' in node ? node.nodeId : ''));
+    expect(first).toStrictEqual({
+      nodes: [
+        { key: 't', status: 'added', nodeId: anyId },
+        { key: 'a', status: 'added', nodeId: anyId },
+        { key: 'b', status: 'already_in_study', nodeId: passage },
+        {
+          key: 'a',
+          status: 'not_added',
+          problem: 'Another node in this call has the same key.',
+        },
+      ],
+      links: [
+        { from: 't', to: question, status: 'added' },
+        { from: 't', to: 'a', status: 'added' },
+        { from: 'b', to: 't', status: 'already_in_study' },
+      ],
+    });
+    const later = await add(claude, studyId, {
+      links: [{ from: passage, to: thought, type: 'supports', reason: 'By id' }],
+    });
+    expect(statuses(later)).toStrictEqual(['added']);
   });
 
-  it('never drafts a passage that does not exist, a link that cannot hold, or what the user dismissed', async () => {
+  it('never adds a passage that does not exist, a link that cannot hold, a conclusion, or what the user removed', async () => {
     const owner = await signedInUser();
     const { studyId, question } = await newStudy(owner);
     const claude = await claudeWith(await connect(owner));
-    const report = await draft(claude, studyId, {
+    const batch = {
       nodes: [
         { key: 'none', type: 'scripture', text: 'Isaiah 6:99', reason: 'No such verse' },
         { key: 'isa', type: 'scripture', text: 'Isaiah 6:9', reason: 'There' },
@@ -278,146 +259,165 @@ describe('drafts from a chat with Claude', () => {
         { from: 't', to: 'isa', type: 'answers', reason: 'Not a question' },
         { from: 'isa', to: question, type: 'raises_question', reason: 'Holds' },
       ],
-    });
+    };
+    const report = await add(claude, studyId, batch);
     expect(report).toStrictEqual({
       nodes: [
         {
           key: 'none',
-          status: 'not_drafted',
+          status: 'not_added',
           problem: 'That passage does not exist in the translation of this study.',
         },
-        { key: 'isa', status: 'drafted', draftId: anyId },
-        { key: 't', status: 'drafted', draftId: anyId },
+        { key: 'isa', status: 'added', nodeId: anyId },
+        { key: 't', status: 'added', nodeId: anyId },
       ],
       links: [
         {
           from: 'none',
           to: 'isa',
-          status: 'not_drafted',
-          problem:
-            '"none" is not a key drafted in this call, a node of the study or an open draft.',
+          status: 'not_added',
+          problem: '"none" is not a key added in this call or a node of the study.',
         },
         {
           from: 't',
           to: 'isa',
-          status: 'not_drafted',
+          status: 'not_added',
           problem: '"answers" has to point to a question.',
         },
-        { from: 'isa', to: question, status: 'drafted', draftId: anyId },
+        { from: 'isa', to: question, status: 'added' },
       ],
     });
-
-    // Dismissing the passage takes its link along.
-    const { nodes } = await openDrafts(owner, studyId);
-    const [passage] = nodes;
-    const dismissed = await send(
-      owner,
-      'post',
-      dismissPath(studyId),
-      decision([passage as DraftNode]),
-    );
-    expect(answer(dismissed)).toStrictEqual([
-      200,
-      { dismissed: [passage?.id], lastEventSequence: expect.any(String) },
-    ]);
-    expect((await openDrafts(owner, studyId)).items.map((item) => item.id)).toStrictEqual([
-      nodes[1]?.id,
-    ]);
-    const again = await draft(claude, studyId, {
-      nodes: [{ key: 'isa', type: 'scripture', text: 'Isa 6:9', reason: 'Again' }],
+    const conclusion = await use(claude, 'add_to_study', {
+      studyId,
+      nodes: [{ key: 'c', type: 'conclusion', text: 'So it is.', reason: 'Not Claude’s to say' }],
     });
-    expect(again.nodes).toStrictEqual([
+    expect(conclusion.failed).toBe(true);
+
+    // The user takes the link out, then the thought: neither comes back.
+    const edge = await StudyEdge.findOne({ where: { studyId }, rejectOnEmpty: true });
+    const [, , thought] = report.nodes.map((node) => ('nodeId' in node ? node.nodeId : ''));
+    for (const path of [`edges/${edge.id}`, `nodes/${thought}`]) {
+      const removed = await send(owner, 'delete', `/v1/studies/${studyId}/${path}`, {
+        expectedRevision: 1,
+      });
+      expect(removed.status).toBe(200);
+    }
+    const before = await studyState(studyId);
+    const again = await add(claude, studyId, batch);
+    expect(statuses(again)).toStrictEqual([
+      'not_added',
+      'already_in_study',
+      'not_added',
+      'not_added',
+      'not_added',
+      'not_added',
+    ]);
+    expect([again.nodes[2], again.links[2]]).toStrictEqual([
       {
-        key: 'isa',
-        status: 'not_drafted',
-        problem: 'The user dismissed this before. Do not draft it again.',
+        key: 't',
+        status: 'not_added',
+        problem: REMOVED,
+      },
+      {
+        from: 'isa',
+        to: question,
+        status: 'not_added',
+        problem: REMOVED,
       },
     ]);
+    expect(await studyState(studyId)).toStrictEqual(before);
+  });
 
-    // Claude takes back its own draft; the user can no longer add it.
-    const [thought] = nodes.slice(1);
-    await use(claude, 'withdraw_drafts', { studyId, draftIds: [thought?.id] });
-    expect((await openDrafts(owner, studyId)).items).toStrictEqual([]);
-    expect(
-      answer(await send(owner, 'post', acceptPath(studyId), decision([thought as DraftNode]))),
-    ).toStrictEqual([
-      422,
-      envelope({
-        code: 'AI_SUGGESTION_NOT_PROPOSED',
-        message: 'This suggestion is no longer open',
-      }),
+  it('keeps out a link the user removed or dismissed when Claude still drafted, whose ends were drafts', async () => {
+    const owner = await signedInUser();
+    const { studyId } = await newStudy(owner);
+    const claude = await claudeWith(await connect(owner));
+    const [deut, isa] = CONVERSATION.nodes;
+    const { nodes } = await add(claude, studyId, { nodes: [deut, isa] });
+    const rows = await AiSuggestion.findAll({
+      where: { studyId },
+      order: [['createdAt', 'ASC']],
+    });
+    const rowOf = (index: number) => {
+      const entry = nodes[index];
+      const nodeId = entry && 'nodeId' in entry ? entry.nodeId : '';
+      return rows.find((row) => row.acceptedNodeId === nodeId)?.id ?? null;
+    };
+    await AiSuggestion.create({
+      ownerId: owner.id,
+      studyId,
+      jobId: null,
+      capability: 'chat_links',
+      status: 'rejected',
+      decidedAt: new Date(),
+      decidedBy: owner.id,
+      edgeType: 'parallels',
+      sourceSuggestionId: rowOf(0),
+      targetSuggestionId: rowOf(1),
+      proposalJson: { rationale: 'As drafted', evidence: [] },
+      signature: 'signed-by-its-drafts',
+      basisContentRevision: 1,
+      dependencyVersions: {},
+      modelId: 'claude-chat',
+      promptVersion: 'chat-drafts-1',
+    });
+    const again = await add(claude, studyId, {
+      nodes: [deut, isa],
+      links: [{ from: 'isa', to: 'deut', type: 'parallels', reason: 'The other way round' }],
+    });
+    expect(again.links).toStrictEqual([
+      { from: 'isa', to: 'deut', status: 'not_added', problem: REMOVED },
     ]);
   });
 
-  it('needs the revision of every draft it decides on: 428 without one, 409 on a stale one, adding none of the group', async () => {
+  it('adds all of a batch or none of it, and nothing to a study that is archived', async () => {
     const owner = await signedInUser();
     const { studyId } = await newStudy(owner);
-    await draft(await claudeWith(await connect(owner)), studyId, CONVERSATION);
-    const { items } = await openDrafts(owner, studyId);
+    const claude = await claudeWith(await connect(owner));
     const before = await studyState(studyId);
-    for (const path of [acceptPath(studyId), dismissPath(studyId)]) {
-      const missing = await send(owner, 'post', path, { drafts: [{ id: items[0]?.id }] });
-      expect([missing.status, (missing.body as { code: string }).code]).toStrictEqual([
-        428,
-        'REVISION_MISSING',
-      ]);
-      const stale = await send(owner, 'post', path, {
-        drafts: items.map(({ id }, index) => ({ id, expectedRevision: index === 0 ? 9 : 1 })),
-      });
-      expect([
-        stale.status,
-        (stale.body as { currentRevision: number }).currentRevision,
-      ]).toStrictEqual([409, 1]);
-    }
+    // The first link fails, after every node of the batch was written.
+    const additions: unknown = app.get(ClaudeAdditionsService);
+    const link = vi
+      .spyOn(additions as { addLink: () => Promise<void> }, 'addLink')
+      .mockRejectedValueOnce(new Error('the database went away'));
+    expect(await use(claude, 'add_to_study', { studyId, ...CONVERSATION })).toStrictEqual({
+      failed: true,
+      text: 'That did not work. Try again in a moment.',
+    });
+    expect(link).toHaveBeenCalledOnce();
+    link.mockRestore();
     expect(await studyState(studyId)).toStrictEqual(before);
-    expect((await openDrafts(owner, studyId)).items).toStrictEqual(items);
-  });
 
-  it('gives another user the same neutral 404 on a study and its drafts as an absent or malformed id, writing nothing', async () => {
-    const [alice, bob] = [await signedInUser(), await signedInUser()];
-    const { studyId } = await newStudy(alice);
-    const own = await newStudy(bob);
-    await draft(await claudeWith(await connect(alice)), studyId, CONVERSATION);
-    const { items } = await openDrafts(alice, studyId);
-    const before = await studyState(studyId);
-    for (const id of [studyId, randomUUID(), 'nope']) {
-      expect(answer(await send(bob, 'get', draftsPath(id)))).toStrictEqual([404, NOT_FOUND]);
-      for (const path of [acceptPath(id), dismissPath(id)]) {
-        expect(answer(await send(bob, 'post', path, decision(items)))).toStrictEqual([
-          404,
-          NOT_FOUND,
-        ]);
-      }
-    }
-    // Her drafts under his own study.
-    for (const path of [acceptPath(own.studyId), dismissPath(own.studyId)]) {
-      expect(answer(await send(bob, 'post', path, decision(items)))).toStrictEqual([
-        404,
-        NOT_FOUND,
-      ]);
-    }
-    expect(await studyState(studyId)).toStrictEqual(before);
-    expect((await openDrafts(alice, studyId)).items).toStrictEqual(items);
+    const archived = await send(owner, 'post', `/v1/studies/${studyId}/archive`, {
+      expectedRevision: before.revision,
+    });
+    expect(archived.status).toBe(200);
+    const closed = await studyState(studyId);
+    expect(await use(claude, 'add_to_study', { studyId, ...CONVERSATION })).toStrictEqual({
+      failed: true,
+      text: 'This study is archived or in the trash. It can be read but not added to.',
+    });
+    expect(await studyState(studyId)).toStrictEqual(closed);
   });
 
   it("POST /v1/mcp reaches only the studies of the key's own account, and a key opens no other route", async () => {
     const [alice, bob] = [await signedInUser(), await signedInUser()];
     const { studyId } = await newStudy(alice);
+    const before = await studyState(studyId);
     const key = await connect(bob);
     const claude = await claudeWith(key);
     expect(JSON.parse((await use(claude, 'list_studies')).text)).toStrictEqual({ studies: [] });
     for (const [tool, args] of [
       ['read_study', {}],
       ['read_passage', { reference: 'John 1:1' }],
-      ['draft', CONVERSATION],
-      ['withdraw_drafts', { draftIds: [randomUUID()] }],
+      ['add_to_study', CONVERSATION],
     ] as const) {
       expect(await use(claude, tool, { studyId, ...args })).toStrictEqual({
         failed: true,
         text: 'There is no such study. Call list_studies.',
       });
     }
-    expect((await openDrafts(alice, studyId)).items).toStrictEqual([]);
+    expect(await studyState(studyId)).toStrictEqual(before);
 
     const http = request(app.getHttpServer());
     const withKey = await http.get('/v1/studies').set('Authorization', `Bearer ${key}`);
@@ -481,11 +481,11 @@ describe('drafts from a chat with Claude', () => {
     for (const [tool, args] of [
       ['read_study', {}],
       ['read_passage', { reference: 'John 11:35' }],
-      ['draft', CONVERSATION],
+      ['add_to_study', CONVERSATION],
     ] as const) {
       expect(await use(claude, tool, { studyId, ...args })).toStrictEqual({
         failed: true,
-        text: 'The user turned AI off for this study, so you cannot read it or draft in it.',
+        text: 'The user turned AI off for this study, so you cannot read it or add to it.',
       });
     }
   });
