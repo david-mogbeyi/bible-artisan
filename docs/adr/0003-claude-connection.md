@@ -13,8 +13,8 @@ A user talks a passage through in Claude and wants the study graph to draw itsel
 2. **Claude adds directly.** A call to `add_to_study` is one study mutation: every node and link in
    it with its StudyEvents, or none. Nobody approves each one first. Claude can only add. It has no
    tool that changes or removes anything, so there is no revision to expect, and what the study
-   already holds is reported and not repeated, so a retry adds nothing. What the user removes stays
-   out: Claude is told so if it tries again.
+   already holds is reported and not repeated, so a retry adds nothing. What Claude added and
+   the user removed stays out: Claude is told so if it tries again.
 3. **No conclusions.** Claude can add passages, questions, thoughts and links; only the user
    concludes. A passage must resolve to one range of the study's own translation; it is never moved
    to a nearby verse.
@@ -39,7 +39,11 @@ Until 2026-12-30 Claude drafted: what it drew was a suggestion, dashed and label
 that the user added or dismissed. The owner used it on a real study and asked for the step to go. The
 cost is that a poor addition is in the study until it is deleted. Links from that time may name an
 `ai_suggestion` at their ends (`source_suggestion_id`, `target_suggestion_id`); nothing writes those
-columns any more.
+columns any more. A draft still open then stays `proposed` and is shown nowhere.
+
+The label went with it: an AI origin reads "From AI", or "Origin: AI" on a link and in an export,
+and no longer adds that the user adopted it (PRD FR-AI-013), which is not true of what Claude adds.
+The Study Thread still records each suggestion the user accepted.
 
 ## Data terms
 
