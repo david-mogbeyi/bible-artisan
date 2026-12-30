@@ -21,6 +21,10 @@ export const LESSON_COPY = {
   none: "No step is in the lesson, so readers get the full journey, and an introduction or closing words won't be published. Choose Lesson for a step above to start one.",
 } as const;
 
+/** Two steps of one conclusion can say the same, so a control names its step's number too. */
+const called = ({ step, number }: Pick<LessonStep, 'step' | 'number'>) =>
+  `step ${number}, ${step.label}`;
+
 type Update = (change: (draft: PublicationDraft) => PublicationDraft) => void;
 type Side = 'before' | 'after';
 
@@ -41,7 +45,21 @@ export function PublishLesson({ draft, onChange }: { draft: PublicationDraft; on
 
   const move = (entry: LessonStep, index: number) => {
     onChange((now) => moveTo(now, entry.step.id, index));
-    setSaid(`${entry.step.label}: now ${index + 1} of ${lesson.length} in the lesson.`);
+    const then = moveTo(draft, entry.step.id, index);
+    const inLesson = lessonOf(then);
+    // The warning can appear on another row than the one moved, so it is said here too.
+    const warned = [...outOfOrder(then)].flatMap(([stepId, cameFirst]) => {
+      const number = inLesson.find(({ step }) => step.id === stepId)?.number;
+      return warnings.get(stepId) === cameFirst
+        ? []
+        : [`Step ${number} is linked to step ${cameFirst}, which came first in your study.`];
+    });
+    setSaid(
+      [
+        `Step ${entry.number}, ${entry.step.label}: now ${index + 1} of ${lesson.length} in the lesson.`,
+        ...warned,
+      ].join(' '),
+    );
   };
   const drop = () => {
     const from = lesson.findIndex(({ step }) => step.id === dragged);
@@ -235,7 +253,7 @@ function LessonRow({
                 <button
                   key={by}
                   type="button"
-                  aria-label={`${words}: ${step.label}`}
+                  aria-label={`${words}: ${called({ step, number })}`}
                   title={words}
                   // Not disabled at the ends: the keyboard keeps its place.
                   aria-disabled={atEnd ? true : undefined}
@@ -257,7 +275,7 @@ function LessonRow({
         )}
         <div className="flex flex-col gap-1">
           <label htmlFor={`${id}-why`} className="text-[13px] text-muted">
-            Why this matters (optional)<span className="sr-only">: {step.label}</span>
+            Why this matters (optional)<span className="sr-only">: {called({ step, number })}</span>
           </label>
           <textarea
             id={`${id}-why`}

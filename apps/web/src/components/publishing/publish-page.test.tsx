@@ -442,10 +442,12 @@ describe('the lesson on the publish screen', () => {
   it('says an introduction goes nowhere without a lesson, and starts one with its first step', async () => {
     const { container } = await open();
     expect(screen.getByText(LESSON_COPY.none)).toBeTruthy();
+    expect(screen.getByText(STEPS_COPY.noLesson)).toBeTruthy();
     expect(screen.queryByRole('list', { name: 'Lesson steps' })).toBeNull();
     choose(/^Step 4/, 'Lesson');
     choose(/^Step 1/, 'Lesson');
     expect(screen.queryByText(LESSON_COPY.none)).toBeNull();
+    expect(screen.getByText(STEPS_COPY.settings)).toBeTruthy();
     expect(screen.getByText('Lesson 2 · Journey only 2 · Private 0')).toBeTruthy();
     // In the study's order, whichever was chosen first.
     expect(lessonRows()).toStrictEqual(['1', '4']);
@@ -455,8 +457,8 @@ describe('the lesson on the publish screen', () => {
   it('sends the lesson in its order with its words', async () => {
     await open();
     for (const name of [/^Step 1/, /^Step 2/, /^Step 3/]) choose(name, 'Lesson');
-    press('Move up: A guide');
-    type(/^Why this matters .*: A guide$/, 'Start from the end.');
+    press('Move up: step 3, A guide');
+    type(/^Why this matters .*: step 3, A guide$/, 'Start from the end.');
     type('Introduction (optional)', 'Where this goes.');
     type('Closing words (optional)', 'What to take away.');
     press('Save');
@@ -476,12 +478,13 @@ describe('the lesson on the publish screen', () => {
   it('moves a step with buttons that keep the keyboard, say where it went and stop at the ends', async () => {
     await open();
     for (const name of [/^Step 1/, /^Step 2/, /^Step 3/]) choose(name, 'Lesson');
-    const down = () => screen.getByRole('button', { name: 'Move down: What is conscience?' });
+    const down = () =>
+      screen.getByRole('button', { name: 'Move down: step 1, What is conscience?' });
     down().focus();
     fireEvent.click(down());
     expect(lessonRows()).toStrictEqual(['2', '1', '3']);
     expect(document.activeElement).toBe(down());
-    expect(screen.getByText('What is conscience?: now 2 of 3 in the lesson.')).toBeTruthy();
+    expect(screen.getByText('Step 1, What is conscience?: now 2 of 3 in the lesson.')).toBeTruthy();
     fireEvent.click(down());
     expect(lessonRows()).toStrictEqual(['2', '3', '1']);
     expect(down().getAttribute('aria-disabled')).toBe('true');
@@ -522,8 +525,12 @@ describe('the lesson on the publish screen', () => {
     choose(/^Step 1/, 'Lesson');
     choose(/^Step 2/, 'Lesson');
     expect(textOf(document.body)).not.toContain('which came first in your study');
-    press('Move up: A commentary');
+    press('Move down: step 1, What is conscience?');
     expect(screen.getByText('Linked to step 1, which came first in your study.')).toBeTruthy();
+    // It shows on the other row, so a screen reader is told where.
+    expect(
+      screen.getByText(/Step 2 is linked to step 1, which came first in your study\.$/),
+    ).toBeTruthy();
     await openPreview();
     expect(sent[0]?.body['lesson']).toStrictEqual([
       { stepId: STEP_S, why: '' },
