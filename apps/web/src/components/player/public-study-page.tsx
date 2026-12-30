@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { ProblemAlert, type ProblemCopy } from '@/components/bible/problem-alert';
 import { classifyError } from '@/lib/api-errors';
 import { fetchPublishedStudy, publishedStudyQueryKey } from '@/lib/published-study';
-import { type PublishedViewName, stepAt, viewAt, views } from '@/lib/published-view';
+import { type PublishedViewName, stepAt, viewAt } from '@/lib/published-view';
 import { PublishedPlayer } from './published-player';
 
 const LOAD_COPY: ProblemCopy = {
@@ -73,15 +73,12 @@ function Reader({ study }: { study: PublishedStudy }) {
 
   // The address says where the reader is, so one step can be sent to someone. It replaces the last
   // one: the browser's Back leaves the study, as from any page.
-  const move = useCallback(
-    (view: PublishedViewName, step: number) => {
-      setAt({ view, step });
-      const query = new URLSearchParams({ step: String(step + 1) });
-      if (views(study).length > 1) query.set('view', view);
-      window.history.replaceState(null, '', `${window.location.pathname}?${query.toString()}`);
-    },
-    [study],
-  );
+  const move = useCallback((view: PublishedViewName, step: number) => {
+    setAt({ view, step });
+    // The view is named even when there is only one: the author can add a lesson under this link.
+    const query = new URLSearchParams({ step: String(step + 1), view });
+    window.history.replaceState(null, '', `${window.location.pathname}?${query.toString()}`);
+  }, []);
 
   return (
     <main>
