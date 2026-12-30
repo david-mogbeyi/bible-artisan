@@ -116,7 +116,7 @@ export function DraftTray({
                         <p className="text-muted">{draft.reason}</p>
                         {along.length > 0 ? (
                           <p className="text-muted">
-                            Add also adds {along.map(labelOf).join(' and ')}.
+                            This also adds {along.map(labelOf).join(' and ')}
                           </p>
                         ) : null}
                       </div>
@@ -140,4 +140,4 @@ export function DraftTray({
   );
 }
 
-const labelOf = (draft: Draft) => (draft.kind === 'node' ? draft.label : '');
+const labelOf = (draft: Draft) => (draft.kind === 'node' ? `“${draft.label}”` : '');

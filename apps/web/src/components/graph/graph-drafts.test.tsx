@@ -164,7 +164,7 @@ it('draws what Claude suggests apart from the study, and adds or dismisses only 
   expect(within(tray()).getAllByRole('listitem').map(textOf)).toStrictEqual([
     'Scripture: Isaiah 6:9–10The same unseeing eyes.AddDismiss',
     'Question: Is Moses blaming God?You asked this.AddDismiss',
-    expect.stringMatching(/Isaiah 6:9–10Both speak.*Add also adds Isaiah 6:9–10\.AddDismiss$/),
+    expect.stringMatching(/Isaiah 6:9–10Both speak.*This also adds “Isaiah 6:9–10”AddDismiss$/),
     expect.stringMatching(/Is Moses blaming God\?The verse.*AddDismiss$/),
   ]);
   await expectNoA11yViolations(container);

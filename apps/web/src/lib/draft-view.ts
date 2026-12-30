@@ -83,6 +83,9 @@ export function draftScene(
   };
 }
 
+/** A drafted node is as tall as any, and its buttons under it. */
+const DRAFT_HEIGHT = NODE_HEIGHT + 45;
+
 const samePlace = (a: XY, b: XY) => Math.abs(a.x - b.x) < GRID_X && Math.abs(a.y - b.y) < GRID_Y;
 
 /**
@@ -131,7 +134,7 @@ export function toDraftNodes(scene: DraftScene, places: Positions): DraftFlowNod
       connectable: false,
       deletable: false,
       width: NODE_WIDTH,
-      height: NODE_HEIGHT,
+      height: DRAFT_HEIGHT,
       // In front of the study's own nodes where the two overlap: there is something to decide.
       zIndex: 150_000 - Math.round(position.y / GRID_Y),
     };

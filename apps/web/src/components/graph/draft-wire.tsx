@@ -13,8 +13,8 @@ import type { DraftFlowEdge } from '@/lib/draft-view';
 import { baseOf, wire } from '@/lib/scene';
 import { DraftButtons } from './draft-node';
 
-const compactSelector = (state: { transform: [number, number, number] }) =>
-  state.transform[2] < 0.5;
+/** Further out, wires run close together: their buttons would cover the nodes. */
+const roomSelector = (state: { transform: [number, number, number] }) => state.transform[2] >= 0.7;
 
 /**
  * A link that Claude suggests (ADR 0003): a thin dashed wire with its relationship in words and the
@@ -23,7 +23,7 @@ const compactSelector = (state: { transform: [number, number, number] }) =>
 function DraftWireComponent({ id, source, target, data }: EdgeProps<DraftFlowEdge>) {
   const from = useInternalNode(source);
   const to = useInternalNode(target);
-  const compact = useStore(compactSelector);
+  const room = useStore(roomSelector);
   if (!from || !to || !data) return null;
   const drawn = wire(
     { base: baseOf(from.internals.positionAbsolute), depth: data.fromDepth },
@@ -51,13 +51,13 @@ function DraftWireComponent({ id, source, target, data }: EdgeProps<DraftFlowEdg
           <Sparkles aria-hidden="true" className="size-3.5 text-muted" />
           <span className="sr-only">AI suggested:</span>
           {data.phrase}
-          {compact ? null : (
+          {room ? (
             <DraftButtons
               draft={data.draft}
               name={data.sentence}
               className="min-h-6 rounded-full px-1.5 text-[13px] font-semibold underline underline-offset-2 hover:bg-subtle"
             />
-          )}
+          ) : null}
         </div>
       </EdgeLabelRenderer>
     </>
