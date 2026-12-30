@@ -5,6 +5,7 @@ import {
   type AiJobResponse,
   type AiProposalListResponse,
   type AiSuggestionListResponse,
+  type DraftListResponse,
   requestAiInsightSchema,
   requestRelationshipsSchema,
   type StudyAiSettingsResponse,
@@ -20,6 +21,7 @@ import { CurrentUserId } from '../identity/current-user.decorator';
 import { AiJobsService } from './ai-jobs.service';
 import { AiSettingsService } from './ai-settings.service';
 import { AiSummaryService } from './ai-summary.service';
+import { ChatDraftsService } from './chat-drafts.service';
 
 /** `GET /v1/studies/:studyId/summary` (BIB-43): the living summary and its freshness. */
 @Controller('studies/:studyId/summary')
@@ -70,6 +72,7 @@ export class StudyAiController {
     private readonly settings: AiSettingsService,
     private readonly jobs: AiJobsService,
     private readonly suggestions: AiSuggestionsService,
+    private readonly drafts: ChatDraftsService,
     private readonly access: StudyAccessService,
   ) {}
 
@@ -230,6 +233,34 @@ export class StudyAiController {
     @MutationRequest() mutation: MutationRequestInfo,
   ): Promise<MutationResult> {
     return this.suggestions.reject(ownerId, studyId, suggestionId, mutation);
+  }
+
+  /** ADR 0003: what the user's chat with Claude drew for this study, until they decide on it. */
+  @Get('drafts')
+  @Header('Cache-Control', 'no-store')
+  listDrafts(
+    @CurrentUserId() ownerId: string,
+    @Param('studyId', ParseResourceIdPipe) studyId: string,
+  ): Promise<DraftListResponse> {
+    return this.drafts.list(ownerId, studyId);
+  }
+
+  @Post('drafts/accept')
+  acceptDrafts(
+    @CurrentUserId() ownerId: string,
+    @Param('studyId', ParseResourceIdPipe) studyId: string,
+    @MutationRequest() mutation: MutationRequestInfo,
+  ): Promise<MutationResult> {
+    return this.drafts.accept(ownerId, studyId, mutation);
+  }
+
+  @Post('drafts/dismiss')
+  dismissDrafts(
+    @CurrentUserId() ownerId: string,
+    @Param('studyId', ParseResourceIdPipe) studyId: string,
+    @MutationRequest() mutation: MutationRequestInfo,
+  ): Promise<MutationResult> {
+    return this.drafts.dismiss(ownerId, studyId, mutation);
   }
 
   @Get('jobs/:jobId')
