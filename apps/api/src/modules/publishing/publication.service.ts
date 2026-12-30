@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import {
+  MAX_PUBLICATION_STEPS,
   MAX_PUBLISHED_BYTES,
   noteNodeMentions,
   notePlainText,
@@ -164,7 +165,7 @@ export class PublicationService {
    * `PUT …/publication`: replaces the choices. Nothing public changes. Ids that aren't this
    * study's nodes are dropped. A Private mark goes only when the author shares a step of its node:
    * one they couldn't see when they chose (deleted, replaced by "Change to…", or restored since)
-   * keeps it, so undoing that never shares it.
+   * keeps it, so undoing that never shares it. Their "Why this matters" texts are kept the same way.
    */
   save(ownerId: string, studyId: string, mutation: MutationRequestInfo): Promise<MutationResult> {
     requireExpectedRevision(mutation.body);
@@ -181,16 +182,23 @@ export class PublicationService {
           ...row.choices.privateNodeIds,
         ]);
         const asked = new Set(choices.privateNodeIds);
-        const shared = row.choices.privateNodeIds.every((id) => asked.has(id))
-          ? new Set<string>()
-          : await this.nodesShared(m, choices);
+        const material = await this.material(m.ownerId, m.studyId);
+        const shared = nodesShared(material, choices);
         const privateNodeIds = nodes
           .map((node) => node.id)
           .filter((id) => asked.has(id) || !shared.has(id));
         const updated = await m.updateWithExpectedRevision(StudyPublication, {
           id: row.id,
           expectedRevision,
-          values: { choices: { ...choices, privateNodeIds } },
+          values: {
+            choices: {
+              ...choices,
+              privateNodeIds,
+              setAside: [...choices.setAside, ...wordsOutOfSight(material, row.choices, choices)]
+                // The newest first, should a study ever have had this many.
+                .slice(0, MAX_PUBLICATION_STEPS),
+            },
+          },
         });
         return { status: 200, body: mutationBody(updated) };
       },
@@ -311,13 +319,6 @@ export class PublicationService {
     return new Set(nodes.map((node) => node.id).filter((id) => fromAi.has(id)));
   }
 
-  /** The nodes with a step that `choices` shares by name. */
-  private async nodesShared(m: StudyMutation, choices: PublicationChoices): Promise<Set<string>> {
-    const material = await this.material(m.ownerId, m.studyId);
-    const steps = settledSteps(material, { ...choices, privateNodeIds: [] }, true);
-    return new Set(steps.filter((step) => step.setting !== null).map((step) => step.node.id));
-  }
-
   private find(ownerId: string, studyId: string): Promise<StudyPublication | null> {
     return StudyPublication.findOne({ where: { ownerId, studyId } });
   }
@@ -373,6 +374,31 @@ export class PublicationService {
       },
     );
   }
+}
+
+/** The nodes with a step that `choices` shares by name. */
+function nodesShared(material: PublicationMaterial, choices: PublicationChoices): Set<string> {
+  const steps = settledSteps(material, { ...choices, privateNodeIds: [] }, true);
+  return new Set(steps.filter((step) => step.setting !== null).map((step) => step.node.id));
+}
+
+/**
+ * The "Why this matters" texts in `saved` for steps the author couldn't see when making `choices`,
+ * because their node is deleted or was replaced: that can still be undone.
+ */
+function wordsOutOfSight(
+  material: PublicationMaterial,
+  saved: PublicationChoices,
+  choices: PublicationChoices,
+): PublicationChoices['setAside'] {
+  const seen = new Set([
+    ...settledSteps(material, choices, true).map((step) => step.id),
+    ...choices.lesson.map((step) => step.stepId),
+    ...choices.setAside.map((step) => step.stepId),
+  ]);
+  return [...saved.lesson, ...saved.setAside].filter(
+    ({ stepId, why }) => why !== '' && !seen.has(stepId),
+  );
 }
 
 /** The choices with every step's setting written out, as the first publish leaves them. */

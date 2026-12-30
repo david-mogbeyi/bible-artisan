@@ -503,6 +503,45 @@ describe('published studies (ADR 0004)', () => {
     expect(JSON.stringify(await previewOf(studyId))).not.toContain('SECRET');
     expect(JSON.stringify(await published(await publish(studyId)))).not.toContain('SECRET');
     expect((await publicationOf(studyId)).setAside).toStrictEqual(setAside);
+
+    // A lesson step that is Private is out of the lesson too, words and all.
+    await save(studyId, {
+      privateNodeIds: [second.nodeId],
+      journeyStepIds: [first.id],
+      lesson: setAside,
+      setAside: [],
+    });
+    expect(await publicationOf(studyId)).toMatchObject({ lesson: [], setAside });
+  });
+
+  it('keeps those words through "Change to…", a save in between, and its undo', async () => {
+    const studyId = await newStudy(alice);
+    const nodeId = await thought(studyId, 'First');
+    const [first] = (await publicationOf(studyId)).steps;
+    if (!first) throw new Error('expected a step');
+    const written = [{ stepId: first.id, why: 'Start here' }];
+    await save(studyId, { journeyStepIds: [], lesson: written });
+    const changed = await ok<ConvertNodeResponse>(
+      alice,
+      'post',
+      `${STUDIES}/${studyId}/nodes/${nodeId}/convert`,
+      {
+        expectedRevision: await nodeRevision(nodeId),
+        keepOriginal: false,
+        to: { type: 'question', text: 'First?' },
+      },
+    );
+    await save(studyId);
+    await save(studyId);
+    expect(await publicationOf(studyId)).toMatchObject({ lesson: [], setAside: [] });
+    await ok(alice, 'post', `${STUDIES}/${studyId}/nodes/${nodeId}/restore`, {
+      expectedRevision: await nodeRevision(nodeId),
+      inPlaceOf: { nodeId: changed.id, expectedRevision: await nodeRevision(changed.id) },
+    });
+    expect(await publicationOf(studyId)).toMatchObject({ lesson: [], setAside: written });
+    // Now that the author can see it, clearing it clears it.
+    await save(studyId, { setAside: [] });
+    expect((await publicationOf(studyId)).setAside).toStrictEqual([]);
   });
 
   it('keeps a node private through "Change to…", its undo, and a save in between', async () => {
