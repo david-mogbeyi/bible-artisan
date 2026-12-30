@@ -8,6 +8,7 @@ import { BibleContentModule } from './modules/bible-content/bible-content.module
 import { ExportsModule } from './modules/exports/exports.module';
 import { GraphModule } from './modules/graph/graph.module';
 import { IdentityModule } from './modules/identity/identity.module';
+import { McpModule } from './modules/mcp/mcp.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { ObservabilityModule } from './modules/observability/observability.module';
 import { StudyHttpModule } from './modules/study/http/study-http.module';
@@ -33,6 +34,7 @@ import { OpenapiModule } from './openapi/openapi.module';
     NotesModule,
     AiModule,
     ExportsModule,
+    McpModule,
     ObservabilityModule,
   ],
 })
