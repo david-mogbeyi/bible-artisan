@@ -314,6 +314,11 @@ describe('buildPublication', () => {
         event('node_created', 'a'),
         event('ai_suggestion_accepted', 'x', { outcome: 'created' }),
         event('ai_suggestion_accepted', 'c', { id: id('eused'), outcome: 'existing' }),
+        event('ai_suggestion_accepted', 'a', {
+          id: id('elink'),
+          outcome: 'created',
+          edgeId: id('l1'),
+        }),
         event('node_created', 'b', { changedFromNodeId: id('x') }),
         event('node_created', 'c'),
       ],

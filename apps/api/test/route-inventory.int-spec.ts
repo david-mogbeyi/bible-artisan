@@ -182,6 +182,45 @@ const ROUTES: Record<string, Access> = {
       test: 'exports the account with its profile and every study, and only its own',
     },
   },
+  'GET /v1/studies/:studyId/publication': {
+    access: 'private',
+    crossUserTest: {
+      file: 'publication.int-spec.ts',
+      test: 'GET, PUT, POST and DELETE /v1/studies/:studyId/publication and its preview give another user the same neutral 404 as an absent or malformed id',
+    },
+  },
+  'GET /v1/studies/:studyId/publication/preview': {
+    access: 'private',
+    crossUserTest: {
+      file: 'publication.int-spec.ts',
+      test: 'GET, PUT, POST and DELETE /v1/studies/:studyId/publication and its preview give another user the same neutral 404 as an absent or malformed id',
+    },
+  },
+  'PUT /v1/studies/:studyId/publication': {
+    access: 'private',
+    crossUserTest: {
+      file: 'publication.int-spec.ts',
+      test: 'GET, PUT, POST and DELETE /v1/studies/:studyId/publication and its preview give another user the same neutral 404 as an absent or malformed id',
+    },
+  },
+  'POST /v1/studies/:studyId/publication': {
+    access: 'private',
+    crossUserTest: {
+      file: 'publication.int-spec.ts',
+      test: 'GET, PUT, POST and DELETE /v1/studies/:studyId/publication and its preview give another user the same neutral 404 as an absent or malformed id',
+    },
+  },
+  'DELETE /v1/studies/:studyId/publication': {
+    access: 'private',
+    crossUserTest: {
+      file: 'publication.int-spec.ts',
+      test: 'GET, PUT, POST and DELETE /v1/studies/:studyId/publication and its preview give another user the same neutral 404 as an absent or malformed id',
+    },
+  },
+  'GET /v1/public/studies/:publicId': {
+    access: 'public',
+    why: 'a study its author published (ADR 0004), by its unguessable link id',
+  },
   'POST /v1/studies/:studyId/exports': {
     access: 'private',
     crossUserTest: {

@@ -2,7 +2,11 @@ import { randomUUID } from 'node:crypto';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { INestApplication } from '@nestjs/common';
-import type { ConnectClaudeResponse, CreateStudyResponse } from '@bible-artisan/contracts';
+import type {
+  ConnectClaudeResponse,
+  CreateStudyResponse,
+  PublicationPreview,
+} from '@bible-artisan/contracts';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import request, { type Response } from 'supertest';
@@ -579,5 +583,27 @@ describe("the user's own Claude", () => {
         text: 'The user turned AI off for this study, so you cannot read it or add to it.',
       });
     }
+  });
+
+  it('is marked in a published copy: what Claude added, and not the node it linked to (ADR 0004)', async () => {
+    const owner = await signedInUser();
+    const { studyId, question } = await newStudy(owner);
+    const claude = await claudeWith(await connect(owner));
+    await add(claude, studyId, {
+      nodes: [{ key: 'isa', type: 'scripture', text: 'Isaiah 6:9-10', reason: 'The same words' }],
+      links: [{ from: 'isa', to: question, type: 'raises_question', reason: 'It asks this' }],
+    });
+    const preview = await send(owner, 'get', `/v1/studies/${studyId}/publication/preview`);
+    const { study } = preview.body as PublicationPreview;
+    expect([
+      study.nodes.map((node) => [node.type, node.fromAi]),
+      study.links.map((link) => link.fromAi),
+    ]).toStrictEqual([
+      [
+        ['question', false],
+        ['scripture', true],
+      ],
+      [true],
+    ]);
   });
 });

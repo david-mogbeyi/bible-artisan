@@ -11,6 +11,7 @@ import { IdentityModule } from './modules/identity/identity.module';
 import { McpModule } from './modules/mcp/mcp.module';
 import { NotesModule } from './modules/notes/notes.module';
 import { ObservabilityModule } from './modules/observability/observability.module';
+import { PublishingModule } from './modules/publishing/publishing.module';
 import { StudyHttpModule } from './modules/study/http/study-http.module';
 import { StudyModule } from './modules/study/study.module';
 import { ThreadHttpModule } from './modules/thread/http/thread-http.module';
@@ -34,6 +35,7 @@ import { OpenapiModule } from './openapi/openapi.module';
     NotesModule,
     AiModule,
     ExportsModule,
+    PublishingModule,
     McpModule,
     ObservabilityModule,
   ],

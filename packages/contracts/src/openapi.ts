@@ -24,6 +24,15 @@ import {
   twoStepProofRequestSchema,
 } from './auth';
 import {
+  publicationMutationResponseSchema,
+  publicationPreviewSchema,
+  publicationResponseSchema,
+  publishedStudySchema,
+  publishStudyRequestSchema,
+  savePublicationRequestSchema,
+  unpublishStudyRequestSchema,
+} from './publication';
+import {
   biblePassageResponseSchema,
   bibleReferenceRequestSchema,
   bibleReferenceResponseSchema,
@@ -368,6 +377,76 @@ function exportPaths(): Record<string, Record<string, unknown>> {
               'text/markdown': { schema: { type: 'string' } },
             },
           },
+          default: errorResponse,
+        },
+      },
+    },
+  };
+}
+
+/** What the routes that change a publication share. */
+const PUBLICATION_RULES =
+  "expectedRevision is the publication's own revision, 1 until something is saved: missing is 428, stale is 409 with currentRevision. Another user's, an absent and a malformed study id are the same 404; an archived study is accepted, a trashed one is 422 STUDY_TRASHED. The study's own revisions never change. An Idempotency-Key replays the original 200.";
+
+/** Publishing a study, and reading a published one (ADR 0004). */
+function publicationPaths(): Record<string, Record<string, unknown>> {
+  const changed = {
+    200: jsonResponse("The publication's revision and link", 'PublicationMutationResponse'),
+    default: errorResponse,
+  };
+  return {
+    '/studies/{studyId}/publication': {
+      get: {
+        description:
+          "The author's sharing choices, with every step, link and note there is to choose from. A step with no setting was added since the study was first published and stays out until one is chosen.",
+        security: sessionCookie,
+        parameters: [studyIdParam],
+        responses: {
+          200: jsonResponse('The choices', 'PublicationResponse'),
+          default: errorResponse,
+        },
+      },
+      put: {
+        description: `Saves the whole draft. Nothing public changes and no event is written. ${PUBLICATION_RULES}`,
+        security: sessionCookie,
+        parameters: [idempotencyKeyHeader, studyIdParam],
+        requestBody: jsonBody('SavePublicationRequest'),
+        responses: changed,
+      },
+      post: {
+        description: `Publishes the saved draft as a fixed copy, or replaces the published copy under the same link. contentRevision and viewRevision name the study as it was previewed: when either has moved it is 409 PUBLICATION_PREVIEW_STALE and nothing is published. No shared step is 422 PUBLICATION_EMPTY; a copy over 5 MB is 413 PUBLICATION_TOO_LARGE. study_published. ${PUBLICATION_RULES}`,
+        security: sessionCookie,
+        parameters: [idempotencyKeyHeader, studyIdParam],
+        requestBody: jsonBody('PublishStudyRequest'),
+        responses: changed,
+      },
+      delete: {
+        description: `Unpublishes: the link is 404 from now on, publishing again makes a new one, and the draft is kept. 422 PUBLICATION_NOT_PUBLISHED when it isn't published. Works at the study's event cap and the account's storage cap. study_unpublished. ${PUBLICATION_RULES}`,
+        security: sessionCookie,
+        parameters: [idempotencyKeyHeader, studyIdParam],
+        requestBody: jsonBody('UnpublishStudyRequest'),
+        responses: changed,
+      },
+    },
+    '/studies/{studyId}/publication/preview': {
+      get: {
+        description:
+          'Exactly what publishing the saved draft now would serve, the revisions to publish it with, and what it would change in the published copy (null when there is none).',
+        security: sessionCookie,
+        parameters: [studyIdParam],
+        responses: {
+          200: jsonResponse('The preview', 'PublicationPreview'),
+          default: errorResponse,
+        },
+      },
+    },
+    '/public/studies/{publicId}': {
+      get: {
+        description:
+          'A published study, for anyone with its link: the fixed copy its author published, with its own ids and no dates. An unknown, malformed or unpublished link, a trashed study and a deleted account are the same 404. At most 60 requests a minute from one address (429 with Retry-After). Never cached.',
+        parameters: [{ name: 'publicId', in: 'path', required: true, schema: { type: 'string' } }],
+        responses: {
+          200: jsonResponse('The published study', 'PublishedStudy'),
           default: errorResponse,
         },
       },
@@ -1292,6 +1371,7 @@ function buildDocument(): OpenApiDocument {
       },
       ...accountPaths(),
       ...exportPaths(),
+      ...publicationPaths(),
     },
     components: {
       securitySchemes: {
@@ -1395,6 +1475,13 @@ function buildDocument(): OpenApiDocument {
         StudyLimitsResponse: toSchema(studyLimitsResponseSchema),
         CreateExportRequest: toSchema(createExportRequestSchema),
         ExportResponse: toSchema(exportResponseSchema),
+        PublicationResponse: toSchema(publicationResponseSchema),
+        SavePublicationRequest: toInputSchema(savePublicationRequestSchema),
+        PublishStudyRequest: toInputSchema(publishStudyRequestSchema),
+        UnpublishStudyRequest: toInputSchema(unpublishStudyRequestSchema),
+        PublicationMutationResponse: toSchema(publicationMutationResponseSchema),
+        PublicationPreview: toSchema(publicationPreviewSchema),
+        PublishedStudy: toSchema(publishedStudySchema),
         DeleteAccountRequest: toInputSchema(deleteAccountRequestSchema),
         DeleteAccountResponse: toSchema(deleteAccountResponseSchema),
         // Filled while the entries above were converted.

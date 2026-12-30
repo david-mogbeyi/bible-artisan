@@ -41,6 +41,7 @@ import { ReferenceService } from '../../bible-content/reference/reference.servic
 import { GraphCopyService } from '../../graph/graph-copy.service';
 import { NotesCopyService } from '../../notes/notes-copy.service';
 import { NotesSearchService } from '../../notes/notes-search.service';
+import { PublicationService } from '../../publishing/publication.service';
 import { AccountStorageService } from '../account-storage.service';
 import { StudyAccessService } from '../study-access.service';
 import { QUESTION_CREATED } from '../study-events';
@@ -105,6 +106,7 @@ export class StudiesService {
     private readonly notesCopy: NotesCopyService,
     private readonly aiAccess: AiAccessService,
     private readonly storage: AccountStorageService,
+    private readonly publications: PublicationService,
     @Inject(ENV) env: Env,
   ) {
     this.cursorKey = libraryCursorKey(cursorSecret(env));
@@ -430,6 +432,8 @@ export class StudiesService {
           expectedRevision,
           values,
         });
+        // A trashed study is not public either: its link stops working with this commit.
+        if (transition === 'trash') await this.publications.unpublishForTrash(m);
         // A trashed study gets no AI work: its queued and running jobs end in this transaction,
         // rather than waiting for the worker to notice (none of its content is sent afterwards).
         if (transition === 'trash') {

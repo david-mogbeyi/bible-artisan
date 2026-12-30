@@ -74,7 +74,13 @@ export function nodesFromAi(material: PublicationMaterial): ReadonlySet<string> 
   const added = new Set([
     ...material.nodes.filter((node) => node.origin === 'ai').map((node) => node.id),
     ...material.events
-      .filter((event) => event.type === 'ai_suggestion_accepted' && event.outcome === 'created')
+      .filter(
+        (event) =>
+          event.type === 'ai_suggestion_accepted' &&
+          event.outcome === 'created' &&
+          // An accepted link names one of the nodes it joins, which it did not add.
+          event.edgeId === null,
+      )
       .flatMap((event) => event.nodeId ?? []),
   ]);
   // Oldest first, so a chain of changes passes the mark along in one pass.

@@ -296,6 +296,74 @@ describe('buildOpenApiDocument', () => {
         },
       },
     };
+    // ADR 0004: publishing a study, and reading a published one.
+    const PUBLICATION_RULES = [
+      'missing is 428',
+      '409 with currentRevision',
+      SAME_404,
+      '422 STUDY_TRASHED',
+      'Idempotency-Key',
+    ];
+    const publicationChange = (list: string[], request: string) => ({
+      description: phrases([...list, ...PUBLICATION_RULES]),
+      security: [{ sessionCookie: [] }],
+      parameters: [idempotencyKey, studyId],
+      requestBody: { required: true, content: json(request) },
+      responses: {
+        200: {
+          description: "The publication's revision and link",
+          content: json('PublicationMutationResponse'),
+        },
+        default: errorResponse,
+      },
+    });
+    const publicationPaths = {
+      '/studies/{studyId}/publication': {
+        get: {
+          description: phrases(['sharing choices']),
+          security: [{ sessionCookie: [] }],
+          parameters: [studyId],
+          responses: {
+            200: { description: 'The choices', content: json('PublicationResponse') },
+            default: errorResponse,
+          },
+        },
+        put: publicationChange(['Nothing public changes'], 'SavePublicationRequest'),
+        post: publicationChange(
+          [
+            '409 PUBLICATION_PREVIEW_STALE',
+            '422 PUBLICATION_EMPTY',
+            '5 MB',
+            '413 PUBLICATION_TOO_LARGE',
+          ],
+          'PublishStudyRequest',
+        ),
+        delete: publicationChange(['422 PUBLICATION_NOT_PUBLISHED'], 'UnpublishStudyRequest'),
+      },
+      '/studies/{studyId}/publication/preview': {
+        get: {
+          description: phrases(['Exactly what publishing']),
+          security: [{ sessionCookie: [] }],
+          parameters: [studyId],
+          responses: {
+            200: { description: 'The preview', content: json('PublicationPreview') },
+            default: errorResponse,
+          },
+        },
+      },
+      '/public/studies/{publicId}': {
+        get: {
+          description: phrases(['anyone with its link', 'same 404', '60 requests', 'Retry-After']),
+          parameters: [
+            { name: 'publicId', in: 'path', required: true, schema: { type: 'string' } },
+          ],
+          responses: {
+            200: { description: 'The published study', content: json('PublishedStudy') },
+            default: errorResponse,
+          },
+        },
+      },
+    };
     const doc = buildOpenApiDocument();
     expect({ openapi: doc.openapi, servers: doc.servers, paths: doc.paths }).toStrictEqual({
       openapi: '3.0.0',
@@ -1292,6 +1360,7 @@ describe('buildOpenApiDocument', () => {
         },
         ...accountPaths,
         ...exportPaths,
+        ...publicationPaths,
       },
     });
     expect(doc.components.securitySchemes).toStrictEqual({
@@ -1455,6 +1524,13 @@ describe('buildOpenApiDocument', () => {
       'StudyLimitsResponse',
       'CreateExportRequest',
       'ExportResponse',
+      'PublicationResponse',
+      'SavePublicationRequest',
+      'PublishStudyRequest',
+      'UnpublishStudyRequest',
+      'PublicationMutationResponse',
+      'PublicationPreview',
+      'PublishedStudy',
       'DeleteAccountRequest',
       'DeleteAccountResponse',
       'NoteBlock',

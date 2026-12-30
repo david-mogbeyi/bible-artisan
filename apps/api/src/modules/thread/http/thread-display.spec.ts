@@ -55,3 +55,16 @@ describe('displayText: a node changed into another type', () => {
     expect(made('conclusion_created', {})).toBe('Drafted the conclusion “Conscience is a witness”');
   });
 });
+
+describe('displayText: publishing', () => {
+  const said = (type: string, payload: Record<string, unknown> = {}) =>
+    displayText({ type, payload, target: null, origin: null, branch: null });
+
+  it('tells the first publish from an update, and says when a study was unpublished', () => {
+    expect([
+      said('study_published', { update: false }),
+      said('study_published', { update: true }),
+      said('study_unpublished'),
+    ]).toEqual(['Published this study', 'Updated the published study', 'Unpublished this study']);
+  });
+});
