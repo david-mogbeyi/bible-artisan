@@ -7,6 +7,7 @@ import {
   type EdgeType,
   type GraphResponse,
   MAX_QUESTION_LENGTH,
+  NODE_PREVIEW_LENGTH,
   NODE_ORIGIN_NAMES,
   NODE_PICTURES,
   NODE_STATUS_NAMES,
@@ -248,6 +249,14 @@ function StepContent({
     queryFn: () => fetchNode(study.id, node.id),
   });
   const data = detail.data ?? null;
+  // The card below holds all of a long text, so its cut-off start isn't shown above it as well.
+  // Until the text arrives, a label at the length limit is taken as cut, so it doesn't flash by.
+  const shownInFull = data
+    ? ownText(data) !== null && ownText(data) !== node.label.trim()
+    : !detail.isError &&
+      node.type !== 'scripture' &&
+      node.type !== 'source' &&
+      Array.from(node.label).length >= NODE_PREVIEW_LENGTH;
   const state = nodeStateText(node);
   const referenceId = data?.type === 'scripture' ? (data.reference?.id ?? null) : null;
   return (
@@ -259,7 +268,7 @@ function StepContent({
         </span>
       </div>
       <div className="flex flex-col gap-1.5">
-        <h2 className="text-xl break-words">{node.label}</h2>
+        <h2 className={shownInFull ? 'sr-only' : 'text-xl break-words'}>{node.label}</h2>
         <p className="text-[13px] text-muted">
           {[
             state,
@@ -281,13 +290,13 @@ function StepContent({
       {data?.type === 'scripture' && data.reference ? (
         <PassageCard study={study} referenceId={data.reference.id} />
       ) : null}
-      {data ? <Words node={data} label={node.label} /> : null}
+      {data ? <Words node={data} inFull={shownInFull} /> : null}
       {data?.type === 'conclusion' ? (
         <ConclusionWords
           studyId={study.id}
           nodeId={node.id}
           text={data.text}
-          inFull={data.text.trim() !== node.label.trim()}
+          inFull={shownInFull}
           latest={latest}
         />
       ) : null}
@@ -349,8 +358,13 @@ function StepContent({
   );
 }
 
+/** The text a node's label is the start of; null for a passage or source, which has its own name. */
+function ownText(node: NodeResponse): string | null {
+  return node.type === 'scripture' || node.type === 'source' ? null : node.text.trim();
+}
+
 /** An observation's, thought's, question's or source's own words, when its heading isn't all of them. */
-function Words({ node, label }: { node: NodeResponse; label: string }) {
+function Words({ node, inFull }: { node: NodeResponse; inFull: boolean }) {
   if (node.type === 'scripture') {
     return node.reference ? null : <p>This passage&apos;s translation is no longer available.</p>;
   }
@@ -361,9 +375,7 @@ function Words({ node, label }: { node: NodeResponse; label: string }) {
       <blockquote className="note-card m-0 break-words whitespace-pre-wrap">{excerpt}</blockquote>
     ) : null;
   }
-  return node.text.trim() === label.trim() ? null : (
-    <p className="note-card break-words whitespace-pre-wrap">{node.text}</p>
-  );
+  return inFull ? <p className="note-card break-words whitespace-pre-wrap">{node.text}</p> : null;
 }
 
 /** A conclusion in full, over the version it replaced (kept, so you can see what changed). */
@@ -377,7 +389,7 @@ function ConclusionWords({
   studyId: string;
   nodeId: string;
   text: string;
-  /** The heading above is only the start of it. */
+  /** The label is only the start of it, so it is shown here and not as the heading. */
   inFull: boolean;
   latest: boolean;
 }) {

@@ -171,6 +171,19 @@ describe('StepPanel and StudyPath', () => {
     await expectNoA11yViolations(document.body);
   });
 
+  it('shows a long text once, in full, and a short one as the heading', async () => {
+    await open();
+    const heading = (name: string) => within(panel()).getByRole('heading', { name });
+    await within(panel()).findByText('Paul appeals to conscience, and he does it again.');
+    // Still there for a screen reader, but not a second copy on screen.
+    expect(heading('Paul appeals to conscience').className).toBe('sr-only');
+
+    fireEvent.click(within(path()).getByRole('button', { name: /What is conscience\?/ }));
+    await within(panel()).findByRole('button', { name: 'Change to…' });
+    expect(heading('What is conscience?').className).not.toContain('sr-only');
+    expect(panel().querySelector('.note-card')).toBeNull();
+  });
+
   it('changes the current step’s node into another type, then shows the new node and what became of the old one', async () => {
     await open();
     fireEvent.click(await within(panel()).findByRole('button', { name: 'Change to…' }));
