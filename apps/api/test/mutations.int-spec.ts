@@ -908,6 +908,61 @@ describe('revision-safe, event-atomic mutations', () => {
     });
   });
 
+  describe('publishing allowances (ADR 0004)', () => {
+    const checkOnly = async (m: StudyMutation, nodeId: string): Promise<MutationResponse> => {
+      await m.updateWithExpectedRevision(StudyNode, {
+        id: nodeId,
+        expectedRevision: 1,
+        values: {},
+      });
+      return { status: 200, body: {} };
+    };
+
+    it('accepts an archived study only when the spec allows it, and never a trashed one', async () => {
+      const archived = await newStudy(alice);
+      await archived.update({ lifecycle: 'archived', archivedAt: new Date() });
+      const trashed = await newStudy(alice);
+      await trashed.update({ lifecycle: 'trashed', deletedAt: new Date() });
+
+      await expect(execute(alice, archived.id, minimalWork)).rejects.toMatchObject({
+        code: 'STUDY_ARCHIVED',
+      });
+      await expect(
+        execute(alice, trashed.id, minimalWork, { allowsArchived: true }),
+      ).rejects.toMatchObject({ code: 'STUDY_TRASHED' });
+      await expect(
+        execute(alice, archived.id, minimalWork, { allowsArchived: true }),
+      ).resolves.toMatchObject({ status: 200 });
+    });
+
+    it('saves a child without an event, leaving every counter of the study alone', async () => {
+      const study = await newStudy(alice);
+      const node = await newNode(alice, study);
+      const before = await persisted(study);
+      await execute(alice, study.id, (m) => checkOnly(m, node.id), {
+        bumpsContentRevision: false,
+        writesNoEvent: true,
+      });
+      expect(await persisted(study)).toStrictEqual(before);
+      expect((await StudyNode.findByPk(node.id))?.revision).toBe(2);
+    });
+
+    it('fails loudly, writing nothing, when such a mutation appends an event or bumps content', async () => {
+      const study = await newStudy(alice);
+      const node = await newNode(alice, study);
+      const before = await persisted(study);
+      const message = 'MutationService: a mutation that writes no event wrote counters';
+      await expect(
+        execute(alice, study.id, minimalWork, { bumpsContentRevision: false, writesNoEvent: true }),
+      ).rejects.toThrow(message);
+      await expect(
+        execute(alice, study.id, (m) => checkOnly(m, node.id), { writesNoEvent: true }),
+      ).rejects.toThrow(message);
+      expect(await persisted(study)).toStrictEqual(before);
+      expect((await StudyNode.findByPk(node.id))?.revision).toBe(1);
+    });
+  });
+
   describe('m.unchanged() (BIB-27)', () => {
     /** A keyed service-level request, so the receipt and its replay are exercised. */
     const keyed = (idempotencyKey: string): MutationRequestInfo => ({

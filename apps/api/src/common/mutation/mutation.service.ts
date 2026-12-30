@@ -83,9 +83,20 @@ export interface StudyMutationSpec {
    */
   allowedAtCap?: boolean;
   /**
+   * Publishing (ADR 0004): it changes what strangers see, never the study, so an archived study
+   * takes it too. A trashed study is refused as ever.
+   */
+  allowsArchived?: boolean;
+  /**
+   * A private draft kept beside the study, not part of it (ADR 0004's sharing choices). The work
+   * revision-checks its own row as usual, but must append no event and change no counter: the
+   * study's history and activity stay as they are.
+   */
+  writesNoEvent?: boolean;
+  /**
    * The domain work. Must revision-check at least one row with `m.updateWithExpectedRevision`
-   * and append at least one event with `m.appendEvent`, or declare `m.unchanged()` before writing
-   * anything (then neither, and no counters). Every query joins the mutation transaction
+   * and append at least one event with `m.appendEvent` (unless `writesNoEvent`), or declare
+   * `m.unchanged()` before writing anything (then neither, and no counters). Every query joins the mutation transaction
    * automatically. Call no external provider.
    */
   work: (m: StudyMutation) => Promise<MutationResponse>;
@@ -154,7 +165,7 @@ export class MutationService {
       const lock = await this.studyRevisions.lock(transaction, ownerId, spec.studyId);
       // The lifecycle guard (BIB-22), once for every study mutation: under the lock, before any
       // work, so a refusal writes nothing and rolls the receipt back.
-      assertLifecycleAllows(lock.lifecycle, spec.lifecycleTransition);
+      assertLifecycleAllows(lock.lifecycle, spec.lifecycleTransition, spec.allowsArchived);
       // The event cap (BIB-52; NFR-SCALE-002): the study's history is never dropped, so at the cap
       // only reads, exports, lifecycle changes and removals go on. One mutation appends a handful
       // of events, so the cap can be passed by at most that many.
@@ -176,6 +187,7 @@ export class MutationService {
         request.correlationId ?? null,
         spec.navigation,
         request.tabInstanceId ?? null,
+        spec.writesNoEvent,
       );
     });
   }
@@ -310,6 +322,7 @@ export class MutationService {
     correlationId: string | null,
     navigation = false,
     tabInstanceId: string | null = null,
+    writesNoEvent = false,
   ): Promise<MutationResponse> {
     const mutation = new StudyMutation(
       lock,
@@ -342,6 +355,13 @@ export class MutationService {
       throw new Error(
         'MutationService: work made no revision check (m.updateWithExpectedRevision)',
       );
+    }
+    if (writesNoEvent) {
+      if (mutation.eventsAppended !== 0 || lock.countersChanged) {
+        throw new Error('MutationService: a mutation that writes no event wrote counters');
+      }
+      lock.release();
+      return response;
     }
     if (mutation.eventsAppended === 0) {
       throw new Error('MutationService: work appended no StudyEvent (m.appendEvent)');
