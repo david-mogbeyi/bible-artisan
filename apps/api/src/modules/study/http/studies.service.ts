@@ -98,7 +98,12 @@ export class StudiesService {
     this.cursorKey = libraryCursorKey(cursorSecret(env));
   }
 
-  async create(ownerId: string, mutation: MutationRequestInfo): Promise<MutationResult> {
+  /** `fromClaude`: the owner's own Claude started it at their word (ADR 0003); the event says so. */
+  async create(
+    ownerId: string,
+    mutation: MutationRequestInfo,
+    { fromClaude = false }: { fromClaude?: boolean } = {},
+  ): Promise<MutationResult> {
     const body = parseBody(createStudyRequestSchema, mutation.body);
     // Before the transaction: no corpus index load inside a mutation, and a bad reference writes
     // nothing at all. Reference rows are immutable and never deleted, and an active edition stays
@@ -152,6 +157,7 @@ export class StudiesService {
             questionNodeId: question?.id ?? null,
             branchId,
             blank: body.blank === true,
+            ...(fromClaude ? { fromClaude } : {}),
           },
         });
         const created: CreateStudyResponse = {

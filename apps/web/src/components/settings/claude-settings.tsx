@@ -13,7 +13,7 @@ import { formatNodeTime } from '@/lib/nodes';
 
 export const CLAUDE_COPY = {
   purpose:
-    'Talk a passage through with Claude and watch your study draw itself. Claude adds passages, questions, thoughts and links as you go. It never adds a conclusion, and never changes or removes anything. Delete what you don’t want.',
+    'Talk a passage through with Claude and watch your study draw itself. Claude adds passages, questions, thoughts and links as you go, and starts a new study when you ask for one. It never adds a conclusion, and never changes or removes anything. Delete what you don’t want.',
   reads:
     'Claude can read all your studies: their passages, questions, notes, conclusions and history. Studies with AI turned off stay closed to it. What it reads goes to your own Claude account, under the terms you have there.',
   off: 'Not connected.',

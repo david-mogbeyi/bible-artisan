@@ -9,7 +9,8 @@ A user talks a passage through in Claude and wants the study graph to draw itsel
 
 1. **The conversation stays in Claude.** Bible Artisan serves MCP over Streamable HTTP at `/v1/mcp`
    (`modules/mcp`), stateless, in the API process. There is no new service and no chat screen of our
-   own. The tools are `list_studies`, `read_study`, `read_passage` and `add_to_study`.
+   own. The tools are `list_studies`, `read_study`, `read_passage`,
+   `create_study` and `add_to_study`.
 2. **Claude adds directly.** A call to `add_to_study` is one study mutation: every node and link in
    it with its StudyEvents, or none. Nobody approves each one first. Claude can only add. It has no
    tool that changes or removes anything, so there is no revision to expect, and what the study
@@ -29,7 +30,13 @@ A user talks a passage through in Claude and wants the study graph to draw itsel
 6. **Claude can reach every study, for now.** The owner chose this on 2026-12-30, to be restricted
    later. A study with its AI switch off is the exception: it can be neither read nor added to.
    Trashed studies are not listed, and only an active study can be added to.
-7. **The page polls.** While Claude is connected and the page is in view, the study page asks for the
+7. **Claude starts a study when asked.** `create_study` takes a title, and the passage and main
+   question if there are any, and creates the study as `POST /v1/studies` does. Its instructions
+   allow it only when the user asks for a new study or agrees to one; nothing enforces that, and an
+   unwanted study goes to the trash like any other. MCP sends no Idempotency-Key, so a title the
+   user already has outside the trash answers with that study. The Study Thread says the study
+   started from a chat. Its question is recorded as the user's, as the tool asks for their words.
+8. **The page polls.** While Claude is connected and the page is in view, the study page asks for the
    study's content revision every three seconds, and refreshes when it has moved. A push channel
    needs a measured reason (AGENTS.md rule 9).
 
@@ -58,4 +65,4 @@ is the user's choice. The privacy page says the same.
 - OAuth and public hosting, which claude.ai on the web and phones need. Until then it works with
   Claude Code on a computer that can reach the API.
 - Restricting what Claude can reach, such as per-study access or leaving notes out.
-- Creating a study from Claude, and letting it correct what it added.
+- Letting Claude correct what it added.
